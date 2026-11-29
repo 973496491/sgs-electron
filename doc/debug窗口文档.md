@@ -1,5 +1,16 @@
 # debug 窗口文档
 
+## 2026-11-29：八人组队将池按钮未显示诊断
+
+- **2026-11-30 00:24后：经理字段为空阻止开窗**：用户已见click:received且所有场景门槛正确，click:skip中matching-page为0/undefined。经理字段不是普通开始页必填，原生SceneData只在teamID分支设置；实际该页onTrueMkReq明确固定156/3。现增加第五候选native-page-target：真实当前BaRenSFScene及实际原生方法完整结构同时匹配，才使用此已核实页面目标，原生将池资格仍保留。快照nativePageTarget含matched/目标/最多180字signature；只读源码，不执行匹配方法或查询。35项模拟通过，修前复现该日志状态不能开窗；修后实际开窗仍待重载验证。
+- **2026-11-30后续：已显示但不能点击**：00:09:41第二批快照确认按钮55×26、drawed/Stage连接正常、三种全局上下文均不可用且无点击回调日志。已补原生host的addMouseMoveEvent/addClick及成对清理，`click:received`先于门槛输出，快照新增按钮enabled、hostClickListener/hostMouseMoveListener及mouseEnabled/mouseThrough。context候选另增 `matching-page`，只读真实当前BaRenSFScene.adManager.TypeID/Section；模式严格匹配156，分区不补默认值，清页/错模式/失效场景拒绝。此为已验证原生状态读取，不查询或开始匹配；32项坐标事件/原生处理链模拟及27项日志检查通过，修后真实点击待重载确认。
+- **2026-11-30现场日志已定位**：`logs/log.txt` 23:54:35的 installed=true、四挂钩/绘图能力正常；23:54:44已进入BaRenSFScene，但 `create:skip/context-unavailable` 在按钮创建前返回。只证明门面GameContext取不到，不能据此判引擎/页面出口也无。现入口展示不依赖上下文，点击独立校验门面、`Laya.Browser.window.GameContext`、`window.GameContext`，全部无效只 `click:skip`，不猜模式/分区。`context` 新增 `source/candidates` 逐源存在/有效性/原值类型/错误，`click:dispatch` 表示交原生处理器，仍须原生资格通过。27项专项与27项日志分类通过，真实显示/开窗待重载；下方初次23项/尚待日志为历史诊断范围。
+- 独立绘图容器修正后用户仍未见按钮，本轮补证据，不再根据模拟调整位置/创建/显隐门槛。刷新页面加载后，停留八人组队开始页，打开“调试”（若已开则关后再开），接口打印可保持关闭，复制“调试日志”页所有 `[八人将池]` 行即可，不需要先重新进入页面以重放初始化日志。
+- `openDebugFromButton` 先打印 `inspect:request source=debug-open`，同步派发 `xc:eight-player-general-pool-diagnose`；核心未安装监听明确 `inspect:unavailable core-diagnostics-not-started`。有监听输出 `inspect` JSON：`phase/attempts/capabilities/lastFailure/hookCalls/hooks` 区分闭包已创建、setProto已进入但未到安装、安装跳过/异常/成功及挂钩未触发；`current/context/entryCount/entry` 区分实际场景、开始按钮、模式/分区及类型、无上下文、无按钮和已绘制但被隐藏。
+- 已有按钮时附带 host/button 尺寸、位置、drawed/render归属、皮肤键/背景纹理尺寸、最多8层父链的显隐/透明度/缩放/层级/裁切/遮罩及Stage连接。`install:check/scene:*/create:start/create:skip/visibility/remove/native:error` 仅在相应状态变化时打印；稳定resize去重。快照只读当前实例，不重装、补画、修改布局或发账号请求；打开调试不会据此改变将池行为。
+- 状态与监听由核心 `eightPlayerGeneralPool` 拥有，创建闭包即订阅，`setProto` 首行记录启动阶段，`Exit.dispose` 撤销监听并释放原host/挂钩。仅保留有界状态/计数，不缓存原始日志或接口响应；调试关闭不采样/输出，字段读取/日志错误不能影响原生业务。所有新调用显式 `appendLocalSkinDebugLine('[八人将池] ...',false,'debug')`，不写控制台、不自动打开窗口，不新增配置或版本变化。
+- 23项将池专项覆盖真实打开调试函数、晚开/无核心/缺模板/缺GameContext/父层裁切/零尺寸/无纹理、只读及异常隔离；日志分类27项通过，包含真实面板在接口关闭时快照/回退仅进入正常页，可见性10项及其它回归通过。尚未获得现场新日志；具体链路及部署记录见架构表“八人匹配页将池设置入口”。检索：八人将池、组队开始页、inspect:request、inspect:unavailable、xc:eight-player-general-pool-diagnose、hookCalls、context-unavailable。
+
 ## 2026-11-21补修：打开调试按钮缺失 / 启动残留调用
 
 用户反馈清理十周年按钮后“打开调试”也消失。根因是第二IIFE的真实`waitForCardBackSwitch`仍有局部变量调用`tenYearSkins.mount(cardBackSwitch)`；旧工厂与实例已删除，因此在`insertLocalSkinButton`之后抛`ReferenceError`，后续`insertDebugButton`及`__xcInstallHandSortPanelButton`均未执行。不是调试开关被删除或隐藏。现仅删除这处失效调用，保持调试原handler/日志规则和整理手牌桥。

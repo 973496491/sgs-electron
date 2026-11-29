@@ -33,6 +33,26 @@
 
 检索：本人姓名竖版底板、势力随动、势力残留、隐藏链路、powerIconEff、updatePowerIcon、updatePowerIconPos、isShowPowerIcon、FactionType、seat.atlas、24×90、87×21、meta.prefix、PreventLayoutWidthWriteBack、laya.expand.min.js、1.png、2.png。
 
+## 八人匹配页将池入口定向核验（2026-11-25）
+
+- 复用并核实仍存在的 `C:/Users/97349/AppData/Local/Temp/xc-task-audit-20261121-f__vel7y/sgsGame_a.js`，SHA256 `5e26cc635c4e0cdc2a7ee12d480a0372061cd768ec07ab1d9812ae851b063553`；来源普通公开ES6 `sgsGame_a.sgs`、UTC `2026-11-21T15:21:34.564326+00:00`、ZIP SHA256 `473b4c67921161a021d1393e4ac80aac735196b7c869c0ddfcc0deb61e8680eb`。本轮无新下载、配置解密或WASM `_w` 变更。
+- 注册 `BaRenSFScene -> a7i`，字符偏移19548745；继承 `Coi`，后者 `createTopUI` 明确隐藏 `topView`，整个匹配页没有创建大厅将池按钮。大厅 `r$t@10722158.topBtnClicked` 的 `jiangchi` 分支仍检查 `eJ.GetGameGeneralModelByGeneralTab(modeId,groupId)>0`，调用 `uhi.ShowModePoolWindow@13350583`；八人 `U.MODEL_EIGHT_PEOPLE=156` 打开 `ExtendGeneralPoolWindow(aps)`，其它普通模式才走 `ModeGeneralPoolWindow(Mts)`。字符偏移和符号只属于该快照，不硬编码为运行时类名。
+- 将真实 `Coi/a7i` 类及大厅点击/管理器开窗方法固定到 `electron-next/tests/fixtures/eight-player-general-pool-native-20261121.json`，8项原生摘录离线检查覆盖入口、原生配置拒绝与专用窗口、状态/生命周期和相邻五人页。实际新增入口、责任/清理、回退与部署见架构表“八人匹配页将池设置入口”和 `manualLookupNotes.eightPlayerGeneralPool`；未发真实账号请求，未游戏内验收可见位置或服务端禁将效果。
+
+检索：八人匹配、将池设置、BaRenSFScene、Coi、a7i、ShowModePoolWindow、ExtendGeneralPoolWindow、eight-player-general-pool-native。
+
+同日用户澄清为带“开始”按钮的组队页：同快照大厅 `r$t.onTeamPiPeiClicker` 明确切换 `BaRenSFScene`。追加核验真实按钮 `rei extends vU`（vU字符偏移2761541），vU继承 `uni(Laya.EventDispatcher)` 而非Sprite；`j_.addDrawChild` 对vU调用 `Draw` 并管理drawContaniers，`rei.Draw` 再安装background鼠标监听。普通 `addChild` 不能替代，vU也没有 `removeSelf/destroy`；`j_.removeDrawChild -> rei.clear -> vU.clear` 才是对应释放链。首轮实现和模拟桩遗漏此类型差异，现已修正；同fixture追加这些原生类/方法及鼠标入口，9项离线检查复现上次副本异常并验证修正和背景点击路径。无新下载/解密/WASM变更，未游戏内实测；详见架构表同日修正。检索：组队界面、开始按钮、flat控件、addDrawChild、removeDrawChild、drawed、vU、rei、removeSelf异常。
+
+2026-11-29二次核对：上一条仅说明flat按钮须用绘图容器，不代表匹配场景本身提供绘图接口。11月21日真实 `a7i -> Coi -> W$t -> $b -> qN -> Laya.Sprite` 全链无 `addDrawChild/removeDrawChild`，大厅 `r$t extends j_` 才有；复用11月26日已存明文（SHA256 `694e4a5c81be797ceb3d4adb078fe253be41ca102188c8baecde24e2109ce788`）的 `u7i -> Roi -> X$t -> $b -> qN -> Laya.Sprite` 同样确认。`j_` 构造只初始化绘图数组/尺寸监听和MOt，不需要构造大厅业务实例。旧实现把flat能力列为场景安装门槛会直接跳过，旧测试把接口加到所有Node掩盖了问题。fixture追加继承证据及原生绘图容器构造方法，现用独立基础host承载按钮；14项离线检查覆盖修前失败/修后通过及真实类型差异。无新下载/解密/协议映射或WASM变化，当前页面未热注入，游戏内显示待重载验收。检索：普通Sprite场景、场景无addDrawChild、独立绘图容器、xcEightPlayerGeneralPool、开始页无将池、qN、RenderHost。
+
+八人将池上下文现场补核（2026-11-30）：用户 `logs/log.txt` 已证明挂钩安装、进入BaRenSFScene正常，但门面GameContext不可达，创建前context-unavailable跳过。复用11月21日同哈希明文，确认原生 `Laya.Browser.window.GameContext=Zni`、`static GetModeType(){return this.mode_type}`、`static GetGroupID(){return this.groupID}`，将该导出/方法补入既有eight-player fixture；无新下载、解密、协议映射或WASM变更。出口存在于普通快照不等于已证明当前页面同样可达；本轮修正独立校验门面/引擎/页面出口，展示不依赖上下文，点击仍读取有效模式/分区及原生资格，不硬编码分区兜底。27项原生getter/入口模拟通过；真实游戏显示/开窗待重载验证，详见架构表及manualLookupNotes.eightPlayerGeneralPool。
+
+八人将池点击与非全局上下文补核（2026-11-30）：复用已存11月21日及26日普通ES6明文，原生大厅r$t/l$t构造除绘图还显式addMouseMoveEvent/addClick；基础j_构造不装点击/移动分发。j_.onClick通过getTextureByPosition(stageX,stageY)命中纹理后才触发rei.background -> rei.onClick；不能用测试直接background.emit证明host可点击。另核对场景adManager对应thi/ehi匹配管理器：SendEnterPage保存enterPageTypeID/sectionKind，公开TypeID/Section只读getter返回，ClearPageTypeID置模式0，均固化进既有eight-player fixture。现从已存在的当前八人页读取此状态作matching-page后备源，严格匹配原生模式156并使用真实分区；不调用原生发送/匹配方法探测、不硬编码分区或写全局。32项原生鼠标/坐标命中/上下文模拟通过，用户已确认按钮显示；修正后点击开窗待重载确认。无新下载、解密、协议映射或_w变更，模块责任/清理与部署见架构表。
+
+八人普通开始页空经理状态补核（2026-11-30，00:24:05现场日志）：匹配经理TypeID=0/Section未设置并不证明当前八人页模式未知；a7i/u7i.SceneData仅在有teamID时设置该经理，普通页面可能不经过。两份已存ES6明文的原生onTrueMkReq都直接调用this.adManager.Bt(oH/uH.OP_TYPE_START,U.MODEL_EIGHT_PEOPLE,0,U.SECTION_3)，枚举明确156/3，固定至nativePageTargetEvidence。新增后备只读核验当前真实注册场景及实际函数完整源码结构后使用该页面目标，不执行匹配方法抽参、不补发查询、未知场景不套默认目标；保留原生将池资格。35项原生方法/坐标/空状态模拟通过，用户已确认显示与点击，开窗待重载。无新下载/解密/协议映射/_w变更，细节与部署见架构表。
+
+八人页比例布局尺寸补核（2026-11-30）：复用同一11月21日普通ES6明文，qN.measure直接设置this.width=_kt.gameWidth/this.height=_kt.gameHeight，qN.OnStageResize先measure，再通知绘图子节点；Coi/W$t原生resize沿super调用该方法。既有八人页包装器在原调用后执行sync，可直接使用最新scene逻辑宽高计算百分比。此前用户日志Stage为3492×2043，而场景为1333⅓×766⅔、祖先scale约2.6186，不能把Stage物理尺寸再乘到场景内坐标；该对快照尺寸仅为已核实参考，不是永久设计常量。fixture补sceneLayoutEvidence；37项模拟包含比例缩放及坐标命中通过，无新下载、解密、协议或_w变化，实际缩放观感待重载。实现/比例/清理与部署见架构表。
+
 ## 自动任务查询别名定向核验（2026-11-21）
 
 - 用户反馈点击自动领任务未领取。复用已保存的11月10日普通ES6明文，并定向获取当前公开普通 `https://web.sanguosha.com/220/h5_2/sgsGame_a.sgs`；UTC获取时间 `2026-11-21T15:21:34.564326+00:00`。ZIP为5,647,901字节、SHA256 `473b4c67921161a021d1393e4ac80aac735196b7c869c0ddfcc0deb61e8680eb`；ZIP直接解出的JS为24,139,039字节、SHA256 `5e26cc635c4e0cdc2a7ee12d480a0372061cd768ec07ab1d9812ae851b063553`。未下载配置、未涉及AES或WASM `_w`，未发送账号请求。

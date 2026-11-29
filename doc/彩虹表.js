@@ -32903,6 +32903,37 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "tests/system-context-compat.cjs的11项含720组当前原生类差分与真实Init/Exit接线通过；不是完整游戏内验收。实现和同步记录见代码架构表，官方来源见sanguosha.md。"
     ]
   },
+  eightPlayerGeneralPool: {
+    title: "八人匹配页将池设置入口：复用大厅按钮与八人专用窗口",
+    verifiedAt: "2026-11-30",
+    sourceFile: "electron-next/resources/daxiaochao.user.js；官方普通ES6 2026-11-21快照与tests/fixtures/eight-player-general-pool-native-20261121.json",
+    searchKeywords: ["八人匹配", "将池设置", "将池按钮", "BaRenSFScene", "eightPlayerGeneralPool", "topBtnClicked", "ShowModePoolWindow", "ExtendGeneralPoolWindow", "xc:eight-player-general-pool-diagnose", "inspect:request", "inspect:unavailable", "hookCalls", "create:skip", "context-unavailable", "click:received", "matching-page", "TypeID", "Section", "addClick", "addMouseMoveEvent", "getTextureByPosition"],
+    decodedIndexes: { _0x3812: { "1349": "HallScene", "332": "roomListView", "409": "GameShieldGeneralManager", "1158": "GetModeType", "866": "GetGroupID", "868": "get", "671": "class" } },
+    chain: [
+      "原生BaRenSFScene=a7i extends Coi；父类createTopUI隐藏topView，匹配页不创建大厅jiangchi入口。大厅r$t.topBtnClicked的jiangchi分支保留GetGameGeneralModelByGeneralTab>0检查，再经uhi.ShowModePoolWindow；MODEL_EIGHT_PEOPLE=156路由ExtendGeneralPoolWindow，不是普通ModeGeneralPoolWindow。",
+      "setProto既有HallScene.roomListView取得按钮constructor和topBtnClicked -> eightPlayerGeneralPool.install；仅在Laya.ClassUtils.getClass(BaRenSFScene).prototype包装createChildren/OnStageResize/setOtherUIVisible/destroy。当前按钮按scene.width的70%、scene.height的8%定位；参考1333⅓×766⅔逻辑画布时取整为933,61，缩放沿原生OnStageResize后重排。此前244→488→976为用户手工调整历史，已改为相应百分比。不唤醒topView；原生类/入口缺失跳过。",
+      "展示不要求GameContext就绪；点击独立校验门面/引擎/页面和当前BaRenSFScene.adManager.TypeID/Section，有效时仍用真实模式/分区。全缺可按下文native-page-target核验当前原生场景自己的明确目标156/3；未知场景/原生方法不补默认值。以{modeId,groupId,source}交大厅原生资格检查和专用窗口。场景不一致/隐藏/成功/销毁及旧点击拒绝。entries拥有host/button/click/otherUIVisible；Exit清flat绘图、host鼠标/独立host和自有挂钩，保留后装包装器；无新配置、定时器、协议或版本变化。",
+      "2026-11-25用户反馈有开始按钮的组队页仍不显示：大厅onTeamPiPeiClicker确认进入BaRenSFScene，首轮误将rei extends vU(EventDispatcher)当作Sprite，addChild失败后removeSelf/destroy又遮住异常。初步改为addDrawChild -> rei.Draw/vU.Draw与背景鼠标监听、removeDrawChild -> rei.clear/vU.clear；当时仍把scene误当作绘图宿主，已由11月29日独立host取代。flat控件本身不能用普通Sprite销毁，drawed确认后记录[八人将池]按钮已绘制。",
+      "首轮8项按钮桩误继承Node，未覆盖真实渲染类型。fixture补真实vU/绘图增删/rei鼠标链后，上次副本复现removeSelf异常，9项离线检查通过；但此时仍把flat方法挂在所有Node上，场景接口假设未覆盖，已被11月29日下条修正取代。",
+      "2026-11-29开始页仍无按钮：真实a7i/Coi/W$t/$b/qN/Laya.Sprite全链无addDrawChild/removeDrawChild，大厅r$t/j_才有；11月26日u7i/Roi/X$t/$b/qN/Laya.Sprite同样如此。旧install错误要求scene拥有flat接口，初始化跳过且后来没有场景绘制日志。不是通过确认版本解决。",
+      "当前从hallView原型链定位拥有addDrawChild的基础容器构造器j_，不硬编码混淆名，不创建额外业务大厅。scene.addChild(host) -> host.addDrawChild(button)，host.name=xcEightPlayerGeneralPool、宽70%/高8%、zOrder1、大小跟随按钮，按钮局部0/0；显隐同步。remove先off及host.removeDrawChild，再host.removeSelf/destroy；清理异常分类记录且不阻断原生销毁。",
+      "fixture增加场景继承与真实j_构造方法，普通Node不再带flat接口，仅RenderHost带原生绘图方法；修改前复现无按钮，14项通过，覆盖已经创建开始页、重复安装/重建、原生点击资格、宿主显隐/释放、能力缺失和绘图失败。该修正后用户现场仍未见按钮，不能将模拟结论当作现场根因已解决。",
+      "2026-11-29继续仅补诊断：闭包创建即订阅xc:eight-player-general-pool-diagnose；setProto入口start标记setProto-entered，install保留attempts/capabilities/phase及最近240字失败。openDebugFromButton打印[八人将池] inspect:request后同步派发，监听未启动明确inspect:unavailable core-diagnostics-not-started；晚开不回放旧日志，直接只读当前快照。",
+      "inspect含当前场景类/是否八人/开始控件/成功遮罩/座位显隐、模式分区原始值/类型、四挂钩计数/占位、entryCount/host/button尺寸位置/drawed/render/skins/纹理及8层父链visible/alpha/scale/zOrder/scrollRect/mask/Stage连接。create:skip context-unavailable暴露原先静默上下文门槛，visibility解释隐藏；不调用get创建窗口、重装或补画，不加轮询/新导出。",
+      "诊断状态归eightPlayerGeneralPool，WeakMap按场景/状态去重；关闭调试不采样或缓存日志，Exit移除监听。日志全经appendLocalSkinDebugLine false/debug，接口可关；字段getter和输出异常隔离，保留原生异常对象。初次诊断23项专项和27项日志通过，当时尚待现场日志；后续定位见下条。",
+      "2026-11-30读取用户logs/log.txt：23:54:35 installed=true/四挂钩正常，23:54:44真实BaRenSFScene进入后create:skip reason=context-unavailable；已证实按钮未创建，不能归因已绘制遮挡。日志只验证门面缺失，不证明原生出口也缺失。创建去掉上下文门槛，resolveContext独立校验laya.class(GameContext)/Laya.Browser.window.GameContext/window.GameContext，非法值/异常继续下一源；保留原生getter的this，不缓存模式或改全局。",
+      "context快照新增source/candidates及候选存在/有效性/原值类型/错误；点击前校验当前场景和模式/分区，全缺仅click:skip context-unavailable，不补156/3、不发查询。click:dispatch只表示交原生资格检查，不保证窗口已开；晚到出口无需重建按钮。初次上下文修正27项通过；后续用户已确认显示，点击问题见下条。",
+      "2026-11-30第二批logs/log.txt 00:09:41确认entry/drawed/55x26纹理/Stage链均正常，三种GameContext均present=false，点击无回调日志。原生r$t构造另有addMouseMoveEvent/addClick，j_基础构造没有；独立host漏接鼠标分发。现在显式安装，并在remove中先removeClick/removeMouseMoveEvent再销毁。原生路径host.onClick/getTextureByPosition -> z_.event -> rei.onClick -> entry.click；新增click:received及hostClickListener/hostMouseMoveListener、mouseEnabled/mouseThrough/按钮enabled诊断。",
+      "匹配页只读替代源：scene.adManager为thi（11月26日ehi）实例，SendEnterPage保存enterPageTypeID/sectionKind，get TypeID/get Section返回，ClearPageTypeID置模式0。matching-page仅当前未销毁且有startUI的BaRenSFScene可取；核对156只作模式匹配，分区必须来自getter，拒绝清页/错模式/非法分区，不调SendEnterPage/Bt或账号协议。",
+      "旧测试background.emit绕过host命中链，已改从原生host坐标事件执行注册/命中/分发；32项及相邻回归通过。用户随后确认点击响应，但00:24:05日志matching-page为0/undefined仍不打开，不能把经理字段当作普通开始页必填。",
+      "2026-11-30 00:24:05 click:received正常、click:skip因所有上下文无效。真实SceneData只在teamID邀请分支SendEnterPage，普通开始页经理0/undefined可能正常；原生a7i/u7i.onTrueMkReq单一调用adManager.Bt(oH/uH.OP_TYPE_START,U.MODEL_EIGHT_PEOPLE,0,U.SECTION_3)，已核实常量156/3。这是该页明确匹配目标，不是为未知模式猜默认值。",
+      "新增native-page-target：仅真实当前未销毁且有startUI的BaRenSFScene，且实际onTrueMkReq源码完整匹配已核实单调用结构，才提供156/3。只用Function.prototype.toString，不eval或调用匹配方法/发送请求；现有context优先、native资格与开窗路由仍保留，未知/改写的方法及其它场景拒绝。诊断nativePageTarget含matched/最多180字signature/目标，现有生命周期无新增任务。",
+      "fixture补nativePageTargetEvidence的真实方法、常量与邀请条件；35项以普通开始页0/undefined复现修前失败、修后开专用窗口，覆盖无匹配调用、原生资格拒绝、未知目标/切场拒绝；用户后续已确认游戏内开窗成功，并要求调整位置。",
+      "2026-11-30用户确认976位置合适但缩放后偏移，改用私有只读positionRatio x=.732/y=21/230。原生qN.OnStageResize先measure(width=_kt.gameWidth,height=_kt.gameHeight)，现有Coi/W$t链返回后才sync，故直接按scene逻辑宽高乘比例并取整，不乘Stage物理尺寸。原记录1333⅓×766⅔时仍976/70；小画布夹取位置，零/非有限尺寸保留上次有效位置。",
+      "fixture新增sceneLayoutEvidence真实measure/OnStageResize与参考画布，测试提供真实measure更新场景宽高。固定坐标修前比例失败，修后37项覆盖多尺寸/恢复原比例/同host/坐标点击命中/无效及小尺寸；日志27和装配/语法通过。仅改布局，不新增监听、轮询、配置或发布路径，现有原生鼠标/上下文/Exit清理不变，游戏内缩放观感待重载。",
+      "2026-11-30用户最终指定横向70%、纵向8%，positionRatio更新为x=.7/y=.08，参考1333⅓×766⅔取整933/61；既有37项位置/缩放/鼠标回归校验同步，模块状态/挂钩/清理不变，版本不变。"
+    ]
+  },
   generalPoolSearch: {
     title: "禁将方案搜索：输入不筛选，现场断点待确认",
     verifiedAt: "2026-11-17",

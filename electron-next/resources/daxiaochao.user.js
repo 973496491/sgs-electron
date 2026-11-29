@@ -18844,7 +18844,300 @@
   window.__xcCleanupTopMarqueeButton = () => topMarquee.detachMainPanel();
   topMarquee.start();
 
+  // 八人匹配页的将池入口：只拥有补充按钮，开窗仍交给大厅原生处理器。
+  const eightPlayerGeneralPool = (() => {
+    const entries = new Map(), hooks = [];
+    // 按用户指定的横向70%、纵向8%定位，窗口缩放时保持相同比例。
+    const positionRatio = Object.freeze({ x: 0.7, y: 0.08 });
+    const hookCalls = Object.create(null), observed = new WeakMap();
+    const diagnoseEvent = "xc:eight-player-general-pool-diagnose";
+    let active = true, installed = false, Button, RenderHost, onNativeClick;
+    let phase = "created", attempts = 0, lastFailure = "", capabilities = null;
+    const debugEnabled = () => !!window.XC?.isDebug;
+    function log(event, data) {
+      if (!debugEnabled()) return;
+      try {
+        const value = typeof data === "function" ? data() : data;
+        const isError = value instanceof Error || (typeof value?.name === "string" && typeof value?.message === "string");
+        const detail = isError ? String(value.message) : typeof value === "string" ? value : JSON.stringify(value);
+        appendLocalSkinDebugLine("[八人将池] " + event + (detail ? " " + detail : ""), false, "debug");
+      } catch (_) {}
+    }
+    function report(scene, event, data) {
+      if (!debugEnabled()) return;
+      try {
+        data = typeof data === "function" ? data() : data;
+        const signature = JSON.stringify(data), previous = observed.get(scene) || {};
+        if (previous[event] === signature) return;
+        previous[event] = signature;
+        observed.set(scene, previous);
+        log(event, data);
+      } catch (_) {}
+    }
+    function read(probe) {
+      try { return probe(); } catch (error) { return { error: String(error.message || error).slice(0, 240) }; }
+    }
+    function nodeInfo(node) {
+      if (!node) return null;
+      const rect = node.scrollRect;
+      return { name: node.name, className: node._className_ || node.SceneName || node.constructor?.name,
+        visible: node.visible, alpha: node.alpha, destroyed: !!node.destroyed,
+        mouseEnabled: node.mouseEnabled, mouseThrough: node.mouseThrough,
+        x: node.x, y: node.y, width: node.width, height: node.height,
+        scaleX: node.scaleX, scaleY: node.scaleY, zOrder: node.zOrder,
+        scrollRect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
+        mask: !!node.mask };
+    }
+    function parentChain(node) {
+      const nodes = [];
+      for (let i = 0; node && i < 8; i++, node = node.parent) {
+        nodes.push(nodeInfo(node));
+        if (node === Laya.stage) return { stageConnected: true, nodes };
+      }
+      return { stageConnected: false, nodes };
+    }
+    function currentEightPlayerScene() {
+      const scene = laya.scene, Type = Laya.ClassUtils?.getClass?.("BaRenSFScene");
+      if (typeof Type !== "function" || !(scene instanceof Type) || scene.destroyed || !scene.startUI) return null;
+      return scene;
+    }
+    function matchingPageContext() {
+      const scene = currentEightPlayerScene();
+      if (!scene) return null;
+      const manager = scene.adManager;
+      return manager ? { GetModeType: () => manager.TypeID, GetGroupID: () => manager.Section } : null;
+    }
+    function nativePageTarget() {
+      const scene = currentEightPlayerScene();
+      if (!scene) return null;
+      const method = scene.onTrueMkReq;
+      const signature = typeof method === "function" ? Function.prototype.toString.call(method) : "";
+      const matched = /^onTrueMkReq\(\)\{this\.adManager\.[\w$]+\([\w$]+\.OP_TYPE_START,[\w$]+\.MODEL_EIGHT_PEOPLE,0,[\w$]+\.SECTION_3\);?\}$/.test(signature.replace(/\s/g, ""));
+      // 原生该页自己的匹配目标：MODEL_EIGHT_PEOPLE=156、SECTION_3=3。
+      // 仅在当前真实场景及原生方法结构同时吻合时适用；只读源码，绝不调用匹配/发送方法。
+      return { matched, signature: signature.slice(0, 180), modeId: matched ? 156 : undefined, groupId: matched ? 3 : undefined };
+    }
+    function resolveContext(includeCandidates = false) {
+      const candidates = [];
+      let value = null;
+      // 各出口独立验证；错误的 truthy 门面和单个 getter 异常不能遮住原生出口。
+      for (const [source, get] of [
+        ["facade", () => laya.class("GameContext")],
+        ["engine-export", () => Laya.Browser?.window?.GameContext],
+        ["page-export", () => window.GameContext],
+        ["matching-page", matchingPageContext],
+        ["native-page-target", () => {
+          const target = nativePageTarget();
+          return target?.matched ? { GetModeType: () => target.modeId, GetGroupID: () => target.groupId } : null;
+        }],
+      ]) {
+        try {
+          const game = get(), modeId = game?.GetModeType?.(), groupId = game?.GetGroupID?.();
+          // 分区来自有效上下文，或通过场景/原生方法双校验的明确目标；未知场景不补默认值。
+          const valid = modeId === 156 && Number.isInteger(groupId) && groupId >= 0;
+          if (includeCandidates) {
+            const scalar = id => id == null || ["number", "string", "boolean"].includes(typeof id) ? id : typeof id;
+            candidates.push({ source, present: !!game, valid, modeId: scalar(modeId), modeType: typeof modeId,
+              groupId: scalar(groupId), groupType: typeof groupId });
+          }
+          if (valid && !value) value = { modeId, groupId, source };
+          if (value && !includeCandidates) break;
+        } catch (error) {
+          if (includeCandidates) candidates.push({ source, valid: false, error: String(error.message || error).slice(0, 240) });
+        }
+      }
+      return { value, candidates };
+    }
+    function contextInfo() {
+      const { value, candidates } = resolveContext(true);
+      return { available: !!value, source: value?.source || "none", modeId: value?.modeId, modeType: typeof value?.modeId,
+        groupId: value?.groupId, groupType: typeof value?.groupId, candidates, nativePageTarget: read(nativePageTarget) };
+    }
+    function inspect(source) {
+      if (!active || !debugEnabled()) return;
+      const scene = read(() => laya.scene), entry = entries.get(scene);
+      const data = { source, phase, attempts, installed, lastFailure, capabilities,
+        hookCalls: { ...hookCalls }, hooks: hooks.map(hook => ({ method: hook.name, directlyOwned: hook.proto[hook.name] === hook.wrapper })),
+        current: read(() => { const Type = Laya.ClassUtils?.getClass?.("BaRenSFScene");
+          return { ...nodeInfo(scene), isEightPlayer: typeof Type === "function" && scene instanceof Type,
+            startUI: !!scene?.startUI, matchSuccess: !!scene?.matchSuccess, successOverlay: !!scene?.matchSucView?.visible,
+            seatsVisible: scene?.seatListView?.visible }; }),
+        sceneChain: read(() => parentChain(scene)), viewport: read(() => nodeInfo(Laya.stage)),
+        context: read(contextInfo), entryCount: entries.size,
+        entry: entry ? read(() => ({ otherUIVisible: entry.otherUIVisible, button: nodeInfo(entry.button),
+          drawed: !!entry.button.drawed, renderMatchesHost: entry.button.render === entry.host,
+          enabled: entry.button.enabled, hostClickListener: entry.host.hasListener?.(Laya.Event.CLICK),
+          hostMouseMoveListener: entry.host.hasListener?.(Laya.Event.MOUSE_MOVE),
+          skins: entry.button.skins?.slice(0, 8),
+          texture: entry.button.background?.texture ? { width: entry.button.background.texture.width, height: entry.button.background.texture.height } : null,
+          hostChain: parentChain(entry.host) })) : null };
+      log("inspect", data);
+    }
+    function onDiagnose(event) {
+      if (!active || !debugEnabled()) return;
+      if (event.detail) event.detail.handled = true;
+      try { inspect(event.detail?.source || "event"); } catch (error) { log("inspect:error", error); }
+    }
+    window.addEventListener(diagnoseEvent, onDiagnose);
+    function context() {
+      return resolveContext().value;
+    }
+    function remove(scene) {
+      const entry = entries.get(scene);
+      if (!entry) return;
+      entries.delete(scene);
+      observed.delete(scene);
+      log("remove", () => ({ scene: scene.SceneName || scene.constructor?.name }));
+      try {
+        entry.button.off(Laya.Event.CLICK, scene, entry.click);
+        entry.host.removeDrawChild(entry.button, true);
+      } catch (error) { log("清理按钮失败", error); }
+      try {
+        entry.host.removeClick();
+        entry.host.removeMouseMoveEvent();
+        entry.host.removeSelf();
+        entry.host.destroy(true);
+      } catch (error) { log("清理绘图层失败", error); }
+    }
+    function sync(scene, otherUIVisible) {
+      if (!active || scene.destroyed) return;
+      let entry = entries.get(scene);
+      if (!entry) {
+        // 进入已确认的八人场景即可展示入口；模式/分区只在真正点击前核验。
+        log("create:start", () => ({ scene: scene.SceneName || scene.constructor?.name, currentScene: laya.scene === scene,
+          context: contextInfo() }));
+        const host = new RenderHost(), button = new Button();
+        entry = { host, button, otherUIVisible: true, click() {
+          log("click:received", () => ({ active, currentScene: laya.scene === scene, destroyed: !!scene.destroyed,
+            visible: button.visible, matchSuccess: !!scene.matchSuccess, successOverlay: !!scene.matchSucView?.visible }));
+          if (!active || scene.destroyed || laya.scene !== scene || !button.visible ||
+              scene.matchSuccess || scene.matchSucView?.visible) return;
+          const current = context();
+          if (!current) { log("click:skip", () => ({ reason: "context-unavailable", context: contextInfo() })); return; }
+          log("click:dispatch", current);
+          onNativeClick.call(current, button);
+        } };
+        entries.set(scene, entry);
+        button.InitSkin("hall_jiangchibtn_normal", "hall_jiangchibtn_over",
+          "hall_jiangchibtn_down", "hall_jiangchibtn_disabled");
+        button.name = "jiangchi";
+        button.ToolTip = "将池设置";
+        button.UseColorFilter = true;
+        // 匹配场景继承普通 Sprite；flat 按钮必须交给大厅同款基础绘图容器。
+        host.name = "xcEightPlayerGeneralPool";
+        host.zOrder = 1;
+        host.addMouseMoveEvent();
+        host.addClick();
+        scene.addChild(host);
+        host.addDrawChild(button);
+        if (!button.drawed) throw new Error("原生将池按钮未接入绘图层");
+        button.on(Laya.Event.CLICK, scene, entry.click);
+        log("按钮已绘制 scene=" + String(scene.SceneName || "BaRenSFScene"));
+      }
+      if (typeof otherUIVisible === "boolean") entry.otherUIVisible = otherUIVisible;
+      const button = entry.button;
+      button.visible = entry.otherUIVisible && !scene.matchSuccess && !scene.matchSucView?.visible &&
+        scene.seatListView?.visible !== false;
+      entry.host.visible = button.visible;
+      entry.host.size(button.width, button.height);
+      // 原生OnStageResize先measure场景逻辑尺寸，本层在原调用后按百分比重排。
+      const width = Number(scene.width), height = Number(scene.height);
+      if (Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0)
+        entry.host.pos(
+          Math.min(Math.max(0, width - entry.host.width), Math.round(width * positionRatio.x)),
+          Math.min(Math.max(0, height - entry.host.height), Math.round(height * positionRatio.y)),
+        );
+      button.pos(0, 0);
+      report(scene, "visibility", () => ({ visible: button.visible, otherUIVisible: entry.otherUIVisible,
+        matchSuccess: !!scene.matchSuccess, successOverlay: !!scene.matchSucView?.visible,
+        seatsVisible: scene.seatListView?.visible, host: nodeInfo(entry.host), button: nodeInfo(button) }));
+    }
+    function update(scene, visible) {
+      try { sync(scene, visible); } catch (error) {
+        lastFailure = String(error.message || error).slice(0, 240);
+        remove(scene); log("显示失败", error);
+      }
+    }
+    return {
+      start() { if (active && !attempts) { phase = "setProto-entered"; log("startup", { phase }); } },
+      install(hallView) {
+        if (!active || installed) return;
+        attempts++;
+        phase = "installing";
+        try {
+          const proto = Laya.ClassUtils?.getClass?.("BaRenSFScene")?.prototype;
+          const template = hallView?.getTopBtnByName?.("jiangchi");
+          let renderProto = hallView && Object.getPrototypeOf(hallView);
+          while (renderProto && typeof Object.getOwnPropertyDescriptor(renderProto, "addDrawChild")?.value !== "function")
+            renderProto = Object.getPrototypeOf(renderProto);
+          const Host = renderProto?.constructor;
+          capabilities = { scene: !!proto, hallView: !!hallView, template: !!template,
+            hallHandler: typeof hallView?.topBtnClicked === "function", renderHost: Host?.name,
+            missingSceneMethods: ["createChildren", "OnStageResize", "setOtherUIVisible", "destroy", "addChild"].filter(name => typeof proto?.[name] !== "function"),
+            addDrawChild: typeof renderProto?.addDrawChild === "function", removeDrawChild: typeof renderProto?.removeDrawChild === "function" };
+          capabilities.missingHostMouseMethods = ["addClick", "removeClick", "addMouseMoveEvent", "removeMouseMoveEvent"]
+            .filter(name => typeof renderProto?.[name] !== "function");
+          log("install:check", capabilities);
+          if (!proto || !template || typeof hallView.topBtnClicked !== "function" ||
+              ["createChildren", "OnStageResize", "setOtherUIVisible", "destroy", "addChild"]
+                .some(name => typeof proto[name] !== "function") ||
+              typeof Host !== "function" || typeof renderProto.removeDrawChild !== "function" || capabilities.missingHostMouseMethods.length) {
+            phase = "skipped";
+            log("跳过：八人场景=" + !!proto + " 大厅按钮=" + !!template + " 绘图容器=" + !!Host); return;
+          }
+          Button = template.constructor;
+          RenderHost = Host;
+          onNativeClick = hallView.topBtnClicked;
+          for (const name of ["createChildren", "OnStageResize", "setOtherUIVisible", "destroy"]) {
+            const descriptor = Object.getOwnPropertyDescriptor(proto, name), original = proto[name];
+            const wrapper = function (...args) {
+              if (active) {
+                hookCalls[name] = (hookCalls[name] || 0) + 1;
+                report(this, "scene:" + name, () => ({ currentScene: laya.scene === this, scene: this.SceneName || this.constructor?.name }));
+              }
+              if (active && name === "destroy") remove(this);
+              let result;
+              try { result = original.apply(this, args); } catch (error) {
+                if (active) {
+                  lastFailure = String(error.message || error).slice(0, 240);
+                  log("native:error", { method: name, message: lastFailure });
+                }
+                throw error;
+              }
+              if (active && name !== "destroy") update(this, name === "setOtherUIVisible" ? args[0] : undefined);
+              return result;
+            };
+            Object.defineProperty(proto, name, { configurable: true, writable: true, value: wrapper });
+            hooks.push({ proto, name, descriptor, wrapper });
+          }
+          installed = true;
+          phase = "installed";
+          log("挂钩已安装：独立绘图容器");
+          const scene = laya.scene;
+          if (scene instanceof proto.constructor && scene.startUI) update(scene);
+        } catch (error) {
+          phase = "install-error";
+          lastFailure = String(error.message || error).slice(0, 240);
+          log("install:error", error);
+          throw error;
+        }
+      },
+      dispose() {
+        active = false;
+        window.removeEventListener(diagnoseEvent, onDiagnose);
+        for (const scene of entries.keys()) remove(scene);
+        for (const { proto, name, descriptor, wrapper } of hooks.reverse()) {
+          if (proto[name] !== wrapper) continue;
+          if (descriptor) Object.defineProperty(proto, name, descriptor);
+          else delete proto[name];
+        }
+        hooks.length = 0;
+      },
+    };
+  })();
+
   async function setProto() {
+    eightPlayerGeneralPool.start();
     selectionRatings.start();
     const n = _0x47c207;
     function t() {
@@ -20178,6 +20471,7 @@
                 : t[l(332)])
               ? void 0
               : e[l(738)];
+        eightPlayerGeneralPool.install(e);
         redefine(o, l(1310), {
           value: function () {
             const n = l;
@@ -30994,6 +31288,7 @@
   function Exit() {
     systemContextCompatibility.stop();
     selfGeneralNameVertical.dispose();
+    eightPlayerGeneralPool.dispose();
     selectionRatings.dispose();
     var n, t, e, i;
     const a = _0x41a3d0;
@@ -39674,6 +39969,11 @@
       window.dispatchEvent(new CustomEvent("xc:selection-ratings-diagnose", { detail: ratingRequest }));
       if (!ratingRequest.handled)
         appendLocalSkinDebugLine("[选将评分] 诊断不可用 core-diagnostics-not-started", false, "debug");
+      const poolRequest = { source: "debug-open", handled: false };
+      appendLocalSkinDebugLine("[八人将池] inspect:request source=debug-open", false, "debug");
+      window.dispatchEvent(new CustomEvent("xc:eight-player-general-pool-diagnose", { detail: poolRequest }));
+      if (!poolRequest.handled)
+        appendLocalSkinDebugLine("[八人将池] inspect:unavailable core-diagnostics-not-started", false, "debug");
       // 用于区分“日志还没生效”和“技能数据仍被截断”：缺失此行说明页面还在跑旧脚本。
       appendLocalSkinDebugLine(
         "[可见牌] trace:build " +

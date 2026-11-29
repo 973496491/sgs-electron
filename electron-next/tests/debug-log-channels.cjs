@@ -302,5 +302,24 @@ test('untyped logs appear only in API tab when API printing is enabled', h => {
   assert(h.run(`/legacy/.test(getLocalSkinDebugState().responseBody.textContent)`));
   assert(h.run(`/unqualified/.test(getLocalSkinDebugState().responseBody.textContent)`));
 });
+test('pool diagnostic snapshots and missing-core fallback stay in normal logs with API printing off', h => {
+  h.run(`const poolListeners=new Map();
+    globalThis.CustomEvent=class {constructor(type,init){this.type=type;this.detail=init.detail;}};
+    globalThis.addEventListener=(type,fn)=>poolListeners.set(type,fn);
+    globalThis.removeEventListener=(type,fn)=>{if(poolListeners.get(type)===fn)poolListeners.delete(type);};
+    globalThis.dispatchEvent=event=>poolListeners.get(event.type)?.(event);
+    ${slice('  function setDebugSwitchState(', '  function insertDebugButton(')}
+    setApi(false);openDebugFromButton({checked:true});drain();`);
+  assert(h.run(`/八人将池.*inspect:request/.test(getLocalSkinDebugState().panelBody.textContent)`));
+  assert(h.run(`/八人将池.*inspect:unavailable/.test(getLocalSkinDebugState().panelBody.textContent)`));
+  h.run(`getLocalSkinDebugState().panelBody.textContent='';
+    (function(){const laya={scene:null,class:()=>null},Laya={ClassUtils:{getClass:()=>null}};
+      ${slice('  const eightPlayerGeneralPool = (() => {', '  async function setProto()')}
+    })();
+    openDebugFromButton({checked:true});drain();`);
+  assert(h.run(`/八人将池.*inspect .*"phase":"created"/.test(getLocalSkinDebugState().panelBody.textContent)`));
+  assert(!h.run(`/八人将池.*inspect:unavailable/.test(getLocalSkinDebugState().panelBody.textContent)`));
+  assert(!h.run(`/八人将池/.test(getLocalSkinDebugState().responseBody.textContent)`));
+});
 process.stdout.write(`${passed} passed, ${failed} failed\n`);
 process.exitCode = failed ? 1 : 0;
