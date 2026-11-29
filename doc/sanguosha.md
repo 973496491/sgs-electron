@@ -23,6 +23,16 @@
 
 本文只针对 **OL**。
 
+## 本人姓名竖版底板与势力图集核验（2026-11-29）
+
+- 用户提供`logs/1.png`当前与`2.png`目标，定位此前旋转横板与原生竖名牌的区别。复用已保存11月20日普通ES6主程序`tmp/ol-general-rating-audit/native-20261120/main.js`（SHA256 `5e26cc635c4e0cdc2a7ee12d480a0372061cd768ec07ab1d9812ae851b063553`），核对`Vgs/sLs`、`UOt.parseAtlas`、`uni/$_/nv/z_`；无新主程序下载、配置AES解密或_w调查。
+- 本次仅定向获取公开OL`res/assets/game/seat.atlas`（141886字节，SHA256 `5147c44bf584b65618620111d05bb60ba275a3444f21871e17eacdb2df0c3b04`）、`selfseat.atlas`、对应`seat.png`和`libs/min/laya_a.sgs`（453198字节，SHA256 `1a313ab78c5ef69bf02f6d27208b6a19e26939054008b7a42134bc21d8953777`），从ZIP提取core/ui/html/ani/expand支持隔离绘制；expand提供superGetter/superSetter等适配，不能只加载core/html便宣称原生类已实跑。获取UTC、URL、字节数及各SHA256见`tmp/self-general-name-native-style-20261129/sources.json`，原包、图集、PNG及用到的引擎文件均在同目录；不扩大为完整资源归档。
+- `seat.atlas.meta.prefix=seat/`；`UOt.parseAtlas`把去扩展名资源名映到`prefix+frameKey`，故运行时`Laya.loader.getRes('seat/general_name_bg_wu.png')`取原生竖板。各势力`general_name_bg_{势力}.png`物理48×180、条目scale2，对应实际Laya.Texture 24×90逻辑像素；`_s`横板物理174×42/scale2=87×21，势力字图56×58/scale2=28×29。不能旋转横板或忽略条目scale来复现竖版外观。
+- 16组布局/生命周期模拟及真实引擎+原生类+图集4组Chromium实绘通过，记录`render-result.json/preview.png`；验证了细板纹理、绘图命令非零、实际富文本宽度居中和势力同中线。字体在隔离页用系统LiSu，未在当前登录游戏场景验收。当前实现/状态与恢复/部署见架构表“按1.png/2.png修正原生竖版底板、姓名居中和势力随动”及`manualLookupNotes.generalNameOrientation`。
+- 同日局内切换势力残留补核：复用上述主程序，`asi.updateCountry -> updatePowerIcon`在`effectSprite`中维护独立`powerIconEff/pei`势力SK，不能只查`CountryUI.countryName`的静态图元。`isShowPowerIcon`按账号`PlayerInfo.FactionType`匹配势力，`updatePowerIcon`仅魏/蜀/吴且无第二势力时显示，其它条件置visible=false/HideSameCountry；`updatePowerIconPos`按`CountryIconPosGlobal`定位，姓名方向开关不会自动触发该隐藏/重定位链。真实方法和getter摘录`tmp/self-general-name-power-effect-20261129/native-power.json`，32组原生方法/显示状态模拟复现修前动画停横排旧坐标、修后跟随与关闭归位；25组DOM及4组实际Sprite纹理层/父层变换检查通过。未新增下载/解包或实际账号SK播放验证；功能修正、所有权和部署见架构表“局内切换后旧势力残留/隐藏链”。
+
+检索：本人姓名竖版底板、势力随动、势力残留、隐藏链路、powerIconEff、updatePowerIcon、updatePowerIconPos、isShowPowerIcon、FactionType、seat.atlas、24×90、87×21、meta.prefix、PreventLayoutWidthWriteBack、laya.expand.min.js、1.png、2.png。
+
 ## 自动任务查询别名定向核验（2026-11-21）
 
 - 用户反馈点击自动领任务未领取。复用已保存的11月10日普通ES6明文，并定向获取当前公开普通 `https://web.sanguosha.com/220/h5_2/sgsGame_a.sgs`；UTC获取时间 `2026-11-21T15:21:34.564326+00:00`。ZIP为5,647,901字节、SHA256 `473b4c67921161a021d1393e4ac80aac735196b7c869c0ddfcc0deb61e8680eb`；ZIP直接解出的JS为24,139,039字节、SHA256 `5e26cc635c4e0cdc2a7ee12d480a0372061cd768ec07ab1d9812ae851b063553`。未下载配置、未涉及AES或WASM `_w`，未发送账号请求。

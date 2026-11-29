@@ -32724,6 +32724,32 @@ function daxiaochaoRainbowLookup(decoder, index) {
 // Manual lookup notes. Keep these small and searchable; the generated table above
 // remains the source of truth for decoder/index mappings.
 DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
+  generalNameOrientation: {
+    title: "武将名字方向 / 本人单列竖排预览及原生调查",
+    verifiedAt: "2026-11-29",
+    docFile: "doc/代码架构表.md",
+    decodedIndexes: {},
+    searchKeywords: ["武将名字方向", "势力残留", "隐藏链路", "powerIconEff", "effectSprite", "updatePowerIcon", "updatePowerIconPos", "isShowPowerIcon", "FactionType", "CountryIconPosGlobal", "syncPowerIcon", "restorePowerIcon", "竖向名字", "默认关闭", "xcVerticalNameEnabled", "xcVerticalNameToggle", "xcVerticalNameControl", "setEnabled", "恢复原生横排", "本人竖排预览", "3.png", "尖角对齐", "皮肤框左缘", "skinFrameLeft", "selfCover", "28逻辑宽", "姓名水平居中", "背景板太大", "势力随动", "原生竖版底板", "24×90", "countryNameRes", "PreventLayoutWidthWriteBack", "contextWidth", "底板未跟随", "背景一起向下", "countryBg.rotation", "applyRotationToMatrix", "restoreBackground", "selfGeneralNameVertical", "武将竖名", "本人横排", "他人竖排", "逐字换行", "非旋转", "CountryUI", "generalNameTxt", "layoutGeneralName", "wordWrap", "sLs", "Vgs"],
+    chain: [
+      "2026-11-29局内切换旧势力残留链已复现：CountryUI.countryName静态字图之外，asi.updateCountry -> updatePowerIcon在effectSprite维护独立powerIconEff/pei势力SK。isShowPowerIcon检查账号FactionType匹配当前势力；仅魏蜀吴且无第二势力显示，其它原生分支visible=false/HideSameCountry。开关仅改静态图元并不进入SK隐藏/定位链，原动画仍在横排位置；不是需要再隐藏一张复制静态字图。真实原生方法/获取器摘录native-power.json，来源仍11月20日同哈希ES6，无新解包。",
+      "本轮layout后syncPowerIcon按静态字图绘制中心经localToGlobal/globalToLocal定位原powerIconEff；当前座位updatePowerIconPos实例后置包装覆盖后创建/后刷新，原调用语义保留。entry.seatUI/powerIcon只记录本层最后x/y，release先恢复静态再restorePowerIcon归位，仅所有权仍在才写；不改visible/资源/播放，不重显原生隐藏效果，不重播，后装/外部定位保留。原24+8=32组复现/原生方法模拟、设置DOM25、实际Laya Sprite特效层替身/父层变换4组通过；不是实际SK或当前游戏验收。默认关/版本/发布路径不变，详架构表势力残留链/同步。",
+      "2026-11-29新增常用设置竖向名字开关xcVerticalNameControl/xcVerticalNameToggle，描述精确为：开启后将武将名字的排放从横向改为竖向。addFrame -> selfGeneralNameVertical.start/mountControls真实接线，settingsLayout列本地皮肤之后；模块拥有xcVerticalNameEnabled布尔偏好，缺失/损坏/非true默认false，不自动写默认。打开使用当前28宽/尖角对齐皮肤框竖UI，关闭cancel+release恢复原生横名/横板/势力位置并停等待和本层挂钩；替代此前无开关直接启用策略。",
+      "setEnabled保存成功才改变业务/勾选，失败回滚；change.stopImmediatePropagation避免通用配置误写，Toggle后缀，旧控件owner/连接校验，mount幂等重建清旧监听。game.end.reset留偏好与控件，Exit.dispose清控件/挂钩/等待，addFrame.start可复用恢复；后装包装器不覆盖。24组状态/布局模拟、真实模板CSS和sLs尺寸桩Chromium25项、启用后官方引擎实绘4项、相邻设置28/日志26通过，非当前游戏验收。无新decoder、发布路径、版本变化，详情与部署见架构表竖向名字开关。",
+      "2026-11-29用户3.png补充板略窄、整体离皮肤框过远，要求尖角对齐皮肤框左侧。现宽度从24×unit增至28×unit，其余纵向/字体不改；尖角/姓名/势力共用中线锚定当前SelfSeatUi.otherTopManager.selfCover.renderX。原生yIs.initUI创建真正边框selfCover/SetGeneralGrade只换纹理；s2i.spPosLayout的CountryUI仍在t-52+PCGenSelfSeatSizeDelta，不能拿旧姓名区原点当框。skinFrameLeft在不同渲染层以localToGlobal/globalToLocal转换，只读、不硬写固定平移。框未就绪沿原有界等待，无新状态或钩。",
+      "3.png修正19组模拟通过，新增框移动不累加/跨层坐标/框晚到及28宽，旧脚本位置断言失败；复用官方引擎/真实类/图集4组实绘，示意框左边线与底板尖角中线一致、姓名/势力误差至多1逻辑像素，已看preview，仍非当前游戏实测。presentation原清理/回退及版本/发布路径保持；部署见架构表当前3.png记录，下文24宽和原左上位置为上一轮历史。",
+      "2026-11-29用户logs/1.png当前与2.png目标确认姓名未水平居中、板过大、势力未随动；当前策略改用原生竖版底板，取代下文旋转横板历史。官方seat.atlas竖板物理48×180/scale2=24×90逻辑，横板174×42/scale2=87×21，势力28×29逻辑。UOt.parseAtlas使用meta.prefix+frameKey，当前seat/，Laya.loader缓存键是seat/general_name_bg_{countryNameRes}.png，不是猜测的assets子路径；源码verticalTexture只读已加载纹理，缺项保留原生并有界等。",
+      "原生$_有PreventLayoutWidthWriteBack时本层临时true，单字列宽后按实际contextWidth居中；unit=fontSize/18，板宽原生24×unit、至少90×unit高，长名仅增高，rotation0。姓名和势力共用中线，势力置板顶-5×unit；不是继续放本人横排(-5,-6)。entry.presentation/restoreBackground恢复本层持有的纹理/几何/Gray及文字保护，layoutGeneralName/UpdateCountryTex原生后重排，势力更新匹配色板、死亡Gray，clear/reset/dispose和后装链保留。16组模拟+官方OL core/ui/html/ani/expand与真实uni/$_/nv/z_/sLs及seat图集4组Chromium实绘通过，修前失败；preview人工看过，但不是当前游戏内验收。详情/来源/同步见架构表当前原生竖版节和OL指南，无新decoder/版本/发布路径。",
+      "2026-11-29用户实测首版文字向下但底板未跟随，现补正姓名和底板一起竖排，取代下文首版横向底板保持。原生z_是flat图片，rotation setter保存弧度，drawSingleTexture/updateSingleTexture经applyRotationToMatrix围绕锚点旋转；沿用当前势力/死亡纹理，不替换资源。countryBg旋转90度，交换绘制宽高并按renderScaleX/Y换算，原点放文字外框右上，四边留6×对应座位倍率。文字仍正向，势力图标不动。",
+      "entry.background独占原值与applied几何/rotation/AnchorsX/Y，原生layout前restoreBackground恢复仍持有字段，原生布局后再补竖底板；release/reset/clear/dispose同恢复，不覆盖外部后改字段/纹理/visible。真实sLs布局+z_.applyRotationToMatrix四角检查14组通过，含2至5字/0.83及1及1.5倍/不漂移/死亡纹理/恢复/后装链；非GPU实绘或当前游戏内验收。无新索引/资源/发布路径/版本变化，部署见架构表本人竖排预览。",
+      "2026-11-29用户授权实施本人单列竖排预览：selfGeneralNameVertical由game.ready/start、getSeatUIs、domInit局内补接，沿当前SelfSeatUi.CountryUI实例后置包装layoutGeneralName；原生先跑，再wordWrap=true/单字fontSize宽/重新量取contextHeight高，x=renderX+15×seatScaleX、y=renderY+28×seatScaleY（倍率至少1），文字不旋转，姓名内容/字体/横向底板/其它玩家保持原生。无新decoder索引、配置按钮、版本或发布路径变化。",
+      "仅接general_name_bg_{0}_s本人单将，国战/副将/观战录像/肉鸽1v1排除。闭包独占实例描述符和有界等待40×250ms，重复入口合并、绑定即停；原生clear释放后等新实例，切场恢复旧对象，game.end.reset/Exit.dispose清等待和本层，保留后装包装器。日志[武将竖名]/false/debug。真实sLs布局配尺寸桩10组通过，含重复原生重排、2至5字/倍率、换名/换场、排除/等待/clear/恢复/后装链；非引擎实绘或游戏内验证。同步与回退见架构表本人竖排预览；下文2026-11-25未实施仅指历史调查。",
+      "仅查武将名，不查选肤设置或实施方向切换。复用tmp/ol-general-rating-audit/native-20261120/main.js，SHA256=5e26cc635c4e0cdc2a7ee12d480a0372061cd768ec07ab1d9812ae851b063553；类名/字符偏移限该快照，无新增userscript decoder索引。",
+      "普通本人s2i.createCountryUI@18421299创建sLs，他人asi.createCountryUI@12373676创建XIs；共同继承Vgs，场景SelfSeatUi.CountryUI.generalNameTxt为姓名控件，区别playerNameTxt昵称。GENERAL_CARD_CHANGED/COUNTRY_CHANGE -> General_CardChanged/General_CountryChanged -> updateCountry -> ShowCountry -> getGeneralName -> generalNameTxt.GeneralName -> layoutGeneralName；保留GeneralNameOverride/SpecifyName/士兵/无名语义。",
+      "Vgs创建nv富文本并挂textSprite，wordWrap=true；Vgs.layoutGeneralName@22083297把width设fontSize形成逐字竖排，非rotation。本人sLs.layoutGeneralName@23650413每次wordWrap=false、size(contextWidth,countryBg.height-4)并按字数/倍率横排；背景单独用general_name_bg_{0}_s。姓名不是皮肤图片的一部分。",
+      "可以仅在本人显示层调整为竖排，但需配套换行/宽高/坐标并覆盖原生刷新重排；只改一次wordWrap会恢复横排，只调基类布局不会重开换行。底板是否随竖排改形另行确定。实例随Reset/clear/场景重建清理，未来挂钩须幂等/清理且不污染他人；当前未实施。",
+      "8项真实布局方法加尺寸桩断言通过，不是引擎渲染/游戏内验证。国战本人qLs->xLs->sLs、他人Zws->XIs有主副将专用链，肉鸽等派生另验；不泛化普通单将结论。仅更新文档，无运行代码/配置/版本/部署变化。"
+    ]
+  },
   tenYearDynamicIdleSkins: {
     title: "十周年SK动态待机 / 同皮肤动态优先展示 / 本地源ID隔离",
     verifiedAt: "2026-11-24",

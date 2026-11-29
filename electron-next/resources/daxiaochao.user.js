@@ -23947,6 +23947,263 @@
         i.call(e, r, 0)),
       refreshTavernTaskStatus(globalState, timer, a(267));
   }
+  // 本人武将名竖排预览：仅包装当前 CountryUI 实例，姓名内容仍由原生维护。
+  const selfGeneralNameVertical = (() => {
+    const preferenceKey = "xcVerticalNameEnabled";
+    const description = "开启后将武将名字的排放从横向改为竖向";
+    let entry = null, timer = null, attempts = 0, active = true, enabled = false, control = null;
+    try { enabled = JSON.parse(localStorage.getItem(preferenceKey) ?? "null") === true; } catch (_) {}
+    const log = (event, error) => appendLocalSkinDebugLine("[武将竖名] " + event +
+      (error ? " " + String(error.message || error) : ""), false, "debug");
+    function current() {
+      const context = laya.class("GameContext"), seatUI = laya.gamescene?.SelfSeatUi;
+      const ui = seatUI?.CountryUI;
+      if (room.isGuoZhan || room.isRoguelike1v1 || context?.IsCountryWar ||
+          context?.IsViewer || context?.IsMatchOB || context?.IsViewerOrReplay?.() ||
+          seatUI?.seat?.IsSelf === false || !ui || ui.destroyed || ui.generalFuNameTxt ||
+          ui.bgResBase !== "general_name_bg_{0}_s" || !ui.generalNameTxt?.style) return null;
+      return ui;
+    }
+    const imageFields = ["x", "y", "width", "height", "rotation", "AnchorsX", "AnchorsY", "texture", "Gray"];
+    function change(record, node, fields, apply) {
+      const state = { node, original: Object.fromEntries(fields.map(key => [key, node[key]])) };
+      try { apply(); }
+      finally {
+        state.applied = Object.fromEntries(fields.map(key => [key, node[key]]));
+        (record.presentation || (record.presentation = [])).push(state);
+      }
+    }
+    function restoreBackground(record) {
+      const states = record?.presentation || [];
+      record.presentation = [];
+      for (const state of states.reverse()) {
+        for (const key of Object.keys(state.original)) {
+          if (state.node[key] === state.applied[key]) state.node[key] = state.original[key];
+        }
+      }
+    }
+    function verticalTexture(ui) {
+      if (!ui.countryNameRes) return null;
+      const prefix = Laya.loader.getRes("res/assets/game/seat.atlas")?.meta?.prefix || "seat/";
+      const texture = Laya.loader.getRes(prefix + "general_name_bg_" + ui.countryNameRes + ".png");
+      return texture && texture.width > 0 && texture.height > texture.width ? texture : null;
+    }
+    function skinFrameLeft(ui) {
+      const seatUI = laya.gamescene?.SelfSeatUi;
+      if (seatUI?.CountryUI !== ui) return null;
+      const frame = seatUI.otherTopManager?.selfCover, target = ui.countryBg?.render;
+      if (!frame || !Number.isFinite(frame.renderX)) return null;
+      // selfCover 是真正的皮肤边框；不同绘制层时先转到姓名底板所在层的坐标系。
+      if (frame.render && target && frame.render !== target) {
+        const point = frame.render.localToGlobal(new Laya.Point(frame.renderX, frame.renderY));
+        return target.globalToLocal(point).x;
+      }
+      return frame.renderX;
+    }
+    function placeImage(record, node, texture, left, top, width, height, gray) {
+      const parent = node.parentContainer;
+      const px = Number(parent?.renderScaleX) || 1, py = Number(parent?.renderScaleY) || 1;
+      const rx = Number(node.renderScaleX) || px, ry = Number(node.renderScaleY) || py;
+      if (px <= 0 || py <= 0 || rx <= 0 || ry <= 0) return;
+      change(record, node, imageFields, () => {
+        node.texture = texture;
+        node.AnchorsX = node.AnchorsY = 0;
+        node.rotation = 0;
+        node.Gray = gray;
+        node.size(width / rx, height / ry);
+        node.posInteger(Math.round((left - (parent?.renderX ?? record.ui.renderX)) / px),
+          Math.round((top - (parent?.renderY ?? record.ui.renderY)) / py));
+      });
+    }
+    function powerIconPoint(record, effect) {
+      const country = record.ui.countryName, source = country?.render, target = effect?.parent;
+      if (!source?.localToGlobal || !target?.globalToLocal) return null;
+      const point = source.localToGlobal(new Laya.Point(
+        country.renderX + country.width * country.renderScaleX / 2,
+        country.renderY + country.height * country.renderScaleY / 2));
+      return target.globalToLocal(point);
+    }
+    function syncPowerIcon(record) {
+      if (record.seatUI?.CountryUI !== record.ui) return;
+      const effect = record.seatUI.powerIconEff;
+      if (!effect || effect.destroyed) return;
+      const point = powerIconPoint(record, effect);
+      if (!point) return;
+      // 势力 SK 独立挂在 effectSprite，不能只移动 CountryUI 的静态字图。
+      effect.pos(point.x, point.y);
+      record.powerIcon = { node: effect, x: effect.x, y: effect.y };
+    }
+    function restorePowerIcon(record) {
+      const state = record.powerIcon;
+      record.powerIcon = null;
+      if (!state || state.node.destroyed || record.seatUI?.CountryUI !== record.ui ||
+          record.seatUI.powerIconEff !== state.node || state.node.x !== state.x || state.node.y !== state.y) return;
+      const point = powerIconPoint(record, state.node);
+      if (point) state.node.pos(point.x, point.y);
+    }
+    function layout(ui, record) {
+      const text = ui.generalNameTxt, bg = ui.countryBg, country = ui.countryName, texture = verticalTexture(ui);
+      const frameLeft = skinFrameLeft(ui);
+      if (!text?.style || text.destroyed || !bg || !country?.texture || !texture || frameLeft === null) {
+        if (!record.missingTexture) log("等待原生竖版底板、势力纹理与皮肤框");
+        record.missingTexture = true;
+        return;
+      }
+      record.missingTexture = false;
+      // 原生富文本的解析器会回写宽度；固定单字列宽后，再按实际内容宽度居中。
+      if ("PreventLayoutWidthWriteBack" in text) {
+        change(record, text, ["PreventLayoutWidthWriteBack"], () => { text.PreventLayoutWidthWriteBack = true; });
+      }
+      text.style.wordWrap = true;
+      text.size(text.fontSize, 0);
+      text.layout();
+      text.height = text.contextHeight;
+      const unit = text.fontSize / 18;
+      const width = (texture.width + 4) * unit, height = Math.max(texture.height * unit, text.contextHeight + 20 * unit);
+      // 尖角位于竖底板中线，以皮肤框左缘为锚点；姓名和势力仍整体共用此中线。
+      const center = frameLeft, left = center - width / 2, top = bg.renderY;
+      placeImage(record, bg, texture, left, top, width, height, !!ui.seat?.IsDead);
+      text.x = Math.round(center - text.contextWidth / 2);
+      text.y = Math.round(top + 15 * unit + (height - 20 * unit - text.contextHeight) / 2);
+      const icon = country.texture;
+      placeImage(record, country, icon, center - icon.width * unit / 2, top - 5 * unit,
+        icon.width * unit, icon.height * unit, country.Gray);
+      syncPowerIcon(record);
+    }
+    function release(redraw = true) {
+      const old = entry;
+      entry = null;
+      if (!old) return;
+      restoreBackground(old);
+      restorePowerIcon(old);
+      for (const hook of old.hooks) {
+        if (hook.target[hook.name] !== hook.wrapper) continue;
+        if (hook.descriptor) Object.defineProperty(hook.target, hook.name, hook.descriptor);
+        else delete hook.target[hook.name];
+      }
+      if (redraw && !old.ui.destroyed && old.ui.generalNameTxt?.style) old.ui.layoutGeneralName();
+    }
+    function sync() {
+      if (!active || !enabled) return false;
+      const ui = current();
+      if (entry?.ui === ui && ui) {
+        if (entry.missingTexture) ui.layoutGeneralName();
+        return !entry.missingTexture;
+      }
+      release();
+      if (!ui || typeof ui.layoutGeneralName !== "function" || typeof ui.clear !== "function") return false;
+      const seatUI = laya.gamescene?.SelfSeatUi;
+      const record = entry = { ui, seatUI, hooks: [] };
+      for (const [target, name] of [[ui, "layoutGeneralName"], [ui, "UpdateCountryTex"], [ui, "clear"],
+        [seatUI, "updatePowerIconPos"]]) {
+        if (typeof target?.[name] !== "function") continue;
+        const descriptor = Object.getOwnPropertyDescriptor(target, name), original = target[name];
+        const wrapper = function (...args) {
+          if (name === "clear" && entry === record) release(false);
+          if (target === ui && name !== "clear" && entry === record) restoreBackground(record);
+          const result = original.apply(this, args);
+          if (name === "clear") request();
+          else if (active && enabled && entry === record) {
+            try {
+              if (current() === ui) {
+                if (target === ui) layout(ui, record);
+                else syncPowerIcon(record);
+              }
+            }
+            catch (error) { log("布局失败", error); }
+          }
+          return result;
+        };
+        Object.defineProperty(target, name, { configurable: true, writable: true, value: wrapper });
+        record.hooks.push({ target, name, descriptor, wrapper });
+      }
+      ui.layoutGeneralName();
+      if (!record.missingTexture) log("已应用原生竖底板，姓名与势力居中");
+      return !record.missingTexture;
+    }
+    function cancel() {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    }
+    function run() {
+      timer = null;
+      if (!active || !enabled) return;
+      try { if (sync()) return; }
+      catch (error) { release(false); log("接入失败", error); }
+      if (++attempts < 40) timer = setTimeout(run, 250);
+    }
+    function request() {
+      if (!active || !enabled || timer !== null) return;
+      attempts = 0;
+      timer = setTimeout(run, 0);
+    }
+    function setEnabled(value) {
+      if (!active) return false;
+      const next = !!value;
+      if (next === enabled) return true;
+      try { localStorage.setItem(preferenceKey, JSON.stringify(next)); }
+      catch (error) { log("设置保存失败", error); return false; }
+      enabled = next;
+      if (control) control.input.checked = enabled;
+      if (enabled) request();
+      else { cancel(); release(); }
+      log("开关 " + (enabled ? "开启" : "关闭，已恢复原生横排"));
+      return true;
+    }
+    function cleanupControls() {
+      if (!control) return;
+      control.input.removeEventListener("change", control.onChange);
+      control.container.remove();
+      control = null;
+    }
+    function mountControls() {
+      if (!active) return false;
+      const grid = document.getElementById("xcSettingsGeneral");
+      if (!grid?.isConnected) { cleanupControls(); return false; }
+      if (control?.container.isConnected && control.container.parentNode === grid) {
+        control.input.checked = enabled;
+        settingsLayout.place(control.container);
+        return true;
+      }
+      cleanupControls();
+      document.getElementById("xcVerticalNameControl")?.remove();
+      const container = document.createElement("div"), caption = document.createElement("label");
+      container.id = "xcVerticalNameControl";
+      container.className = "switch-container";
+      container.setAttribute("data-tooltip", description);
+      caption.className = "explanation";
+      caption.htmlFor = "xcVerticalNameToggle";
+      caption.textContent = "竖向名字";
+      const label = document.createElement("label"), input = document.createElement("input");
+      label.className = "switch";
+      input.type = "checkbox";
+      input.id = "xcVerticalNameToggle";
+      input.checked = enabled;
+      input.setAttribute("aria-label", "竖向名字");
+      input.setAttribute("aria-description", description);
+      const slider = document.createElement("span"), status = document.createElement("span");
+      slider.className = "slider";
+      status.className = "status";
+      label.append(input, slider, status);
+      container.append(caption, label);
+      const owner = control = { container, input, onChange(event) {
+        event.stopImmediatePropagation();
+        if (!active || control !== owner || !container.isConnected) return;
+        if (!setEnabled(input.checked)) input.checked = enabled;
+      } };
+      input.addEventListener("change", owner.onChange);
+      grid.appendChild(container);
+      settingsLayout.place(container);
+      _0x3f649d();
+      return true;
+    }
+    return {
+      request, setEnabled, isEnabled: () => enabled, mountControls,
+      start() { active = true; },
+      reset() { cancel(); release(); },
+      dispose() { active = false; cancel(); release(); cleanupControls(); },
+    };
+  })();
   // 非国战场上势力数；独立拥有显示、就绪等待和当前对局任务。
   const aliveCountrySummary = (() => {
     let active = false, scene = null, timer = null, generation = 0;
@@ -24119,6 +24376,7 @@
           window.__xcResetLocalSkinSelections?.();
           handCards.setMatchActive(false);
           xinYouCardTags.reset();
+          selfGeneralNameVertical.reset();
           aliveCountrySummary.stop();
           (!this[t(370)] && n) ||
             this[t(624)] ||
@@ -24186,6 +24444,7 @@
             recGameRecord(1, []),
             scheduleAutoShouQiFallback("room.ready", 300);
           handCards.setMatchActive(true);
+          selfGeneralNameVertical.request();
         },
         start() {
           const n = _0x4efae6;
@@ -24209,6 +24468,7 @@
           scheduleEightPveFigureOut("game.start");
           scheduleAutoShouQiFallback("game.start", 300);
           aliveCountrySummary.start();
+          selfGeneralNameVertical.request();
           !this[n(370)] &&
             room[n(339)] &&
             ((this[n(370)] = !0),
@@ -30733,6 +30993,7 @@
   }
   function Exit() {
     systemContextCompatibility.stop();
+    selfGeneralNameVertical.dispose();
     selectionRatings.dispose();
     var n, t, e, i;
     const a = _0x41a3d0;
@@ -31741,6 +32002,7 @@
     const t = _0x41a3d0;
     if (((UI[t(264)] = []), drawSeatUIs(), null === n)) return;
     window.__xcTenYearNative?.onSeatReady?.();
+    selfGeneralNameVertical.request();
     let e = room[t(180)](room[t(486)]);
     (UI[t(264)] = e[t(140)]((n) => ({
       actualSeatID: room[t(429)](n) + 1,
@@ -31799,7 +32061,7 @@
   // 布局只维护分组与顺序；开关状态、事件及释放责任仍属于各功能。
   const settingsLayout = (() => {
     const groups = Object.freeze({
-      xcSettingsGeneral: ["skinPaperSwitch", "cardLabelSwitch", "xcXuShaoToggle", "xcGeneralRatingsToggle", "autoSQKSwitch", "autoSignSkipSwitch", "tianshuSwitch", "CDKNotificationSwitch", "handSortPanelSwitch", "cardBackThemeSwitch", "localSkinThemeSwitch", "xcDeckVisibilityToggle"],
+      xcSettingsGeneral: ["skinPaperSwitch", "cardLabelSwitch", "xcXuShaoToggle", "xcGeneralRatingsToggle", "autoSQKSwitch", "autoSignSkipSwitch", "tianshuSwitch", "CDKNotificationSwitch", "handSortPanelSwitch", "cardBackThemeSwitch", "localSkinThemeSwitch", "xcVerticalNameToggle", "xcDeckVisibilityToggle"],
       xcSettingsBlocking: ["xcTopMarqueeToggle", "xcSkinEffectToggle", "generalSwitch", "xcQuanYuDisplayToggle", "effectBlockSwitch"],
       xcSettingsDaily: ["skipProbWindowSwitch", "countDownSwitch", "seatUISwitch", "xcSecKillPanelToggle", "autoBotSwitch", "autoHGSwitch", "autoTaskSwitch", "quedingSwitch"],
       xcSettingsTrailing: ["localSkinDebugSwitch"],
@@ -32087,6 +32349,8 @@
     xuShaoAssist.mount();
     selectionRatings.start();
     selectionRatings.mount();
+    selfGeneralNameVertical.start();
+    selfGeneralNameVertical.mountControls();
     topMarquee.start();
     installTopMarqueeBlocker();
     if (typeof window.__xcInstallTopMarqueeButton === "function")
@@ -32099,7 +32363,10 @@
     cardMarkStack.start();
     cardMarkStack.mountControls();
     aliveCountrySummary.mount();
-    if (game.isGameStart && !game.isPassed && laya.gamescene) aliveCountrySummary.start();
+    if (game.isGameStart && !game.isPassed && laya.gamescene) {
+      aliveCountrySummary.start();
+      selfGeneralNameVertical.request();
+    }
   }
   function _0x4484c9() {
     const n = _0x41a3d0;
