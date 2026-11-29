@@ -94,6 +94,8 @@
 
 ## 本地皮肤首次打开 / 原生条目权限核查（2026-11-16）
 
+2026-11-29统一发送出口补核：复用已确认存在的`tmp/ol-general-rating-audit/native-20261120/main.js`（24,139,039字节，SHA256 `5e26cc635c4e0cdc2a7ee12d480a0372061cd768ec07ab1d9812ae851b063553`），原生`SetGeneralSkinToServe`字符21912623直接调用`SendClientGeneralSkinReq`，不经过选肤closeSelectSure；Ed字符1012558确认REQ0/SET1/ALL2/MULTI_AREA3/JINLAN4/emrequ_game5。座位方法补入既有`tests/fixtures/local-skin-owned-native-20261121.json`，真实方法离线复现389/52801修前直发、修后38901；当前服务器值也污染时改发原生0。57项专项+12项启动/三窗组合通过；无新下载/解密/_w变更、真实账号请求或现场调用栈，业务职责、初始化/清理和部署见[互通链路2.13](原生皮肤互通链路.md#213-统一发送出口与污染皮肤回退默认2026-11-29当前规则)。检索：统一皮肤发送出口、污染皮肤回退默认、SetGeneralSkinToServe、guardSender。
+
 复用已核验存在的11月10日普通ES6明文 `C:/Users/97349/AppData/Local/Temp/xc-new-cards-audit-phdf4rol/sgsGame_a.sgs`，SHA256 `52e27bc74779059a3d2e075755c6e11ed9a9d31d83e482f588a323aadb835f63`，未下载或解密新包，不涉及 `_w`。`KPt.InitBaseData`（字符偏移7106669附近）把传入持有状态写入 `hasSkin/bg.mouseEnabled/blackbg.visible`，`HasSkin` getter直接返回hasSkin；选择视图 `itemClick`（7097730附近）在 `!item.HasSkin` 时提前返回。偏移仅对该快照有效，方法源码已固化 `electron-next/tests/fixtures/local-skin-native-20261110.json`，无需依赖临时明文才能运行测试。
 
 小抄首次发现窗口后只安装后续初始化钩子，漏补当前实例，解释再次打开才生效；修复及职责/状态/回归/部署见代码架构表“首次打开需重开修复”，索引 `manualLookupNotes.localSkinFirstOpen`。17项真实摘录与启动/发送链模拟及19项乱序响应/默认隔离模拟通过，未游戏内实测，不证明服务端赋予皮肤所有权或所有玩法可用。
@@ -101,6 +103,14 @@
 补充同快照：原生场景 `generalSkinUpdateRep`（9004685附近）遍历GeneralSkinList，按ClientID（Type5按座位号）匹配玩家，再 `SetGeneralSkin`；不存在“后到响应自动尊重本地选择”的保护。`sA`（1187940附近）的IsDynamic由state===1派生。`GetSelfUsingSkinID/SaveUsingSkinID`（8201639）是已用皮肤缓存，响应会更新它，不能在本地改写之后才当真实默认读取；`SendClientGeneralSkinReq`（8202150）将传入SkinID/State写入SkinItem。选择视图 `closeSelectSure`（7099935）按真实场景走原生请求选路，上述场景消费/选择提交/请求构造方法已补同一fixture，测试中的对应验证使用真实摘录（当前测试总计17+19=36个场景/行为组），而非仅比较自建请求对象。实现保存入站改写前值并在发送边界临时使用真实默认；无默认0。未实发请求，未游戏内验证。关键词：回传默认皮肤、真实皮肤覆盖、serverDefaults、SkinItem.State。
 
 动态丢失追加核查：同快照KPt.InitData（710万附近）在未拥有且非共享、非免费场景不设置dynamicState，条目默认0；`canUpdateDynamic`（4231236）仅查皮肤配置IsChuChangOnlyDySkin/IsClenitDynamic/skinlevel/CanUpdate，与账号持有没有等价关系。方法已补入同一native fixture。本地解锁需单独按配置和真实持有查询补动态状态，不能把原生未拥有条目0当作用户静态偏好；已有/共享偏好仍保留。新增6组动态检查对旧部署镜像复现失败，修后23+19=42组通过；修复/部署/回归见架构表“动态丢失修复”，未游戏内复测。
+
+2026-11-24已拥有皮肤放行只读补核：复用存在的普通ES6明文`tmp/ol-general-rating-audit/native-20261120/main.js`（24,139,039字节、SHA256`5e26cc635c4e0cdc2a7ee12d480a0372061cd768ec07ab1d9812ae851b063553`），未下载/解密新包，不涉及_w。`GetSkinListBySkinID`读取原生`selfSkinListDict`；真实物品回包`userGoodsListRep -> UpdateSkinIDDict`，删除物品经`DeleteSkin`，本地UI解锁不写该表。`GetForeverSkinBySkinID`区分永久物品，库存`IsUpgrade/IsUseStatic`分别是动态升级权限/静态偏好，`canUpdateDynamic/HasSkin`不能替代真实持有。当前send对已拥有目标同样改发旧默认；仅绕send仍会被本地apply改写服务器回包。16项真实方法/当前脚本VM核查及既有23+19项通过，没查真实账号库存、没发真实请求、没改代码/部署。来源偏移/临时证据、未知持有及跨版本/响应时序边界见[原生皮肤互通链路2.8](原生皮肤互通链路.md#28-已拥有皮肤允许服务器换肤只读可行性核查2026-11-24未实施)及架构表。检索：已拥有皮肤放行可行性、真实库存、未知不能当拥有、不能只放行send、只读未实施。
+
+同日后续用户授权实施已拥有OL皮肤直发验证版：复用相同普通明文，将库存/请求方法固定`electron-next/tests/fixtures/local-skin-owned-native-20261121.json`，没有新下载/解密。原生物品RemainingTime getter按服务器时间递减，永久配置或正剩余时间才确认有效持有；原生列表在禁用本地合并的作用域保留官方Parent，不据新增互通判服务器资格。29项专项及164项十周年原生链通过（含旧版本先失败），已授权同步；真实入口、状态/清理/回退及部署记录见[互通链路2.9](原生皮肤互通链路.md#29-已拥有ol皮肤直发服务器验证版2026-11-24已实施)和架构表。上段仅为只读历史，当前业务已分流，仍未代表账号/游戏内实测成功。
+
+同日追加仅调查“已有静态但未升级动态”：复用上述同哈希明文，核对upDynamicAction的朱砂/升级物品确认，SendSkinDynamicOpt@11160564构造20847、selfUpgradeReduceRep@11159620消费20848；它是真实材料/账号升级链。原方法在本地桩验证确认前不发/确认后请求/不足不发/道具确认后ToUse，没有发真实请求。yP.SetSkin存在同ID提前返回及generalCard.IsDynamic门槛；当前UI只补未拥有动态，与serverPolicy.dynamic-unowned不能只靠放宽一处条件兼容。建议发送静态、本机独立显示动态及失败退同款静态，但未实施/未验证引擎兼容；完整方案见互通链路2.10及架构表。只更新Markdown，不改源码、配置、版本或部署，无新下载/解密/_w方法。
+
+同日稳定性复核：复用同哈希明文，11项原生/当前链桩检查复现仅改动态标记回发旧默认、共享回复state污染eri.SetDefaultSkin、yP同ID SetSkin不重建/不清动画，以及SetGeneralSkin→SetSkinInfo公共动态标志会放行原生攻击动效；loadSkinComplete方法边界也不能替代新功能的代次/失败清理。出处偏移、方法摘录、局限与临时结果见互通链路2.10“稳定性复核”，未做引擎资源/真实账号验证。暂不修改主链路，只记录风险及独立头像显示层的建议边界，无新下载/解包/运行代码或部署变化。
 
 ## 本地壁纸 / SgsFlatImage纹理加载核查（2026-11-16）
 

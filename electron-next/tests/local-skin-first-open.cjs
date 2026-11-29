@@ -21,6 +21,8 @@ async function fixture(visible = true) {
   });
   vm.runInContext(`
     window = globalThis; XC = {isDebug:false, addTooltip(){}}; SGSMODULE = [];
+    // This fixture's native server default is 88; local targets remain outside that relation.
+    __xcNativeSkinTabs={canUseNativeSkin:(gid,sid)=>sid===88};
     sent=[];shouldThrow=false;
     const V2t={ChecHasShareSkin(){return false}}, Us={IsGuildMatch(){return false},IsTZGJ(){return false},IsLuanDou(){return false}};
     V2t.GetModeType=()=>1;

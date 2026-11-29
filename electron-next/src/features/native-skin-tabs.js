@@ -210,6 +210,17 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
     });
     return !!listUndo;
   }
+  // Bypass our tab list and family expansion while retaining official parent sharing.
+  // null means unavailable, and must never be interpreted as server eligibility.
+  function canUseNativeSkin(generalID, skinID) {
+    if (!active || !(skinID > 0)) return null;
+    try {
+      const list = link.queryNativeSkins?.(Number(generalID));
+      if (list == null) return null;
+      if (!Array.isArray(list)) return null;
+      return list.some(skin => skin && !skin.__xcTenYearEntry && Number(skin.skinID) === Number(skinID));
+    } catch (_) { return null; }
+  }
   function ensureTop(page) {
     if (page.bar && typeof page.win.setChildIndex === 'function') {
       page.win.setChildIndex(page.bar, page.win.numChildren - 1);
@@ -508,6 +519,6 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
     return buildTabs(id, mounted?.view || { isShareSkin: false }).map(tab => ({ key: tab.key, label: tab.label, ids: tab.ids.slice() }));
   }
   window.__xcSkinTabsStatus = status; window.__xcSkinTabsPlan = plan;
-  return { attach, detach, status, plan, selectTab, ensureMounted, diagnose,
+  return { attach, detach, status, plan, selectTab, ensureMounted, diagnose, canUseNativeSkin,
     get active() { return active; }, get tabs() { return mounted?.tabs || []; } };
 };

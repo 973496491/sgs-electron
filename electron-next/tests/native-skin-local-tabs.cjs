@@ -30,6 +30,11 @@ function setup() {
   const scene = new Scene(seat);
   h.window.__xcGetLocalSkinScene = () => ({ scene, selfClientID: 42, selfSeatIndex: 0 });
   h.window.__xcGetServerSkinDefault = () => ({ skinID: 88, isDynamic: 0 });
+  const requests=[];
+  h.manager.SendClientGeneralSkinReq=function(...args){requests.push(args)};
+  h.window.__xcNativeSkinLink=h.link;
+  // Generic native defaults in this combined fixture; real bucket eligibility is tested separately.
+  h.window.__xcNativeSkinTabs={canUseNativeSkin:(gid,sid)=>sid===88||sid===999||h.tabs.canUseNativeSkin(gid,sid)};
   const boot = new Function('window', 'Laya', 'document', 'getLocalSkinDebugState', 'appendLocalSkinDebugLine',
     'ensureLocalSkinDebugPanel', 'getLocalSkinDebugResponseName', 'logEightIdentityInterfaceProbe',
     'isLocalSkinDebugResponsePrintIgnored', 'queueLocalSkinDebugResponseDump', 'setTimeout', 'clearTimeout',
@@ -46,7 +51,7 @@ function setup() {
     state.respHook(response); scene.generalSkinUpdateRep(response);
     return entry;
   }
-  return { h, state, boot, seat, receive, get wireDefault() { return wireDefault; } };
+  return { h, state, boot, seat, receive, requests, get wireDefault() { return wireDefault; } };
 }
 
 async function initialize(firstName) {
@@ -90,6 +95,17 @@ function choose(env, windowName, gid = 6, tabKey = 'peer:107', skinID = 10702, l
   const twice = await initialize('SelectSkinWindow');
   choose(twice, 'ChangeSkinWindow'); choose(twice, 'ChangeSkinWindow', 6, 'peer:303', 30301); count++;
   const single = await initialize('SelectSkinWindow'); choose(single, 'ChangeSkinWindow', 65534, null, 6553402); count++;
+  const sender=await initialize('SelectSkinWindow');
+  sender.h.manager.SendClientGeneralSkinReq(1,42,6,6,10702,0);
+  assert.equal(sender.requests.at(-1)[4],88,'the real bootstrap installs the final sender gate');
+  assert.equal(sender.receive(6,88).SkinID,10702);count++;
+  sender.receive(6,10702);sender.h.manager.SendClientGeneralSkinReq(1,42,6,6,30301,1);
+  assert.equal(sender.requests.at(-1)[4],0,'an already-leaked raw server skin is replaced with default');
+  assert.equal(sender.receive(6,0).SkinID,30301);count++;
+  sender.state.stop();sender.h.manager.SendClientGeneralSkinReq(1,42,6,6,10702,0);
+  assert.equal(sender.requests.at(-1)[4],10702,'stop removes the final sender gate');count++;
+  sender.boot.runLocalSkinEnableInline();sender.h.manager.SendClientGeneralSkinReq(1,42,6,6,10702,0);
+  assert.equal(sender.requests.at(-1)[4],0,'reenable installs the sender gate once again');count++;
   assert.equal(typeof single.state.bindSelectView, 'function');
   single.state.stop(); assert.equal(single.state.bindSelectView, null); count++;
   process.stdout.write('native-skin-local-tabs: ' + count + ' combined lifecycle/response scenarios passed\n');

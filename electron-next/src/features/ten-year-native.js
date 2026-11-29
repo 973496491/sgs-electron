@@ -1,6 +1,6 @@
 // Ten-year entries in native OL picker pages. Source IDs never become protocol skin IDs.
 module.exports = function createTenYearNative({ window, storage, catalog, getContext, getAvatars,
-  loadImage, dynamicCatalog = [], dynamic = null, notify = () => {}, log = () => {} }) {
+  loadImage, dynamicCatalog = [], dynamic = null, canSendNative = () => false, notify = () => {}, log = () => {} }) {
   const STORAGE = 'xcTenYearMergedSkins.v1', BASE = 'https://web.sanguosha.com/10/pc/res/assets/runtime/general/';
   const SCALE_STORAGE = 'xcTenYearDisplayScale.v1';
   const percent = value => typeof value === 'number' && Number.isFinite(value) ?
@@ -180,14 +180,27 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       if (!active || !item) return original.apply(this, args);
       if (state.scene !== c.scene || state.account !== account(c)) { log('跳过旧场景选肤窗口'); return; }
       if (!source) {
-        if (choice(gid)) {
+        const previous = choice(gid), server = canSendNative(gid, item.SkinID, item.DynamicState, this.clientID);
+        if (previous) {
           try { setChoice(gid, null); } catch (error) { log('切回OL失败：' + error.message); return; }
           item.isUsing = false;
           if (Object.getOwnPropertyDescriptor(item, 'IsUsing')?.writable) item.IsUsing = false;
         }
-        const result = original.apply(this, args);
-        refresh(gid, Number(this.closeSelectSkinId) || 0, this.closeSelectDynamicState);
-        return result;
+        try {
+          // Native itemClick skips copying fields when the tile still says IsUsing.
+          // Preserve the explicit owned target even after a prior local override.
+          if (server) { this.closeSelectSkinId = Number(item.SkinID); this.closeSelectDynamicState = item.DynamicState ? 1 : 0; }
+          const result = original.apply(this, args);
+          // A server-routed OL choice is rendered by the real response, including rejection.
+          if (!server) refresh(gid, Number(this.closeSelectSkinId) || 0, this.closeSelectDynamicState);
+          return result;
+        } catch (error) {
+          if (active && server && previous && !choice(gid) && (state.token === token || state.disposed && state.token === token + 1) &&
+              state.scene === context().scene && state.account === account()) {
+            try { setChoice(gid, previous); refresh(gid); } catch (restoreError) { log('恢复十周年选择失败：' + restoreError.message); }
+          }
+          throw error;
+        }
       }
       const row = rows.get(source);
       if (!row) return;

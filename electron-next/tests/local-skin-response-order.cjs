@@ -9,6 +9,8 @@ assert(a >= 0 && b > a);
 const c = vm.createContext({});
 vm.runInContext(`
   window=globalThis; SGSMODULE=[]; __localSkinDebug={printResp:false};
+  // The fixture's original server skins are 88/999 for general 7, not the local choices.
+  __xcNativeSkinTabs={canUseNativeSkin:(gid,sid)=>gid===7&&(sid===88||sid===999)};
   function getLocalSkinDebugState(){return __localSkinDebug}
   function appendLocalSkinDebugLine(){} function logEightIdentityInterfaceProbe(){}
   function getLocalSkinDebugResponseName(x){return x.className || ''}

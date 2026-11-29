@@ -24214,6 +24214,21 @@
     return !!manager && typeof manager.GetSkinListBySkinID === "function" &&
       !manager.GetSkinListBySkinID(skinID)?.length;
   };
+  // Query account inventory only. UI HasSkin and config animation support are not ownership.
+  window.__xcGetOwnedSkinState = skinID => {
+    try {
+      const manager = laya.class("GeneralSkinManager");
+      if (!Number.isInteger(skinID) || skinID <= 0 || typeof manager?.GetSkinListBySkinID !== "function")
+        return { owned: null, reason: "inventory-unavailable" };
+      const list = manager.GetSkinListBySkinID(skinID);
+      if (!Array.isArray(list)) return { owned: null, reason: "inventory-unavailable" };
+      if (!list.length) return { owned: false, reason: "unowned" };
+      const valid = list.filter(item => item?.baseInfo && Number(item.baseInfo.firstUsedEffect) === skinID &&
+        Number(item.Count) > 0 && (item.baseInfo.isForeverProp || Number(item.RemainingTime) > 0));
+      if (!valid.length) return { owned: null, reason: "inventory-invalid-or-expired" };
+      return { owned: true, dynamic: valid.some(item => item.IsUpgrade > 0), reason: "owned" };
+    } catch (_) { return { owned: null, reason: "inventory-error" }; }
+  };
   // Relays this scope's own laya facade so feature modules resolve managers exactly like the code
   // above does. window.laya is the engine namespace: its class() only registers classes and cannot
   // look a manager up by name, which is why the merge hook used to sit on nothing.
@@ -38914,9 +38929,10 @@
 
   // Own the latest explicit selections for this scene, independently of one-shot diagnostics.
   const localSkinSelections = (function () {
-    var scene, generation = 0, choices = new Map(), views = new WeakMap();
-    // Authoritative defaults survive match resets; keys include account/client identity.
+    var scene, identity, generation = 0, choices = new Map(), views = new WeakMap();
+    // Raw server defaults survive match resets within the current account/client identity.
     var serverDefaults = new Map(), observedLists = new WeakSet();
+    var sender = null, submission = null;
     function reset() {
       generation++;
       choices.clear();
@@ -38926,13 +38942,132 @@
       var current;
       try { current = window.__xcGetLocalSkinScene && window.__xcGetLocalSkinScene(); } catch (error) {}
       if (!current) { reset(); return null; }
-      if (scene !== current.scene) { reset(); scene = current.scene; }
+      var nextIdentity = String(current.account || '') + ':' + String(current.selfClientID ?? '');
+      if (identity !== nextIdentity) { serverDefaults.clear(); observedLists = new WeakSet(); }
+      if (scene !== current.scene || identity !== nextIdentity) { reset(); scene = current.scene; identity = nextIdentity; }
       return current;
     }
     function attach(view) {
       var current = scope();
       if (!current) return false;
       views.set(view, { scene: current.scene, generation: generation });
+      return true;
+    }
+    function serverPolicy(choice) {
+      try {
+        var current = scope();
+        if (!current || current.selfClientID == null || choice.clientID !== current.selfClientID)
+          return { allowed: false, reason: 'identity-unavailable' };
+        // ID 0 also carries ten-year choices; keep its existing isolation semantics.
+        if (!(choice.skinID > 0)) return { allowed: false, reason: 'local-default-carrier' };
+        var owned = window.__xcGetOwnedSkinState?.(choice.skinID);
+        if (owned?.owned !== true) return { allowed: false, reason: owned?.reason || 'inventory-unavailable' };
+        if (choice.isDynamic && !owned.dynamic) return { allowed: false, reason: 'dynamic-unowned' };
+        if (window.__xcNativeSkinTabs?.canUseNativeSkin?.(choice.generalID, choice.skinID) !== true)
+          return { allowed: false, reason: 'native-skin-unconfirmed' };
+        return { allowed: true, reason: 'owned-native' };
+      } catch (_) { return { allowed: false, reason: 'ownership-check-error' }; }
+    }
+    function canSendNative(generalID, skinID, isDynamic, clientID) {
+      return serverPolicy({ generalID: Number(generalID), skinID: Number(skinID), isDynamic: !!isDynamic, clientID }).allowed;
+    }
+    function isServerSelection(view) {
+      return choices.get(String(view.clientID) + ':' + view.realGeneralID)?.server === true;
+    }
+    function nativeAllowed(generalID, skinID) {
+      if (skinID === 0) return true;
+      try {
+        return Number.isInteger(skinID) && skinID > 0 &&
+          window.__xcNativeSkinTabs?.canUseNativeSkin?.(Number(generalID), skinID) === true;
+      } catch (_) { return false; }
+    }
+    function fallbackFor(choice, protocolGeneralID) {
+      var key = String(choice.clientID) + ':' + choice.generalID;
+      if (!serverDefaults.has(key)) {
+        var cached;
+        try { cached = window.__xcGetServerSkinDefault?.(choice.generalID); } catch (_) {}
+        serverDefaults.set(key, cached || { skinID: 0, isDynamic: 0 });
+      }
+      var fallback = serverDefaults.get(key), skinID = Number(fallback.skinID);
+      if (!nativeAllowed(choice.generalID, skinID) ||
+          (protocolGeneralID != null && !nativeAllowed(protocolGeneralID, skinID))) {
+        appendLocalSkinDebugLine('[本地皮肤] 当前皮肤不符合官方互通，改发默认皮肤 gid=' +
+          choice.generalID + ' sid=' + fallback.skinID + '→0', false, 'debug');
+        return { skinID: 0, isDynamic: 0 };
+      }
+      return { skinID: skinID, isDynamic: skinID && fallback.isDynamic ? 1 : 0 };
+    }
+    // The picker and native seat/detail senders converge here. A synchronous lease keeps the
+    // picker's local target separate from the safe ID temporarily passed to the native sender.
+    function submit(original, receiver, args, choice, wire) {
+      var previous = submission;
+      submission = { choice: choice, skinID: wire.skinID, isDynamic: wire.isDynamic };
+      try { return original.apply(receiver, args); }
+      finally { submission = previous; }
+    }
+    function guardSender(original, receiver, args) {
+      // Native types: REQ=0, ALL=2, emrequ_game=5 are reads; SET=1, MULTI_AREA=3,
+      // JINLAN=4 change skins. Preserve the original routing/type and all extra arguments.
+      if (![1, 3, 4].includes(Number(args[0]))) return original.apply(receiver, args);
+      var current = scope(), clientID = args[1], protocolGeneralID = Number(args[2]);
+      var generalID = Number(args[3]) > 0 ? Number(args[3]) : protocolGeneralID;
+      var skinID = Number(args[4] ?? 0), dynamic = args[5] ? 1 : 0;
+      if (!current || clientID !== current.selfClientID || !Number.isInteger(generalID) || generalID <= 0 ||
+          !Number.isInteger(protocolGeneralID) || protocolGeneralID <= 0 || !Number.isInteger(skinID) || skinID < 0)
+        return skipSend('sender-identity-or-fields-invalid');
+      var leased = submission && submission.choice.clientID === clientID &&
+        submission.choice.generalID === generalID && submission.skinID === skinID && submission.isDynamic === dynamic;
+      var choice = leased ? submission.choice : { clientID: clientID, generalID: generalID,
+        defaultGeneralID: protocolGeneralID, skinID: skinID, isDynamic: dynamic };
+      var key = String(clientID) + ':' + generalID, previous = choices.get(key);
+      if (leased && previous !== choice) return skipSend('sender-selection-expired');
+      var policy = serverPolicy(choice);
+      var allowed = leased && !choice.server ? nativeAllowed(generalID, skinID) : (skinID === 0 || policy.allowed);
+      allowed = allowed && nativeAllowed(protocolGeneralID, skinID);
+      var wire = allowed ? { skinID: skinID, isDynamic: dynamic } : fallbackFor(choice, protocolGeneralID);
+      if (leased && !allowed) choice.server = false;
+      if (!leased) {
+        choice.server = allowed;
+        choices.set(key, choice);
+      }
+      var outgoing = Array.from(args);
+      outgoing[4] = wire.skinID; outgoing[5] = wire.isDynamic;
+      if (!allowed) appendLocalSkinDebugLine('[本地皮肤] 发送出口隔离 gid=' + generalID +
+        ' 本地sid=' + choice.skinID + ' 回传sid=' + wire.skinID + ' reason=' + policy.reason, false, 'debug');
+      try { return original.apply(receiver, outgoing); }
+      catch (error) {
+        if (!leased && choices.get(key) === choice) {
+          if (previous) choices.set(key, previous); else choices.delete(key);
+        }
+        throw error;
+      }
+    }
+    function stopSender() {
+      if (sender) { sender.undo(); sender = null; }
+    }
+    function installSender() {
+      var holder = window.__xcNativeSkinLink?.getHolder?.();
+      if (!holder || typeof holder.SendClientGeneralSkinReq !== 'function') return false;
+      if (sender && sender.holder === holder) return true;
+      stopSender();
+      var original = holder.SendClientGeneralSkinReq;
+      var own = Object.getOwnPropertyDescriptor(holder, 'SendClientGeneralSkinReq'), enabled = true;
+      var wrapper = function () {
+        return enabled ? guardSender(original, this, arguments) : original.apply(this, arguments);
+      };
+      try { Object.defineProperty(holder, 'SendClientGeneralSkinReq', { value: wrapper,
+        writable: true, configurable: true, enumerable: own ? own.enumerable : false }); }
+      catch (error) {
+        appendLocalSkinDebugLine('[本地皮肤] 发送出口挂接失败 ' + error.message, false, 'debug');
+        return false;
+      }
+      sender = { holder: holder, undo: function () {
+        enabled = false;
+        if (holder.SendClientGeneralSkinReq !== wrapper) return;
+        if (own) Object.defineProperty(holder, 'SendClientGeneralSkinReq', own);
+        else delete holder.SendClientGeneralSkinReq;
+      } };
+      appendLocalSkinDebugLine('[本地皮肤] 已接管统一皮肤发送出口', false, 'debug');
       return true;
     }
     function record(view) {
@@ -38950,12 +39085,10 @@
         defaultGeneralID: view.defaultGeneralID, skinID: skinID,
         isDynamic: view.closeSelectDynamicState ? 1 : 0 };
       var key = String(choice.clientID) + ':' + choice.generalID;
-      if (!serverDefaults.has(key)) {
-        var fallback;
-        try { fallback = window.__xcGetServerSkinDefault && window.__xcGetServerSkinDefault(choice.generalID); } catch (error) {}
-        serverDefaults.set(key, fallback || { skinID: 0, isDynamic: 0 });
-      }
+      fallbackFor(choice);
       getLocalSkinDebugState().pendingSkin = null;
+      choice.previous = choices.get(key);
+      choice.server = serverPolicy(choice).allowed;
       choices.set(key, choice);
       appendLocalSkinDebugLine('[本地皮肤] 记录选择 gid=' + choice.generalID +
         ' sid=' + choice.skinID, false, 'debug');
@@ -38963,17 +39096,54 @@
     }
     function send(original, args) {
       var current = scope(), owner = views.get(this);
+      // Hooks remain on native prototypes after stop. Only a genuinely unregistered native
+      // view outside the feature may pass through; a leased old view must never submit.
+      if (!owner && getLocalSkinDebugState().started === false) return original.apply(this, args);
       if (!current || !owner || owner.scene !== current.scene || owner.generation !== generation)
-        return original.apply(this, args);
+        return skipSend('view-expired');
       var key = String(this.clientID) + ':' + this.realGeneralID;
       var choice = choices.get(key), fallback = serverDefaults.get(key);
-      if (!choice || !fallback) return original.apply(this, args);
+      // Native submission reads the view, not the snapshot. Reconcile changes made by another
+      // handler before checking ownership and official applicability at the actual boundary.
+      if (!choice || !fallback || choice.clientID !== this.clientID ||
+          choice.generalID !== this.realGeneralID || choice.defaultGeneralID !== this.defaultGeneralID ||
+          choice.skinID !== Number(this.closeSelectSkinId) ||
+          choice.isDynamic !== (this.closeSelectDynamicState ? 1 : 0)) {
+        if (!record(this)) return skipSend('selection-invalid');
+        choice = choices.get(key); fallback = serverDefaults.get(key);
+      }
+      if (!choice || !fallback) return skipSend('selection-unavailable');
+      var policy = serverPolicy(choice);
+      choice.server = policy.allowed;
+      if (choice.server) {
+        appendLocalSkinDebugLine('[本地皮肤] 已拥有皮肤直发 gid=' + choice.generalID +
+          ' sid=' + choice.skinID + ' dynamic=' + choice.isDynamic, false, 'debug');
+        try {
+          var result = submit(original, this, args, choice, choice);
+          delete choice.previous;
+          return result;
+        } catch (error) {
+          if (choices.get(key) === choice) {
+            if (choice.previous) choices.set(key, choice.previous); else choices.delete(key);
+          }
+          appendLocalSkinDebugLine('[本地皮肤] 服务器换肤发送失败，恢复原本地选择 gid=' + choice.generalID, false, 'debug');
+          throw error;
+        }
+      }
+      delete choice.previous;
+      // The raw server response can itself contain an old leaked peer skin. Submit native 0
+      // in that case, so the server replaces it instead of leaving the polluted skin equipped.
+      fallback = fallbackFor(choice);
       var skinID = this.closeSelectSkinId, dynamic = this.closeSelectDynamicState;
       this.closeSelectSkinId = fallback.skinID;
       this.closeSelectDynamicState = fallback.isDynamic;
-      appendLocalSkinDebugLine('[本地皮肤] 本地sid=' + skinID + '，回传默认sid=' + fallback.skinID, false, 'debug');
-      try { return original.apply(this, args); }
+      appendLocalSkinDebugLine('[本地皮肤] 本地sid=' + skinID + '，回传默认sid=' + fallback.skinID +
+        ' reason=' + policy.reason, false, 'debug');
+      try { return submit(original, this, args, choice, fallback); }
       finally { this.closeSelectSkinId = skinID; this.closeSelectDynamicState = dynamic; }
+    }
+    function skipSend(reason) {
+      appendLocalSkinDebugLine('[本地皮肤] 已阻止换肤请求 reason=' + reason, false, 'debug');
     }
     function apply(first, list) {
       var current = scope();
@@ -39001,6 +39171,7 @@
       list.forEach(function (entry) {
         if (!entry) return;
         choices.forEach(function (choice) {
+          if (choice.server) return;
           var sameClient = protocol.Type === 5
             ? choice.clientID === current.selfClientID && protocol.ClientID === current.selfSeatIndex
             : protocol.ClientID === choice.clientID;
@@ -39016,7 +39187,8 @@
       });
       return matched;
     }
-    return { attach: attach, record: record, send: send, apply: apply, reset: reset };
+    return { attach: attach, record: record, send: send, apply: apply, reset: reset, canSendNative, isServerSelection,
+      installSender, stopSender };
   })();
   window.__xcResetLocalSkinSelections = localSkinSelections.reset;
 
@@ -40124,7 +40296,9 @@
         lastFail = 'GetGeneralSkinIncludeHide 不可写（' + shapeOf(holder) + '）';
         return false;
       }
-      hook = { holder, original, wrapper, own };
+      // Share the owning closure's bucket scope and capture the native online query before
+      // any picker instance wraps it. A second instance must not query another instance's tabs.
+      hook = { holder, original, wrapper, own, withBucket, nativeOnlineQuery: holder.GetOnlineSKinList };
       shared = false; attempts = 0; reported = false; deepTries = 0; lastFail = '';
       window[HOOK_KEY] = hook;
       log('皮肤互通已挂接：' + groups.length + '组 / ' + byId.size + '个武将ID' +
@@ -40147,7 +40321,7 @@
           else delete record.holder.GetGeneralSkinIncludeHide;
         } catch (_) {}
       }
-      if (window[HOOK_KEY] === record) window[HOOK_KEY] = null;
+      if (!shared && window[HOOK_KEY] === record) window[HOOK_KEY] = null;
       shared = false;
     }
     function retry() {
@@ -40182,8 +40356,18 @@
     // Lets callers keep buckets separated while the merge hook stays installed (used by the skin
     // tabs, which must show exactly one general per page).
     function withBucket(fn) {
+      if (shared) {
+        if (typeof hook?.withBucket !== 'function') throw new Error('原生皮肤查询作用域不可用');
+        return hook.withBucket(fn);
+      }
       singleDepth++;
       try { return fn(); } finally { singleDepth--; }
+    }
+    function queryNativeSkins(generalID) {
+      if (!hook || typeof hook.nativeOnlineQuery !== 'function') return null;
+      const target = manager();
+      if (!target) return null;
+      return withBucket(() => hook.nativeOnlineQuery.call(target, Number(generalID), false, false));
     }
     // Shared holder so other features can wrap sibling methods on the same prototype instead of
     // resolving the manager a second time.
@@ -40382,7 +40566,7 @@
     }
     window.__xcNativeSkinLinkDiagnose = diagnoseRuntime;
     return { install, uninstall, attach, detach, dispose, setEnabled, setGroupEnabled, status, diagnose,
-      groupOf, probe, selfTest, wrap, unwrapAll, withBucket, getHolder, manager };
+      groupOf, probe, selfTest, wrap, unwrapAll, withBucket, queryNativeSkins, getHolder, manager };
   };
   // END GENERATED MODULE: native-skin-link
   // BEGIN GENERATED MODULE: native-skin-labels
@@ -40632,7 +40816,7 @@
   // BEGIN GENERATED MODULE: ten-year-native
   // Source: src/features/ten-year-native.js; run npm run build:userscript. Do not edit this block.
   const createTenYearNative = function createTenYearNative({ window, storage, catalog, getContext, getAvatars,
-    loadImage, dynamicCatalog = [], dynamic = null, notify = () => {}, log = () => {} }) {
+    loadImage, dynamicCatalog = [], dynamic = null, canSendNative = () => false, notify = () => {}, log = () => {} }) {
     const STORAGE = 'xcTenYearMergedSkins.v1', BASE = 'https://web.sanguosha.com/10/pc/res/assets/runtime/general/';
     const SCALE_STORAGE = 'xcTenYearDisplayScale.v1';
     const percent = value => typeof value === 'number' && Number.isFinite(value) ?
@@ -40812,14 +40996,27 @@
         if (!active || !item) return original.apply(this, args);
         if (state.scene !== c.scene || state.account !== account(c)) { log('跳过旧场景选肤窗口'); return; }
         if (!source) {
-          if (choice(gid)) {
+          const previous = choice(gid), server = canSendNative(gid, item.SkinID, item.DynamicState, this.clientID);
+          if (previous) {
             try { setChoice(gid, null); } catch (error) { log('切回OL失败：' + error.message); return; }
             item.isUsing = false;
             if (Object.getOwnPropertyDescriptor(item, 'IsUsing')?.writable) item.IsUsing = false;
           }
-          const result = original.apply(this, args);
-          refresh(gid, Number(this.closeSelectSkinId) || 0, this.closeSelectDynamicState);
-          return result;
+          try {
+            // Native itemClick skips copying fields when the tile still says IsUsing.
+            // Preserve the explicit owned target even after a prior local override.
+            if (server) { this.closeSelectSkinId = Number(item.SkinID); this.closeSelectDynamicState = item.DynamicState ? 1 : 0; }
+            const result = original.apply(this, args);
+            // A server-routed OL choice is rendered by the real response, including rejection.
+            if (!server) refresh(gid, Number(this.closeSelectSkinId) || 0, this.closeSelectDynamicState);
+            return result;
+          } catch (error) {
+            if (active && server && previous && !choice(gid) && (state.token === token || state.disposed && state.token === token + 1) &&
+                state.scene === context().scene && state.account === account()) {
+              try { setChoice(gid, previous); refresh(gid); } catch (restoreError) { log('恢复十周年选择失败：' + restoreError.message); }
+            }
+            throw error;
+          }
         }
         const row = rows.get(source);
         if (!row) return;
@@ -41130,6 +41327,7 @@
   };
   // END GENERATED MODULE: ten-year-native
   const tenYearNative = createTenYearNative({ window, storage: localStorage, catalog: getTenYearStaticCatalog(),
+    canSendNative: (...args) => localSkinSelections.canSendNative(...args),
     dynamicCatalog: getTenYearDynamicCatalog(),
     dynamic: createTenYearDynamic({ window,
       log: text => appendLocalSkinDebugLine("[十周年动态] " + text, false, "debug") }),
@@ -41353,6 +41551,17 @@
         return appendExternal(out, page.generalID, tab, args[1]);
       });
       return !!listUndo;
+    }
+    // Bypass our tab list and family expansion while retaining official parent sharing.
+    // null means unavailable, and must never be interpreted as server eligibility.
+    function canUseNativeSkin(generalID, skinID) {
+      if (!active || !(skinID > 0)) return null;
+      try {
+        const list = link.queryNativeSkins?.(Number(generalID));
+        if (list == null) return null;
+        if (!Array.isArray(list)) return null;
+        return list.some(skin => skin && !skin.__xcTenYearEntry && Number(skin.skinID) === Number(skinID));
+      } catch (_) { return null; }
     }
     function ensureTop(page) {
       if (page.bar && typeof page.win.setChildIndex === 'function') {
@@ -41652,7 +41861,7 @@
       return buildTabs(id, mounted?.view || { isShareSkin: false }).map(tab => ({ key: tab.key, label: tab.label, ids: tab.ids.slice() }));
     }
     window.__xcSkinTabsStatus = status; window.__xcSkinTabsPlan = plan;
-    return { attach, detach, status, plan, selectTab, ensureMounted, diagnose,
+    return { attach, detach, status, plan, selectTab, ensureMounted, diagnose, canUseNativeSkin,
       get active() { return active; }, get tabs() { return mounted?.tabs || []; } };
   };
   // END GENERATED MODULE: native-skin-tabs
@@ -42035,6 +42244,7 @@
 
       function hookSelectView(view) {
         if (!view) return false;
+        localSkinSelections.installSender();
         var registered = localSkinSelections.attach(view);
 
         var proto = Object.getPrototypeOf(view);
@@ -42070,6 +42280,7 @@
           "closeSelectSure",
           function () {
             if (!localSkinSelections.record(this)) return;
+            if (localSkinSelections.isServerSelection(this)) return;
             var skinID = this.closeSelectSkinId;
             var generalID = this.realGeneralID;
             var dynamic = this.closeSelectDynamicState;
@@ -42354,6 +42565,7 @@
         return info;
       };
       state.stop = function () {
+        localSkinSelections.stopSender();
         nativeSkinTabs.detach();
         state.bindSelectView = null;
         localSkinSelections.reset();
@@ -42397,6 +42609,7 @@
     // 本地皮肤链路就位后一并启用皮肤互通与选肤分页（原独立开关已移除）。
     try {
       nativeSkinTabs.attach();
+      localSkinSelections.installSender();
     } catch (error) {
       appendLocalSkinTabDebugLine("启用失败：" + error.message);
     }

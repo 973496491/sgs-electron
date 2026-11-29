@@ -272,7 +272,9 @@ module.exports = function createNativeSkinLink({ window, document, storage, laya
       lastFail = 'GetGeneralSkinIncludeHide 不可写（' + shapeOf(holder) + '）';
       return false;
     }
-    hook = { holder, original, wrapper, own };
+    // Share the owning closure's bucket scope and capture the native online query before
+    // any picker instance wraps it. A second instance must not query another instance's tabs.
+    hook = { holder, original, wrapper, own, withBucket, nativeOnlineQuery: holder.GetOnlineSKinList };
     shared = false; attempts = 0; reported = false; deepTries = 0; lastFail = '';
     window[HOOK_KEY] = hook;
     log('皮肤互通已挂接：' + groups.length + '组 / ' + byId.size + '个武将ID' +
@@ -295,7 +297,7 @@ module.exports = function createNativeSkinLink({ window, document, storage, laya
         else delete record.holder.GetGeneralSkinIncludeHide;
       } catch (_) {}
     }
-    if (window[HOOK_KEY] === record) window[HOOK_KEY] = null;
+    if (!shared && window[HOOK_KEY] === record) window[HOOK_KEY] = null;
     shared = false;
   }
   function retry() {
@@ -330,8 +332,18 @@ module.exports = function createNativeSkinLink({ window, document, storage, laya
   // Lets callers keep buckets separated while the merge hook stays installed (used by the skin
   // tabs, which must show exactly one general per page).
   function withBucket(fn) {
+    if (shared) {
+      if (typeof hook?.withBucket !== 'function') throw new Error('原生皮肤查询作用域不可用');
+      return hook.withBucket(fn);
+    }
     singleDepth++;
     try { return fn(); } finally { singleDepth--; }
+  }
+  function queryNativeSkins(generalID) {
+    if (!hook || typeof hook.nativeOnlineQuery !== 'function') return null;
+    const target = manager();
+    if (!target) return null;
+    return withBucket(() => hook.nativeOnlineQuery.call(target, Number(generalID), false, false));
   }
   // Shared holder so other features can wrap sibling methods on the same prototype instead of
   // resolving the manager a second time.
@@ -530,5 +542,5 @@ module.exports = function createNativeSkinLink({ window, document, storage, laya
   }
   window.__xcNativeSkinLinkDiagnose = diagnoseRuntime;
   return { install, uninstall, attach, detach, dispose, setEnabled, setGroupEnabled, status, diagnose,
-    groupOf, probe, selfTest, wrap, unwrapAll, withBucket, getHolder, manager };
+    groupOf, probe, selfTest, wrap, unwrapAll, withBucket, queryNativeSkins, getHolder, manager };
 };

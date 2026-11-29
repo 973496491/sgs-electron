@@ -24,7 +24,7 @@ function setup(options = {}) {
   const ctx = { account: 123, selfClientID: 42, selfSeatIndex: 0 };
   const node = () => ({ visible: false, mouseEnabled: false, texture: {}, width: 154, height: 182,
     posInteger() {}, size(w,h) { this.width=w;this.height=h; }, pos() {}, textWidth: 10, textHeight: 10 });
-  let h;
+  let h, boot;
   class Item {
     constructor() {
       this.width = 154; this.height = 182; this.handlers = {}; this.flagList = ['a','b','c','d','e'];
@@ -71,6 +71,7 @@ function setup(options = {}) {
   let avatars = options.noAvatar ? [] : [avatar];
   const extensionWindow = {};
   const extension = create({ window: extensionWindow, storage, catalog: options.catalog || catalog,
+    canSendNative: (...args) => boot?.localSkinSelections.canSendNative(...args) || false,
     dynamicCatalog: options.dynamicCatalog || [], dynamic: options.dynamic || null,
     getContext: () => ctx, getAvatars: () => avatars,
     loadImage: options.loadImage || (async () => ({ width: 876, height: 632 })), log: text => logs.push(text) });
@@ -82,7 +83,7 @@ function setup(options = {}) {
     skins: { 8: [ol(801, 8)], 226: [ol(22601,226)], 442: [ol(44201,442)], 711: [ol(71101,711)],
       ...Object.fromEntries(Object.entries(options.buckets || {}).map(([id, ids]) => [id, ids.map(sid => ol(sid, Number(id)))])) } });
   extensionWindow.Laya = h.window.Laya;
-  h.manager.GetSkinListBySkinID = id => id ? [{ IsUseStatic: 1 }] : [];
+  h.manager.GetSkinListBySkinID = id => options.ownedInventory ? options.ownedInventory.get(Number(id)) || [] : id ? [{ IsUseStatic: 1 }] : [];
   h.manager.GetForeverSkinBySkinID = id => id ? {} : null;
   h.manager.HaveOnlineByGeneralId = new Function('return ({'+native.haveOnline+'}).HaveOnlineByGeneralId')();
   h.window.XC = { isDebug: false, addTooltip() {} }; h.window.SGSMODULE=[]; h.window.Laya.stage={ _children: [] };
@@ -93,14 +94,18 @@ function setup(options = {}) {
   ctx.scene = new Scene(seat);
   h.window.__xcGetLocalSkinScene = () => ctx;
   h.window.__xcGetServerSkinDefault = () => ({ skinID: 88, isDynamic: 0 });
+  // 88/777 are this fixture's original server defaults, independent of the art catalog's IDs.
+  h.window.__xcNativeSkinTabs = {...h.tabs,canUseNativeSkin:(gid,sid)=>sid===88||sid===777||h.tabs.canUseNativeSkin(gid,sid)};
+  const ownedStart=source.indexOf('  window.__xcGetOwnedSkinState ='), ownedEnd=source.indexOf('  // Relays this scope',ownedStart);
+  new Function('window','laya',source.slice(ownedStart,ownedEnd))(h.window,{class:()=>h.manager});
   const a=source.indexOf('  function getLocalSkinDebugSkinList('), b=source.indexOf('  function notifyLocalSkinError(',a);
   const c=source.indexOf('  function runLocalSkinEnableInline()'), d=source.indexOf('  function requestEightIdentityRecordProbe(',c);
   let legacyAccesses = 0;
   Object.defineProperty(h.window, '__xcTenYearSkins', { get() { legacyAccesses++; } });
-  const boot = new Function('window','Laya','document','getLocalSkinDebugState','appendLocalSkinDebugLine',
+  boot = new Function('window','Laya','document','getLocalSkinDebugState','appendLocalSkinDebugLine',
     'ensureLocalSkinDebugPanel','getLocalSkinDebugResponseName','logEightIdentityInterfaceProbe',
     'isLocalSkinDebugResponsePrintIgnored','queueLocalSkinDebugResponseDump','setTimeout','clearTimeout',
-    'setInterval','clearInterval','nativeSkinTabs',source.slice(a,b)+source.slice(c,d)+'return {runLocalSkinEnableInline};')(
+    'setInterval','clearInterval','nativeSkinTabs',source.slice(a,b)+source.slice(c,d)+'return {runLocalSkinEnableInline,localSkinSelections};')(
       h.window,h.window.Laya,{},()=>state,text=>logs.push(text),()=>{},o=>o.className||'',()=>{},()=>true,()=>{},
       h.window.setTimeout,h.window.clearTimeout,()=>0,()=>{},h.tabs);
   boot.runLocalSkinEnableInline();
@@ -139,6 +144,32 @@ function setup(options = {}) {
     'returning to native OL skin uses the live chain without legacy mapper callbacks');
   check(legacyValues.every(([k,v])=>legacySaved.get(k)===v&&!retired.storageReads.includes(k)),
     'retired mapping keys are inert and preserved without reads or writes');
+  const realInventory=new Map([[71601,[{Count:1,IsUpgrade:0,IsUseStatic:1,baseInfo:{firstUsedEffect:71601,isForeverProp:true}}]]]);
+  for(const name of ['ChangeSkinWindow','SelectSkinWindow','ModifyShowSkinWindow']) {
+    const saved=new Map([['xcTenYearMergedSkins.v1',JSON.stringify({123:{716:String(lvEntry[0])}})]]);
+    const e=setup({data:saved,buckets:{716:[71601]},ownedInventory:realInventory});
+    e.seat.skin=0;
+    const opened=e.open(716,name);opened.view.itemList.find(i=>i.SkinID===71601).click();
+    check(!e.extension.choice(716)&&opened.view.sent.length===1&&opened.view.sent[0]===71601,
+      name+' sends real owned OL ID once after ten-year selection');
+    check(e.seat.skin===0, name+' waits for real server response without forcing a local OL refresh');
+    check(e.receive(716,88).SkinID===88&&e.seat.skin===88,
+      name+' leaves rejected/old server result authoritative instead of fabricating owned target success');
+    check(e.receive(716,71601).SkinID===71601&&e.seat.skin===71601,
+      name+' accepts actual owned skin response through native seat consumer');
+    const again=e.open(716,name), used=again.view.itemList.find(i=>i.SkinID===71601);
+    used.isUsing=true;again.view.closeSelectSkinId=0;used.click();
+    check(again.view.sent[0]===71601, name+' preserves explicit owned target when native tile still reports IsUsing');
+    e.extension.detach();
+  }
+  const failedSaved=new Map([['xcTenYearMergedSkins.v1',JSON.stringify({123:{716:String(lvEntry[0])}})]]);
+  const failOwned=setup({data:failedSaved,buckets:{716:[71601]},ownedInventory:realInventory});
+  const failedWindow=failOwned.open(716);
+  failedWindow.view.sent.push=()=>{throw Error('owned-send-failed')};
+  assert.throws(()=>failedWindow.view.itemList.find(i=>i.SkinID===71601).click(),/owned-send-failed/);
+  check(failOwned.extension.choice(716)?.[0]===lvEntry[0]&&JSON.parse(failedSaved.get('xcTenYearMergedSkins.v1'))[123][716]===String(lvEntry[0]),
+    'synchronous owned send failure after native window destroy restores persisted ten-year choice');
+  failOwned.extension.detach();
   const compiledIDs = new Set(catalog.generals.map(row=>row[0]));
   check(nameCoverage.namedOLIDs.every(id=>compiledIDs.has(id)), 'every named OL identity from the actual source snapshot is retained');
   const associations = new Set(catalog.skins.flatMap(row=>row[8].map(page=>JSON.stringify([row[0],...page]))));
