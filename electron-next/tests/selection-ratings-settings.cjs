@@ -44,7 +44,7 @@ const wait=()=>new Promise(resolve=>setTimeout(resolve,300));
  check(control.dataset.tooltip===${JSON.stringify(description)},'description exact');
  check(control.parentNode.id==='xcSettingsGeneral','normal settings group');
  check([...panel.querySelectorAll(':scope > h4[data-xc-settings-heading]')].map(n=>n.textContent).join(',')==='常用设置,屏蔽设置,普通设置,调试','four section headings exact and ordered');
- for(const id of ['skipProbWindowSwitch','countDownSwitch','seatUISwitch','autoSignSwitch'])check(document.getElementById(id).closest('.xc-settings-grid').id==='xcSettingsDaily','normal group '+id);
+ for(const id of ['skipProbWindowSwitch','countDownSwitch','seatUISwitch','autoTaskSwitch'])check(document.getElementById(id).closest('.xc-settings-grid').id==='xcSettingsDaily','normal group '+id);
  const sqk=document.getElementById('autoSQKSwitch');check(sqk.closest('.xc-settings-grid').id==='xcSettingsGeneral'&&sqk.closest('.xc-settings-flow-item').querySelector('.explanation').textContent==='定向刷牌'&&sqk.closest('.xc-settings-flow-item').getAttribute('data-tooltip')==='斗地主使用, 自动使用手气卡定向刷到选中的牌','directed reroll caption and description in common group');
  check(card.children.some(c=>c.name==='xcSelectionRating'&&c.text==='7/10'),'enabled reaches score labels');
  const debug=document.createElement('label');debug.className='switch';const caption=document.createElement('span');caption.className='explanation';caption.textContent='打开调试';

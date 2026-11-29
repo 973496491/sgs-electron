@@ -1,0 +1,74 @@
+{
+  "source": {
+    "snapshot": "2026-11-21",
+    "plainBytes": 24139039,
+    "plainSha256": "5e26cc635c4e0cdc2a7ee12d480a0372061cd768ec07ab1d9812ae851b063553",
+    "reuse": "same plaintext as auto-task-native-20261121.json; no new download"
+  },
+  "protocols": {
+    "CLIENT_QIFU_NEW_DRAW_REQ": 170139,
+    "CLIENT_OFFICER_GET_DAY_REWARD_REQ": 190081,
+    "CLIENT_CHOP_TREE_REWARD_REQ": 190002,
+    "CLIENT_CHOP_TREE_USING_REQ": 190004,
+    "CLIENT_NEW_TAVERN_GET_STORE_WINE_REQ": 180114,
+    "CLIENT_DDZ_JD_GET_AWARD_REQ_PB": 195016
+  },
+  "methods": {
+    "qifu": {
+      "offset": 11480345,
+      "code": "SendClientQifuReq(t){let i=new Om;i.GoodsBaseID=Pyt.I().BlessShopItemID,i.Count=t,this.proxy.G(i)}"
+    },
+    "qifuNew": {
+      "offset": 14086926,
+      "code": "sendQifuDrawReq(t,i){if(t<=0)return;let s={roundId:t,count:i};this.proxy.M(LOt.CLIENT_QIFU_NEW_DRAW_REQ,s)}"
+    },
+    "drum": {
+      "offset": 14261834,
+      "code": "SendGuildDonate(){if(this.LeftFreeDrumTimes){let t=new jj;this.proxy.G(t)}}"
+    },
+    "recruit": {
+      "offset": 13255036,
+      "code": "SendClientUseGeneralDrawCardReq(t,i=1){if(this.reservePool.Value)return void console.log(\"被拦截了一次\");this.reservePool.Value=!0,F9t.I().GeneralOpenGetList=null,F9t.I().GeneralOpenReplaceList=null;let s=new GW;s.GoodsBaseId=t,s.DrawType=i,this.proxy.G(s,!1)}"
+    },
+    "salaryDay": {
+      "offset": 11508233,
+      "code": "sendGetDayReward(){Yi.I().M(LOt.CLIENT_OFFICER_GET_DAY_REWARD_REQ)}"
+    },
+    "salaryWeek": {
+      "offset": 11508188,
+      "code": "sendGetWeekReward(){let t=new eN;Yi.I().G(t)}"
+    },
+    "tree": {
+      "offset": 13219961,
+      "code": "ReqJbpAwd(t){let i={goodId:t};this.proxy.M(LOt.CLIENT_CHOP_TREE_REWARD_REQ,i)}"
+    },
+    "treeChop": {
+      "offset": 13220039,
+      "code": "ReqJbpTreeUsing(t){let i={goodId:t};this.proxy.M(LOt.CLIENT_CHOP_TREE_USING_REQ,i)}"
+    },
+    "wine": {
+      "offset": 13224932,
+      "code": "ReqJgqyGetStoreWine(){this.proxy.M(LOt.CLIENT_NEW_TAVERN_GET_STORE_WINE_REQ,{})}"
+    },
+    "tll": {
+      "offset": 13454642,
+      "code": "SendDDZTLLAwardReq(t=0,i=!1,s=!1){let e={id:t,is_bp:i,is_all:s};this.proxy.M(LOt.CLIENT_DDZ_JD_GET_AWARD_REQ_PB,e)}"
+    },
+    "jdAll": {
+      "offset": 13400239,
+      "code": "ReqDrawAllJDRwd(){this.SendGetJDRewardReq(0,!1,!0)}"
+    },
+    "jd": {
+      "offset": 13400144,
+      "code": "SendGetJDRewardReq(t,i=!1,s=!1){let e=new UY;e.rewardId=t,e.is_bp=i,e.is_all=s,this.proxy.G(e)}"
+    },
+    "sign": {
+      "offset": 8066483,
+      "code": "OnSignClick(t=!0){let i=uMt.I().SubCheckGetInfo,s=!1;if(i&&i.indexOf(this.days)>=0&&(s=!0),1==this.type){let i=Ho.PRIZE_BIG;this.vip&&s&&(i=Ho.EM_LOGIN_PRIZE_BIG_VIP),uMt.I().Et(this.days,i),t&&zOt.I().ReportBehavior(Yz.CLICK_SIGN_ITEM,this.days.toString(),0,CGt.EVENT_CLICK_UPLOAD)}else if(3==this.type){let t=Ho.EM_LOGIN_PRIZE_BIG_AND_UP;zOt.I().ReportBehavior(Yz.CLICK_SIGN_TOTALAWARD,this.days.toString(),0,CGt.EVENT_CLICK_UPLOAD),uMt.I().Et(this.days,t)}}"
+    },
+    "dictionary": {
+      "offset": 5916589,
+      "code": "forEach(t,i=null){for(var s in this._maps)t.call(i,s,this._maps[s]);for(var e=0;e<this._objKeys.length;e++){var h=this._objKeys[e];t.call(i,this._objKeys[e],this._objDatum[e]),h!=this._objKeys[e]&&e--}}"
+    }
+  }
+}

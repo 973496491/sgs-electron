@@ -33,6 +33,8 @@
 
 ## 节钺令奖励串接定向核验（2026-11-21）
 
+- **2026-11-29 用户覆盖当前策略：不等待回包，所有领取失败忽略**：下方REWARD_REP/双尾包/失败退避只保留为历史核验，不再是小抄领取前置。统一autoTasks仍用原生SendGetNewJDInfoReq查询；任务请求发出后直接ReqDrawAllNewJDRwd/170296全领，不看任务确认、普通/付费尾包或红点，不接收服务端成功统计。月周卡同步去掉160121等待及回查；7个设置合并为“自动领取”，14条链路逐项独立执行，临时跳过出货不改配置。实现、清理、验证与同步见架构表自动任务节，手工检索manualLookupNotes.autoTaskChain。
+- **同哈希原生发送核对（2026-11-29）**：复用已确认存在的 `tmp/ol-general-rating-audit/native-20261120/main.js`，24,139,039字节，SHA256 `5e26cc635c4e0cdc2a7ee12d480a0372061cd768ec07ab1d9812ae851b063553`（来源同auto-task-native-20261121.json），无新下载/解密、不涉及_w。方法与偏移固化至 `tests/fixtures/auto-claim-native-20261121.json`：旧免费祈福SendClientQifuReq(0)、新CanFreeBless(roundId)后sendQifuDrawReq(roundId,1)、储酒ReqJgqyGetStoreWine、免费鼓SendGuildDonate、招募8100101/DrawType3、官阶日/周俸禄、发财树ReqJbpTreeUsing/ReqJbpAwd、旧军典和DDZTLL全领；真实字典FOt.forEach为key/value。通过10条真实方法/统一控制器模拟核对发送字段；月周卡沿用已归档原生类，5组无回包/拒绝/资格检查通过。未查询真实账号、未证明到账；不扩大客户端配置/协议归档完整性结论。
 - **2026-11-22现场反馈修正**：用户日志00:56:37 `start/source=button`，00:56:47 `step-error/节钺令奖励/任务奖励回包超时，节钺令留待下次领取`，断点在小抄任务确认前置，尚未发170298，并非本日志证明节钺令协议/资格失效。成功任务原生会派发REWARD_REP，不等于每次提交都一定出现成功事件；尚不确定具体未确认ID及服务端原因。已改为任务先发、有界等确认，未齐记录task-rewards-unconfirmed/taskIds并继续刷新节钺令，仅按刷新后的原生可领状态领奖；未确认仍不记每日完成，不重发任务。节钺令自身状态超时仍不领。没有新下载/解包/协议映射变化，沿用下方原生摘录；31项自动任务、15项月周卡、26项日志检查通过，真实登录/按钮缺任务回包场景修前失败、修后继续查询；未游戏内到账实测。实现/同步见架构表自动任务同日记录。
 - **同日追加：局后失败重复触发**：用户01:00:00/10/14日志为game.end重复start/error/finish。问题属于小抄game.end(true)/end(false)清理与完成后再触发策略，不是新的原生协议映射；已在真实game.start状态转换接beginMatch，同局只消费一次局后入口，并给其它失败自动触发加1/2/4/最多5分钟退避，手动立即重试。真实脚本方法摘取模拟复现修前3轮、修后1轮；当前35项自动任务+15项月周卡+26项日志通过。无新下载或解包；状态、接口、清理/回退及实际同步维护于架构表自动任务节与manualLookupNotes.autoTaskChain。
 

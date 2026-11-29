@@ -93,7 +93,7 @@ function harness() {
       get(name) { if (name !== 'SevenDayResultWindow') throw Error('unexpected window'); return globalThis.recordWindow; },
       del(name, delay) { globalThis.recordWindowCleanup = {name, delay}; },
     };
-    ${slice('  async function getseven(', '  async function kanshu(')}
+    ${slice('  async function getseven(', source.includes('  async function kanshu(') ? '  async function kanshu(' : '  async function dummy(')}
     globalThis.coreProbe = {dispatch: logLightRoomDispatch, shape: logLightRoomDispatchProbe, record: logEightIdentityMessageProbe, identity: logEightIdentity};
     coreProbe.getseven = getseven;
   })();`, context);

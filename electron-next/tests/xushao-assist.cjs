@@ -94,9 +94,9 @@ function browserTest() {
   const originalSelection = board.selectIds;
   for (const method of ['onItemDragStart','onItemMouseIn','onItemDragEnd','checkSelectIds']) board[method] = () => { throw Error('native mutation attempted'); };
   check('default off has no polling or UI', () => { assert(!toggle().checked); equal(intervals.size, 0); assert(!panel()); });
-  check('single switch remains immediately before automatic sign-in without a settings gear', () => {
+  check('single switch remains in common settings without a settings gear', () => {
     feature.mount(); feature.start(); const row = document.getElementById('xcXuShaoControl');
-    assert(+row.style.order + 1 === +document.getElementById('autoSignSwitch').closest('.xc-settings-flow-item').style.order);
+    equal(row.parentNode.id, 'xcSettingsGeneral');
     equal(document.querySelectorAll('#xcXuShaoToggle').length, 1); assert(!row.querySelector('.xc-settings-gear'));
   });
   setToggle(true);

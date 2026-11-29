@@ -142,7 +142,7 @@ module.exports = function createXuShaoAssist({ window, document, storage, client
   }
   function mount() {
     if (!active) return;
-    const anchor = document.getElementById("autoSignSwitch");
+    const anchor = document.getElementById("autoTaskSwitch");
     if (!anchor?.isConnected || control?.isConnected) return;
     control?.remove(); document.getElementById("xcXuShaoControl")?.remove();
     control = document.createElement("div"); control.id = "xcXuShaoControl"; control.className = "switch-container";

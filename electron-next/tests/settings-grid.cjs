@@ -168,7 +168,7 @@ async function browserChecks() {
     assert(setting().lastElementChild.id==='xcSettingsTrailing');
   });
   check('requested controls move between common, normal and debug without replacement',()=>{
-    for(const id of ['skipProbWindowSwitch','countDownSwitch','seatUISwitch','autoSignSwitch','xcSecKillPanelToggle'])
+    for(const id of ['skipProbWindowSwitch','countDownSwitch','seatUISwitch','autoTaskSwitch','xcSecKillPanelToggle'])
       assert(document.getElementById(id).closest('.xc-settings-grid').id==='xcSettingsDaily',id);
     for(const id of ['skinPaperSwitch','cardLabelSwitch','autoSQKSwitch','tianshuSwitch','CDKNotificationSwitch'])
       assert(document.getElementById(id).closest('.xc-settings-grid').id==='xcSettingsGeneral',id);
@@ -176,7 +176,9 @@ async function browserChecks() {
     assert(document.getElementById('autoSQKSwitch')===originalShouQi);
     assert(originalShouQi.closest('.xc-settings-flow-item').querySelector('.explanation').textContent==='定向刷牌');
     assert(originalShouQi.closest('.xc-settings-flow-item').getAttribute('data-tooltip')==='斗地主使用, 自动使用手气卡定向刷到选中的牌');
-    assert(ordered(document.getElementById('xcSettingsDaily')).length===12);
+    assert(ordered(document.getElementById('xcSettingsDaily')).length===8);
+    assert(document.getElementById('autoTaskSwitch').closest('.xc-settings-flow-item').querySelector('.explanation').textContent==='自动领取');
+    for(const id of ['autoSignSwitch','autoYueKaSwitch','yuekaRemindSwitch','autoKanShuSwitch','autoDrumSwitch','autoWuJiangSwitch'])assert(!document.getElementById(id),id);
   });
   check('original IDs and hidden activation/seckill defaults remain',()=>{
     for(const id of originalIds)assert(document.querySelectorAll('[id="'+id+'"]').length===1,'ID '+id);

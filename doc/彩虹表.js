@@ -32931,11 +32931,12 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   },
   newMonthWeekCards: {
     title: "新月卡 / 新周卡：自动月卡已迁移新协议，旧版废弃",
-    verifiedAt: "2026-11-10",
+    verifiedAt: "2026-11-29",
     docFile: "doc/代码架构表.md；doc/sanguosha.md",
     searchKeywords: ["新月卡", "新周卡", "新特权卡", "NewWelfarePrivilegeViewCtrl", "new_card_content", "N0t", "160118", "160119", "160120", "160121", "160122", "card_id", "goodsId", "58538", "WelfareManger", "yueka"],
     decodedIndexes: { _0x3812: { "1678": "WelfareManger", "1027": "GetCardDataByType", "347": "bActive", "297": "bReward", "522": "rewardDays", "832": "SendClientPrivilegeRewardReq", "988": "days", "1639": "AddAwardsCanAwardList", "989": "CanShowPrivilegeDaliyReward", "865": "PrivilegeCardDaliyRewardReq" } },
     chain: [
+      "2026-11-29当前：原autoYueKaSwitch/月卡提醒合并为唯一autoTaskSwitch（显示自动领取）。autoTasks.run -> collectMonthCards，删除autoMonthCards/newMonthCardClient及领奖回包/8秒等待/确认回查/当日提交Set。共享一次160118查询与固定间隔，ID1月卡/ID2周卡按原生活跃/未领/显示条件各发160120，失败忽略；不买卡/续费。58538永久从普通任务让渡给collectMonthCards，统一job拥有合并/取消/会话；5组真实原生管理器回归通过，未账号实测。以下autoMonthCards记录是历史，不再表示运行策略。",
       "同日后续按用户要求已迁移：autoYueKaSwitch -> yueka -> autoMonthCards.request；newMonthCardClient经laya.caller.NewPrivilegeCardManager=[decodeServerNewPrivilegeCardDataResp]强制重取真正监听caller，不依赖N0t类名。Self重取隔离账号，TimerManager.LocalStaticServerTime按原生+28800分日。",
       "内部controller拥有订阅/单次Promise/取消及当日提交Set。先160118，再串行160120(card_id=1/2)，按160121的ID/result匹配，成功后160118回查IsClaimedToday才记confirmed。8秒超时，同日已尝试不重放；没有旧领奖/累计/PrivilegeCardDaliyRewardReq回退，不触发购买。",
       "独立58538任务经TaskManager查询后1秒、原生CanShowNewPrivilegeDaliyReward及CanAward判断提交，日志仅task-submitted。普通autoTasks永久排除旧58530/58531；autoYueKaSwitch开启时让渡58538，避免两个owner并发。",
@@ -33073,17 +33074,21 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   },
   autoTaskChain: {
     title: "自动任务：TASK_VIP 接线与原生任务查询别名断链修复",
-    verifiedAt: "2026-11-22",
+    verifiedAt: "2026-11-29",
     sourceFile: "electron-next/resources/daxiaochao.user.js",
     docFile: "doc/代码架构表.md",
-    searchKeywords: ["自动任务", "TASK_VIP", "autoTasks", "autoTaskSwitch", "AUTO_TASK_SWITCH", "autoTaskRunning", "autoTaskGuard", "lastTaskDate", "initAllButtons", "decodeClientSecretInfoRep", "RequestTaskAward", "GetAllTaskDataByTaskID", "任务查询别名", "missingMethods", "NewFuLiManager", "空派发", "auto-task-chain.cjs", "节约令", "节钺令", "NEW_JD_JIEYUE", "prepareJieYue", "collectJieYue", "REWARD_REP", "170296", "170298", "170299", "170306"],
+    searchKeywords: ["自动领取", "失败忽略", "不等待回包", "临时跳过出货", "skipProbWindowSwitch", "collectMonthCards", "collectBless", "免费祈福", "公会三敲", "酒馆储酒", "每日招募", "每日俸禄", "发财树", "自动任务", "TASK_VIP", "autoTasks", "autoTaskSwitch", "AUTO_TASK_SWITCH", "autoTaskRunning", "autoTaskGuard", "lastTaskDate", "initAllButtons", "decodeClientSecretInfoRep", "RequestTaskAward", "GetAllTaskDataByTaskID", "任务查询别名", "missingMethods", "NewFuLiManager", "空派发", "auto-task-chain.cjs", "节约令", "节钺令", "NEW_JD_JIEYUE", "prepareJieYue", "collectJieYue", "REWARD_REP", "170296", "170298", "170299", "170306"],
     decodedIndexes: {
-      _0x3812: { "199": "autoTaskGuard", "420": "autoTaskRunning", "685": "GetNoGetTaskDataByTaskID", "821": "RequestTaskAward", "1108": "TaskRewardSelectWindow", "1110": "taskIds", "1238": "getTaskListFromServer", "1328": "TaskManager", "1576": "SmsgTaskFailed", "1748": "GetAllTaskDataByTaskID" },
+      _0x3812: { "199": "autoTaskGuard", "420": "autoTaskRunning", "685": "GetNoGetTaskDataByTaskID", "821": "RequestTaskAward", "1108": "TaskRewardSelectWindow", "1110": "taskIds", "1238": "getTaskListFromServer", "1328": "TaskManager", "1525": "GetPropSpecialWindow", "1576": "SmsgTaskFailed", "1602": "skipProbWindowSwitch", "1748": "GetAllTaskDataByTaskID" },
       _0x3911: { "191": "start", "261": "autoTaskSwitch", "366": "TASK_VIP", "370": "isGameStart", "458": "end", "527": "xc:config-change", "591": "AUTO_TASK_SWITCH", "624": "isPassed" },
       _0x871b: { "278": "autoTaskSwitch", "538": "TASK_VIP", "569": "task" },
       _0x497b: { "420": "lastTaskDate", "566": "小抄正在执行自动签到每日三敲领武将包等每日任务", "613": "TASK_VIP", "791": "autoTaskSwitch" }
     },
     chain: [
+      "2026-11-29当前策略，替代下方回包等待与失败退避：自动签到/自动任务/月卡奖励/月卡提醒/自动砍树/公会三敲/领武将包合为一个自动领取，沿用autoTaskSwitch/AUTO_TASK_SWITCH；移除六个旧input/默认配置/action，旧存储值不参与。initAllButtons -> autoTasks.start，switch/daily/game.end/TASK_VIP/laya.task与一键领取所有奖励(button)共用request/run；所有自动来源受总开关控制，button允许关开关手动领。autoTasks唯一owner，原autoMonthCards及autoSign/drum/wujiang/kanshu/yueka独立入口删除；许劭辅助锚点改为autoTaskSwitch。",
+      "14链路核对：活动(taskIds、71/72节日签到、启程福利)、免费祈福、任务、军典、节钺令、屯粮令、周卡、月卡、酒馆储酒、每日签到、公会三敲、每日招募、日/周俸禄、发财树。旧免费祈福CanFreeBless -> SendClientQifuReq(0)，新infoDic.forEach(key,value) -> CanFreeBless(roundId) -> sendQifuDrawReq(roundId,1)，不买灯；招募8100101/DrawType3；三敲只SendGuildDonate、剩余免费次数上限3；酒馆ReqJgqyGetStoreWine；每日/周俸禄分别sendGetDayReward/sendGetWeekReward；发财树单次ReqJbpInfo/ReqJbpTreeUsing及原有BuySingleItem等级道具/ReqJbpAwd，不再wait道具或状态。实际发送摘录auto-claim-native-20261121.json与10条原生执行检查，无新下载。",
+      "节钺令170298查询独立提交，任务发出后即ReqDrawAllNewJDRwd -> 170296({id:0,is_bp:false,is_all:true})；不要求REWARD_REP/170299/170306尾包/HasNewJDRewardRed，不挂领奖监听；移除prepareJieYue/collectJieYue/pendingTaskRewards/jieYueCleanups。月周卡一次160118后ID1/2独立160120，不等160121、不回查；58538只有collectMonthCards提交，普通任务永久让渡。各步骤/任务/卡片/签到项/军典等级异常记[自动任务] ignored(false/debug)后继续；完成只指走完，不确认到账、不失败退避、不自动重试，保留同局一次/运行合并/同日daily去重。",
+      "临时跳过出货：原共享GetPropSpecialWindow处理_0x3812[1525]中globalConfig.skipProbWindowSwitch(1602) || globalState.autoTaskRunning(420)；request同步置临时状态，末次请求后固定4秒，finally/cancel释放；不改input.checked/配置/storage。唯一job拥有固定timer/wake、session和管理器快照，关总开关/Exit取消，换账号或实例使旧job失效，旧定时器不能清新任务；Self变化清旧lastTaskDate。16组领取、5组原生月周卡、10条原生发送、26项日志及面板/许劭/评分Chromium回归通过，版本1.0.17不变，未账号到账实测；部署见架构表。以下11月21～22日确认/退避说明均为历史。",
       "2026-11-22追加刷屏反馈：game.end在01:00:00/start、01:00:10/error、01:00:14/finish后重复。真实end(true)会清isPassed(_0x3911[624])，与end(false)交替可再次触发，旧控制器没有跨轮次同局去重。autoTasks新增matchGeneration/lastEndedMatch，真实game.start的!isGameStart(370)&&room.size状态转换才beginMatch，成功/失败同局只领一次；job.mergedSources同源静默、异源仅一条merged。失败自动触发按1/2/4/5分钟时间戳退避（不设重试定时器），retry-deferred每段只记一次，button/switch可立即重试，成功清退避，Self变化/dispose清策略、取消不加失败。小抄start/end真实片段+200次结束清理回归，修前3轮而期望1，修后35项自动任务+15项月周卡+26项日志通过。回退同时恢复beginMatch启动接线与策略，保持任务超时继续刷新节钺令的修复。未账号到账实测、无升版或asar。",
       "2026-11-22用户现场日志00:56:37 start/button -> 00:56:47 step-error/节钺令奖励/任务奖励回包超时，节钺令留待下次领取，确认上一版等所有任务REWARD_REP的前置过严，170298尚未发出。collectJieYue改为有界等待后task-rewards-unconfirmed（记录taskIds、false/debug），保留本轮错误和不记每日完成，但继续刷新节钺令并按原生HasNewJDRewardRed决定领奖；不重发任务，也不把缺回包当成功。节钺令自身状态超时/取消/换上下文仍不领奖。真实登录与按钮各4场景（免费/付费可领、积分不足、关闭）回归，修前170298为0而期望1；该阶段31项自动任务+15项月周卡+26项日志通过。具体未回包任务及服务端原因未确定，未账号到账实测，部署见架构表。",
       "2026-11-21追加节钺令（用户称节约令）：官方NEW_JD_JIEYUE/NewJunDianViewCtrl区别旧军典。autoTasks.run先prepareJieYue监听TaskManager.REWARD_REP(id)，逐项提交已筛选任务并有界等待确认，再collectJieYue刷新SendGetNewJDInfoReq/170298（2026-11-22起未齐也继续刷新）；proxy.on的decodeClientNewJDInfoNtf/170299与decodeClientNewJDBpAwardNtf/170306来自原生协议名映射。普通尾包必需，hadBuyNewJD为真还等付费尾包，原生type||0为0完成。随后重读HasNewJDRewardRed，有奖励才ReqDrawAllNewJDRwd -> SendGetNewJDRewardReq(0,false,true)/170296；170297回包未统计确认，不将submitted当到账。原生getter保留开放/赛季/积分11987201/已领及已购付费档门槛，不购买/兑换。",
