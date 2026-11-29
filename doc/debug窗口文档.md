@@ -32,6 +32,8 @@
 
 ## 2026-11-19：出牌读秒诊断日志（先取证，再修复）
 
+**2026-11-29更新：用户要求移除出牌读秒日志。** 已删除专用诊断模块、`setProto/Exit` 接线、读秒配置监听、打开调试时的 `xc:play-countdown-diagnose` 请求及 `inspect:unavailable` 提示；安装、更新、异常和快照均不再打印 `[出牌读秒]`。读秒开关和红色加粗数字显示继续沿原业务链执行，其他调试功能沿用。详见架构表同名节。下列取证步骤为历史记录，当前版本不再适用。
+
 - 用户确认全程无数字后要求先加日志，未授权在此次诊断阶段顺便改计时/补装/控件工厂。新增 `[出牌读秒]` 日志经 `appendLocalSkinDebugLine(...,false,'debug')` 和既有核心桥进入“调试日志”页，接口打印保持关闭即可。总调试关闭不写/不缓存/不打开窗口。
 - 安装日志 `install:start/window/result/error` 区分窗口/方法缺失、原型目标缺失、已有保存原方法和成功；首次更新 `update:first/text:create/text:updated` 与 `native:error/text:error` 区分原生回调、控件创建、字号/文字写入。异常仍原对象抛出，既有一次安装、关开关后的行为不变。
 - 登录阶段日志通常早于手动开调试。现由 `openDebugFromButton -> xc:play-countdown-diagnose -> playCountdownDiagnostics.inspect` 读取当前状态，未监听输出 `inspect:unavailable core-diagnostics-not-started`；不回放关闭期间日志。读秒的原配置事件同链输出 `inspect source=switch-change`，不执行功能修复。原生handler是否缓存旧引用、当前timer/text/textField尺寸/alpha/颜色、父链/裁切/Stage连接均有摘要。诊断只读现存实例，不构造游戏窗口或取类。

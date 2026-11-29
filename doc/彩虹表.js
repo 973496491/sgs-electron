@@ -32837,10 +32837,10 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     ]
   },
   playCountdown: {
-    title: "出牌读秒：一次性原型挂钩、完全不显示断点与现场诊断日志",
-    verifiedAt: "2026-11-19",
+    title: "出牌读秒：一次性原型挂钩、条尾红字与诊断日志移除",
+    verifiedAt: "2026-11-29",
     sourceFile: "electron-next/resources/daxiaochao.user.js",
-    searchKeywords: ["出牌读秒", "从头到尾没有数字", "countDownSwitch", "COUNT_DOWN_SWITCH", "GamePopUpWindow", "ShowCountdownTimer", "countdownTimer", "onUpdate", "__onUpdate", "RemainValue", "SgsSpriteFilterBtn", "topMenu", "backBtn", "labelSize", "onReserveTimeUpdata", "安装失败无重试", "playCountdownDiagnostics", "xc:play-countdown-diagnose", "capturedMatchesCurrent", "inspect:unavailable", "play-countdown-diagnostics.cjs", "时间条最右侧", "条外后缀", "项目红", "#ff4d4f", "textField.color"],
+    searchKeywords: ["出牌读秒", "移除出牌读秒日志", "从头到尾没有数字", "countDownSwitch", "COUNT_DOWN_SWITCH", "GamePopUpWindow", "ShowCountdownTimer", "countdownTimer", "onUpdate", "__onUpdate", "RemainValue", "SgsSpriteFilterBtn", "topMenu", "backBtn", "labelSize", "onReserveTimeUpdata", "安装失败无重试", "playCountdownDiagnostics", "xc:play-countdown-diagnose", "capturedMatchesCurrent", "inspect:unavailable", "play-countdown-diagnostics.cjs", "时间条最右侧", "条外后缀", "项目红", "#ff4d4f", "textField.color"],
     decodedIndexes: {
       _0x3812: {
         208: "SgsSpriteFilterBtn", 235: "__onUpdate", 307: "labelSize", 645: "RemainValue",
@@ -32851,6 +32851,7 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       _0x3911: { 359: "countDownSwitch", 223: "COUNT_DOWN_SWITCH" }
     },
     chain: [
+      "2026-11-29用户要求移除出牌读秒日志：删除playCountdownDiagnostics闭包、setProto.start/Exit.dispose、安装/更新/异常日志及openDebugFromButton的xc:play-countdown-diagnose请求/inspect:unavailable提示；不再订阅读秒诊断/配置事件或维护快照状态。下列诊断版描述仅作历史记录。原GamePopUpWindow -> 两级原型redefine(onUpdate) -> __onUpdate.apply -> countDownSwitch -> timer.text链继续；17号加粗项目红、条尾右侧6px及尺寸定位、原异常语义保留，无版本/发布路径变化。既有play-countdown-diagnostics.cjs改验静默与原业务行为。",
       "普通开关#countDownSwitch -> _0x4484c9通用change -> globalConfig.countDownSwitch -> COUNT_DOWN_SWITCH，Id_Key_Value默认true；不触发安装/重装。2026-11-19只读落盘值true，工程/APPDATA读秒区块相同，无XC_LAST_ERROR，未读页面内存。",
       "login -> setProto -> laya.get(GamePopUpWindow,undefined,0,win=>win.ShowCountdownTimer(1)) -> countdownTimer.__proto__.__proto__ -> redefine(onUpdate)，保存__onUpdate。原生后创建this.text=laya.get(SgsSpriteFilterBtn)，addChild，labelSize=17，label=RemainValue.toFixed(0)。不是语音、出牌或延时操作，未限定PLAY阶段。",
       "11月18日普通明文SHA256=62158152c88b48edfb468a46c609061532d7fb1722a890c82f91d57dbeeddbc7：GamePopUpWindow=Dgs，T4i extends Isi，Isi.onUpdate/RemainValue和两级原型仍存在；qi.r -> MOt.J仍调ClassUtils.regClass，未证明原生接口删除。",
