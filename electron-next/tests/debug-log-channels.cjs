@@ -103,7 +103,7 @@ function harness() {
 let passed = 0, failed = 0;
 function test(name, fn) {
   try { fn(harness()); passed++; process.stdout.write('PASS ' + name + '\n'); }
-  catch (e) { failed++; process.stdout.write('FAIL ' + name + ': ' + e.message.split('\n')[0] + '\n'); }
+  catch (e) { failed++; process.stdout.write('FAIL ' + name + ': ' + e.stack + '\n'); }
 }
 test('normal debug opens with API logging disabled', h => {
   assert.equal(h.run('apiSwitch().checked'), false);
@@ -318,8 +318,28 @@ test('pool diagnostic snapshots and missing-core fallback stay in normal logs wi
     })();
     openDebugFromButton({checked:true});drain();`);
   assert(h.run(`/八人将池.*inspect .*"phase":"created"/.test(getLocalSkinDebugState().panelBody.textContent)`));
-  assert(!h.run(`/八人将池.*inspect:unavailable/.test(getLocalSkinDebugState().panelBody.textContent)`));
+  assert(!h.run(`getLocalSkinDebugState().panelBody.textContent.includes('[八人将池] inspect:unavailable')`));
   assert(!h.run(`/八人将池/.test(getLocalSkinDebugState().responseBody.textContent)`));
+});
+test('sha-count late debug snapshot and missing-core fallback print in the normal log with API off', h => {
+  h.run(`const shaListeners=new Map();
+    globalThis.CustomEvent=class {constructor(type,init){this.type=type;this.detail=init.detail;}};
+    globalThis.addEventListener=(type,fn)=>shaListeners.set(type,fn);
+    globalThis.removeEventListener=(type,fn)=>{if(shaListeners.get(type)===fn)shaListeners.delete(type);};
+    globalThis.dispatchEvent=event=>shaListeners.get(event.type)?.(event);
+    ${slice('  function setDebugSwitchState(', '  function insertDebugButton(')}
+    setApi(false);openDebugFromButton({checked:true});drain();`);
+  assert(h.run(`/出杀次数.*inspect:unavailable/.test(getLocalSkinDebugState().panelBody.textContent)`));
+  h.run(`getLocalSkinDebugState().panelBody.textContent='';
+    (function(){
+      ${slice('  // BEGIN GENERATED MODULE: sha-count', '  // END GENERATED MODULE: sha-count')}
+      createShaCountDisplay({getScene:()=>null,getCurrentScene:()=>null,getEngine:()=>null,
+        events:window,isDebugEnabled:()=>!!window.XC.isDebug,setTimeout,clearTimeout,
+        log:(event,fields)=>appendLocalSkinDebugLine('[出杀次数] '+event+' '+JSON.stringify(fields),false,'debug')}).mount();
+    })();openDebugFromButton({checked:true});drain();`);
+  assert(h.run(`/出杀次数.*inspect .*"phase":"mounted"/.test(getLocalSkinDebugState().panelBody.textContent)`));
+  assert(!h.run(`getLocalSkinDebugState().panelBody.textContent.includes('[出杀次数] inspect:unavailable')`));
+  assert(!h.run(`/出杀次数/.test(getLocalSkinDebugState().responseBody.textContent)`));
 });
 process.stdout.write(`${passed} passed, ${failed} failed\n`);
 process.exitCode = failed ? 1 : 0;

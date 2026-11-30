@@ -3,6 +3,11 @@
   "files": [
     {
       "sourceRoot": "repo",
+      "source": "electron-next/src/features/sha-count.js",
+      "target": "modules/features/sha-count.js"
+    },
+    {
+      "sourceRoot": "repo",
       "source": "electron-next/src/adapters/selection-ratings-client.js",
       "target": "modules/adapters/selection-ratings-client.js"
     },

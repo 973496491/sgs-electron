@@ -32724,6 +32724,37 @@ function daxiaochaoRainbowLookup(decoder, index) {
 // Manual lookup notes. Keep these small and searchable; the generated table above
 // remains the source of truth for decoder/index mappings.
 DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
+  shaCountChain: {
+    title: "出杀次数 / 本人选杀提示与他人当前出牌角色 / 普通已用",
+    verifiedAt: "2026-11-30",
+    docFile: "doc/代码架构表.md",
+    decodedIndexes: {
+      _0x3812: { 344: "IsGameScene", 365: "SceneManager", 552: "find", 671: "class", 798: "SceneLayer", 911: "scene", 1018: "CurrentScene", 1563: "GetSeatState" }
+    },
+    searchKeywords: ["出杀次数", "剩余出杀", "出杀上限", "本局累计出杀", "ShaCount", "ShaMaxCount", "ShaNoLimit", "shaInfo", "DATA_CANNOT_USE_SHA", "DATA_USESHACOUNT_INGAME", "SeatStateDic", "SET_SHA_CNT", "UPDATE_SHA_CNT", "JueSheng", "JueSheng2024", "sha-count-audit-20261130", "常驻出杀次数", "复用原生UI", "shaCntPart", "createShaCntPart", "hideShaCntPart", "HIs", "yIs", "numPart", "nolimitPart"],
+    chain: [
+      "当前用户规则：本人不再有头像常驻面板，只在原生选杀目标提示后显示(普通已用/上限)，如请选择1名角色, 作为杀的目标(1/2)。分子不预支当前选中杀；反复点选/切目标/取消/再选不加次数、不清已用，原始额度0时0/2，收到已用1才1/2。取消只是撤掉提示后缀，counts不动。下文本人头像上方及全员常驻为历史方案。",
+      "原生dealCardOptAfterCardSelectChanged -> ProcessShaInfoToOptMsg -> UpdateButtonBar/OperateMessage -> Ai(nO).OperateMessage setter -> txtOptMsg。模块保留原调用，为本人当前行动座位且RoundState4/InActiveStateNew/已选Sha上下文追加分数并去重，替换旧剩余次数附加说明；Ai/spellSelector实例setter租约按原文和节点所有权维护。ID1/AvatarSkills/VirtualFirstSkill/FirstSkillId判杀，非杀/响应/弃牌不改；quota变动只刷新文本，不重新选牌/按钮判断/请求。目标/牌IsNolimit只影响提示分母。entry.view=null，不创建本人计数root。",
+      "他人只在RoundState===4且Index===scene.Manager.currentRoundSeatID、存活可见时显示既有原生计数；字段缺失只接受唯一DEAL候选，未知/多候选隐藏。本人行动时所有浮动计数隐藏。ExcuteRoundState/UpdateShaCntInfo后paintAll立即切换角色/退出阶段，原生短暂popup继续阻断。41项真实原生回调/文本setter/phase检查及相邻通过；3场景官方Laya实绘self/other/end通过，self文案(1/2)且无本人节点，证据tmp/sha-count-turn-hint-20261130，未当前账号验收。版本仍1.0.18，部署见架构表。",
+      "当前本人布局修正：用户确认其他玩家已常驻、本人未显示。原生asi.setSeatPos -> otherTopManager.posInteger，s2i.ZhuSeatY普通ui.y+height-172-5、放大ui.y+height-172*scale-2；旧版统一下方公式把本人面板放到视口外。原生getter+实际Laya复现430高旧本人global y445..469、alpha1但不可见；旧实绘中部头像未覆盖。",
+      "position(entry)按当前SelfSeatUi/IsMainSeatUI识别本人，用当前seatAvatar.localToGlobal -> 计数parent.globalToLocal投影顶边，居中上移面板高+8；缺头像回退当前native top几何。他人保留下方位置，计数/权限不改；setSeatPos原调用后刷新，父textSprite更换释放旧自建root重建。日志/inspect含placement self-above/other-below与anchor avatar/native-top及坐标。51项专项及相邻通过；4组官方Laya/原生绘图/图集含贴底及放大跨层，修前2本人失败/2他人通过、修后4全通过，3.1秒仍显示，preview已看。证据tmp/sha-counter-self-layout-20261130；版本保留1.0.18，未当前账号实测，部署见架构表。",
+      "当前现场修正：用户首版仍短暂且无日志；工程/APPDATA主脚本及feature SHA一致，app-log有部署后重启，不是漏落盘，但未取得页面调用栈。首版active=false时onMessage/getSeatUIs仅request会丢激活，旧测试/渲染手动start掩盖。现构造后/addFrame.mount、原生executeSwitchScene后/getSeatUIs.onSceneReady、真实额度/移牌消息可独立wake；game.start首行启、ready.reset后即启，reset不封锁新局恢复、game.end封锁结束场景、Exit.dispose清监听。gamescene和真实current scene分别验证结构/Manager.IsGameOver，未改全局门面/权限。",
+      "晚开调试openDebugFromButton -> xc:sha-count-diagnose -> 只读inspect，phase/active/lastSource/lastFailure/pending/entryCount/候选UI能力/alpha/parentVisible/挂钩占位；无核心则明确[出杀次数] inspect:unavailable，不再没有日志。统一debug分类，API关闭仍保留，总调试关闭不打印；诊断不创建/补挂/发请求。44项专项、日志28及相邻通过；4组实绘改为实际宿主bootstrap+currentScene回退且不手动start。证据tmp/sha-counter-entry-fix-20261130；原生IsGameScene/Manager.IsGameOver补同fixture，尚非当前页面/账号实测。版本保留1.0.18，部署见架构表。",
+      "当前已实施常驻验证版：用户授权接管官方计数UI，唯一源码src/features/sha-count.js/createShaCountDisplay，GENERATED MODULE装配主脚本，release-files登记modules/features/sha-count.js。game.ready/start和局内addFrame启动，getSeatUIs/InitSeatUis发现，logic.onMessage合并刷新，seat.UpdateShaCntInfo/ExcuteRoundState和装备/布局后补更新，game.end/Exit清理。下文未实施/只读均为前期调查，以架构表常驻验证版为准。",
+      "只读Targets[0]/[1]/[4]及有效连弩HasEquipSkill(23)，初始raw建基线，有限raw增量计used、无限增量记excluded保持分子，raw下降/字典重建重置。1/2 -> 1/∞ -> 1/2 -> 2/2，缺数据—；不写协议/原生getter/规则，不保证中途无限基线和全部指定牌/目标技能可回溯。他人复用原面板，本人借原生创建补holder，有限/无限均显示numPart，maxCnt宽32。只拦当前实例弹出/淡出/数字动画，清旧函数引用timer及本节点Tween，重建退出按所有权恢复，后装方法/alpha保留。",
+      "30项真实原生方法+控制器/宿主检查、相邻装配8/势力15/将池37/日志27/显隐10/版本7通过；4组官方Laya/uni/$_/z_/j_/seat纹理隔离实绘通过，3.1秒仍显示，preview已查看，非当前游戏实测。诊断统一[出杀次数]+debug。版本保留既有1.0.18，无新下载/解密/_w/asar；部署记录见架构表。",
+      "用户当前目标澄清：普通额度已用/动态上限，0/2 -> 记次数杀1/2 -> 有效连弩1/∞ -> 不计次数杀仍1/∞ -> 卸弩1/2 -> 再记次数杀2/2；分子不累计不计次数杀，有限上限保留。此前本条后文的全部实际用杀总计/状态55属于另一调查口径，不是当前需求，未实施。Tm.CanUseShaToAllWithEquip使用HasEquipSkill(LIANNU=23)并写SetShaUnlimit，不能拿该能力更新方法作只读探测。HasEquipSkill考虑装备/映射装备与失效；客户端数组消费不能证明服务端Targets[0]在弩中不增，仍需上弩/用杀/卸弩真实消息验证，不能承诺直接原字段即满足。",
+      "原生UI/常驻复用可行性：asi.createTopUI -> HIs.initUI -> createShaCntPart@23066472，在textSprite建152×24/sha_cnt_bg面板；numPart显示剩余/上限，nolimitPart只写出杀次数∞并隐藏整个numPart，所以原生无1/∞。ShowShaCntPart@23068250排2秒hideShaCntPart淡出；ReconnectClear -> clearShaPart清回调。本人s2i.createTopUI用yIs extends Ugs，无该面板，另以ProcessShaInfoToOptMsg走操作提示。",
+      "沿用样式实现常驻可行但未实施：其他玩家复用原面板；本人借createShaCntPart在当前textSprite补同款，不构造整套HIs。有限/无限均显示numPart，把cnt改普通已用、maxCnt改/有限值或/∞；接管本实例临时隐藏策略、补完整业务刷新及重建/退出清理。不能只清一次timer或只听会过滤本人/上限1的显示事件。verify-ui.cjs新增12项真实原生方法+容器桩通过，含同形本人容器创建；不代表真实引擎/本人布局/当前对局效果已验收，数据边界仍待实局，未改运行/部署。",
+      "复用已存在11月20日普通ES6明文tmp/ol-general-rating-audit/native-20261120/main.js，SHA256 5e26cc635c4e0cdc2a7ee12d480a0372061cd768ec07ab1d9812ae851b063553；无新下载/解密/_w或实际游戏内读取。原生注册Sha=fgs、技能ID1；GsCUpdateRoleDataExNtf/108018(IsSpell=true,DataID=1) -> ServerProxy_GsCUpdateRoleDataExNtf -> Sha.UpdateRoleDataResponse -> seat.UpdateState(1,Datas[0],Datas.slice(1)) -> UpdateShaCntInfo。Sha.RetainRoleDataExLastParams=false，分发器先pop末项；不能用未经处理的原始Datas错套索引。",
+      "状态DATA_CANNOT_USE_SHA=1的Targets[0]为普通额度已消耗计数、[1]为上限、[4]===9999为无限标记；原生max=Targets[1]||1、used=Targets[0]||0、ShaCount=max(max-used,0)，ShaMaxCount=max、ShaNoLimit为标记。这不是实际使用杀的总张数，也不直接证明当前选牌/目标允许出杀。原生还检查禁用、连弩/咆哮、指定目标/牌不计次数等。",
+      "局内可沿同IIFE的laya.gamescene.SelfSeatUi.seat、scene.Manager.SelfSeat/Seats或有效GameContext.SelfSeat/GetSeat取当前模型；其他座位按seatContainer.seatUIs[].seat.Index而非UI数组位置。laya门面是局部对象，window.__xcLayaFacade只转发class(name)，window.laya是引擎，不能当成上述门面。",
+      "只读取已有SeatStateDic.has(1)/getNumberKey(1).Targets；GetSeatState(1)会懒建状态，updateShaCnt缺失时给出默认1，不能证明服务端已发数据。ShaCount等getter在初次刷新前可能undefined。显示事件跳过本人及上限1且非无限座位，UPDATE_SHA_CNT参数是旧剩余值；不要将事件当完整业务更新入口。ExcuteRoundState(DEAL=4)调用showShaCntInfo重读，离开阶段后不能把缓存视为下一阶段额度。",
+      "shaInfo/XN是选牌过程临时上下文：Count=maxCount-count不钳负数，ClearShaInfo在取消/重选/清理时重置，NoLimit/SpecifyTargets/unlimitCards参与局部判断；不宜作为持久额度来源。独立DATA_USESHACOUNT_INGAME=55由GsCUpdateRoleDataNtf/108017(StateID55,Value)更新，JueSheng/JueSheng2024消费；读取前检查字典存在，GetStateValue缺项返回0，不等于已证实本局累计为0。",
+      "20项真实原生摘录离线检查通过，含Datas分发剥尾、上限/剩余/无限、缓存未初始化、缺状态伪默认、本人/普通座位事件抑制、事件旧值、shaInfo清理及指定牌/目标、本局累计独立更新；临时native.json/verify.cjs/verification.json在tmp/sha-count-audit-20261130。仅调查和文档，无运行代码/版本/配置/挂钩变化，无同步或asar；当前登录场景、各模式下发覆盖与重连完整性未实测。",
+      "同日普通/不计次数合并统计追查：合计应按实际使用杀每次+1，多目标不多计。PubGsCUseCard/108010(Gei，字符12941734)包含SeatID/CardID/spellID/fromZone/useType/useParam/DestSeatIDs/Params，原生ServerProxy_PubGsCUseCard整次建一条记录；PubGsCUseSpell还承载技能记录，转化/视为杀须核对最终使用、去重并排除仅响应打出，不能全部技能发动都加。状态55是否包含所有不计次数杀尚无实战证据，不承诺单字段全覆盖；不能总数减当前阶段Targets[0]推整局不计次数杀，useType/useParam无已核实统一分类语义，能力判断也不是事后分类。中途启用/断线无累计或完整回放只能统计已观察段。只补调查文档，未实现/部署。"
+    ]
+  },
   generalNameOrientation: {
     title: "武将名字方向 / 本人单列竖排预览及原生调查",
     verifiedAt: "2026-11-29",

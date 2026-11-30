@@ -1,0 +1,114 @@
+{
+  "source": {
+    "path": "tmp\\ol-general-rating-audit\\native-20261120\\main.js",
+    "bytes": 24139039,
+    "sha256": "5e26cc635c4e0cdc2a7ee12d480a0372061cd768ec07ab1d9812ae851b063553",
+    "snapshot": "2026-11-20 ordinary ES6; source.json in sibling directory"
+  },
+  "pieces": {
+    "shaInfo": {
+      "offset": 1803354,
+      "source": "class XN{specifyTargets=[];unlimitCards=[];constructor(t){this.seat=t}get Count(){return this.maxCount-this.count}get MaxCount(){return this.maxCount}RefreshCount(){let t=this.seat.GetSeatState(rE.DATA_CANNOT_USE_SHA).Targets||[];this.count=t[0]||0,this.maxCount=t[1]||1}IsNolimit(t,i=0){if(this.NoLimit)return!0;if(this.SpecifyTargets.length&&t&&t.length)for(let i=0;i<this.SpecifyTargets.length;i++)for(let s=0;s<t.length;s++)if(this.SpecifyTargets[i]==t[s])return!0;return!!(this.unlimitCards.length&&i&&this.unlimitCards.includes(i))}get NoLimit(){return this.noLimit}set NoLimit(t){t&&(this.noLimit=t)}set SpecifyTargets(t){this.specifyTargets=t||[]}get SpecifyTargets(){return this.specifyTargets}get Disabled(){return this.disable}set Disabled(t){this.disable=t}AddUnlimitCardId(t){t&&this.unlimitCards&&!this.unlimitCards.includes(t)&&this.unlimitCards.push(t)}Clear(){this.noLimit=!1,this.count=this.maxCount=1,this.specifyTargets.length=0,this.unlimitCards.length=0}}"
+    },
+    "seatCounters": {
+      "offset": 21853285,
+      "source": "get ShaCount(){return this.shaCount}get ShaMaxCount(){return this.shaMaxCount}get ShaNoLimit(){return this.shaNoLimit}showShaCntInfo(){this.updateShaCnt(),this.index==Zni.SelfSeatIndex||1==this.shaMaxCount&&!this.shaNoLimit||this.event(mF.SET_SHA_CNT)}updateShaCnt(){let t=this.GetSeatState(rE.DATA_CANNOT_USE_SHA).Targets||[];this.shaMaxCount=t[1]||1,this.shaCount=t[0]||0,this.shaCount=Math.max(this.shaMaxCount-this.shaCount,0),this.shaNoLimit=9999==t[4]}UpdateShaCntInfo(t=!1){let i=!1,s=this.shaCount,e=this.shaMaxCount,h=this.shaNoLimit;this.updateShaCnt(),s==this.shaCount&&this.shaMaxCount==e&&this.shaNoLimit==h||(i=!0),this.index==Zni.SelfSeatIndex||1==this.shaMaxCount&&!this.shaNoLimit||(i?this.event(mF.UPDATE_SHA_CNT,[s]):t&&this.event(mF.SET_SHA_CNT))}"
+    },
+    "skillResponse": {
+      "offset": 21837783,
+      "source": "UpdateRoleDataResponse(t,i,s=!1){if(super.UpdateRoleDataResponse(t,i,s),t.IsSpell&&i){let s=t.Datas.slice(1);i.UpdateState(rE.DATA_CANNOT_USE_SHA,t.Datas[0],s);let e=!!(s&&s.length&&s[5]);i.UpdateShaCntInfo(e),1==t.Datas[0]?i.UpdateState(rE.DATA_CANNOT_USE_SPECIAL_SHA,1):t.Datas.length>=4?i.UpdateState(rE.DATA_CANNOT_USE_SPECIAL_SHA,t.Datas[3]):i.UpdateState(rE.DATA_CANNOT_USE_SPECIAL_SHA,0)}}"
+    },
+    "skillRetain": {
+      "offset": 21840278,
+      "source": "get RetainRoleDataExLastParams(){return!1}"
+    },
+    "getState": {
+      "offset": 21919975,
+      "source": "GetSeatState(t){if(!this.seatStateDic.has(t)){let i=rE.GetNewState(t,this);this.seatStateDic.addNumberKey(t,i),i.NeedRecountRange&&this.RecountRange()}return this.seatStateDic.getNumberKey(t)}"
+    },
+    "uiCreate": {
+      "offset": 23066472,
+      "source": "createShaCntPart(){this.shaCntPart=new j_,this.textSprite.addChild(this.shaCntPart),this.shaCntPart.alpha=0,this.shaCntPart.size(152,24),this.shaCntBg=new z_(ZOt.GetRes(\"sha_cnt_bg\")),this.shaCntBg.sizeGrid=\"3,3,3,3\",this.shaCntPart.addDrawChild(this.shaCntBg),this.shaCntBg.size(this.shaCntPart.width,this.shaCntPart.height),this.numPart=new j_,this.shaCntPart.addChild(this.numPart),this.numPart.pos(0,0),this.numPart.size(this.shaCntPart.width,this.shaCntPart.height);this.shaCntLabel=$_.Create(14,\"#E4D5A0\",Gkt.SIMSUN,80,15,!1,null,null,\"center\",\"middle\",this.numPart),this.shaCntLabel.innerHTML=\"出杀次数：\",this.shaCntLabel.pos(28,4),this.cnt=$_.Create(14,this.originColor,Gkt.SIMSUN,40,30,!1,null,null,\"center\",\"middle\",this.numPart),this.cnt.innerHTML=\"1\",this.cnt.pos(101,4),this.cnt.wordWrap=!1,this.cnt.name=\"cnt\",this.maxCnt=$_.Create(14,\"#E4D5A0\",Gkt.SIMSUN,20,15,!1,null,null,\"center\",\"middle\",this.numPart),this.maxCnt.innerHTML=\"/1\",this.maxCnt.pos(108,4),this.effectNew=$_.Create(14,this.originColor,Gkt.SIMSUN,40,30,!1,null,null,\"center\",\"middle\",this.numPart),this.effectNew.innerHTML=\"1\",this.effectNew.pos(101,4),this.effectNew.visible=!1,this.effectNew.wordWrap=!1,this.effectOld=$_.Create(14,this.originColor,Gkt.SIMSUN,40,30,!1,null,null,\"center\",\"middle\",this.numPart),this.effectOld.innerHTML=\"1\",this.effectOld.pos(101,4),this.effectOld.visible=!1,this.effectOld.wordWrap=!1,this.nolimitPart=new j_,this.shaCntPart.addChild(this.nolimitPart),this.nolimitPart.pos(0,0),this.nolimitPart.visible=!1,this.nolimitPart.size(this.shaCntPart.width,this.shaCntPart.height);let t=$_.Create(14,\"#E4D5A0\",Gkt.SIMSUN,this.nolimitPart.width,this.nolimitPart.height,!1,null,null,\"center\",\"middle\",this.nolimitPart);t.innerHTML=\"出杀次数 <font color='#DF9845'>∞</font>\",t.y=4}"
+    },
+    "uiShow": {
+      "offset": 23068250,
+      "source": "ShowShaCntPart(t=null){if(!t&&this.shaOldCnt)return;if(!this.seat)return;const i=this.seat.ShaNoLimit,s=this.seat.ShaCount,e=this.seat.ShaMaxCount;if(this.updateShaCntPart(i,null!=t?t:s,e),console.log(\"shapart：---------shaCntShow:\"+this.shaCntShow+\"---shaCntOut:\"+this.shaCntOut+\"----oldcnt:\"+t),this.shaCntShow)return Laya.timer.clear(this,this.hideShaCntPart),Laya.timer.once(2e3,this,this.hideShaCntPart),void(null==t||t==s||i||this.showCntChangeEff(t));null!=t&&(this.shaOldCnt=t),this.shaCntOut=!0,this.effectOld.visible=!1,this.effectNew.visible=!1,this.cnt.alpha=1;let h=Math.round(this.y+yP.AVATAR_MAX_HEIGHT*this.scaleY);this.shaCntPart.y=h+this.shaCntOriginY-this.shaPartMoveY,Laya.Tween.to(this.shaCntPart,{y:h+this.shaCntOriginY},1e3*this.shaCntMoveTime),Laya.Tween.to(this.shaCntPart,{alpha:1},1e3*this.shaCntMoveTime),Laya.timer.once(1e3*this.shaCntMoveTime,this,this.setShaCntVisible,[!0]),Laya.timer.once(2e3,this,this.hideShaCntPart)}"
+    },
+    "uiUpdate": {
+      "offset": 23069201,
+      "source": "updateShaCntPart(t,i=null,s=null){t?(this.nolimitPart.visible=!0,this.numPart.visible=!1):(this.nolimitPart.visible=!1,this.numPart.visible=!0,null!=i&&this.setTextValue(this.cnt,i),null!=s&&(this.maxCnt.innerHTML=\"/\"+s.toString()))}"
+    },
+    "uiSetText": {
+      "offset": 23069434,
+      "source": "setTextValue(t,i){t.innerHTML=i.toString(),t.color=0==i?this.zeroColor:this.originColor}"
+    },
+    "uiHide": {
+      "offset": 23070494,
+      "source": "hideShaCntPart(){if(!this.shaCntShow)return;let t=Math.round(this.y+yP.AVATAR_MAX_HEIGHT*this.scaleY);this.shaCntShow=!1,Laya.Tween.to(this.shaCntPart,{y:t+this.shaCntOriginY-this.shaPartMoveY},1e3*this.shaCntMoveTime),Laya.Tween.to(this.shaCntPart,{alpha:0},1e3*this.shaCntMoveTime)}"
+    },
+    "uiSetVisible": {
+      "offset": 23070778,
+      "source": "setShaCntVisible(t){this.shaCntShow=t,this.shaCntOut=!1,null!=this.shaOldCnt&&(this.ShowShaCntPart(this.shaOldCnt),this.shaOldCnt=null)}"
+    },
+    "uiClear": {
+      "offset": 23070914,
+      "source": "clearShaPart(){this.shaCntPart&&(this.shaCntPart.alpha=0),this.inChangeEff=!1,this.shaCntShow=!1,this.shaCntOut=!1,this.shaOldCnt=null,Laya.timer.clear(this,this.hideShaCntPart),Laya.timer.clear(this,this.setShaCntVisible),Laya.timer.clear(this,this.ShowShaCntPart)}"
+    },
+    "hasEquip": {
+      "offset": 21875713,
+      "source": "HasEquipSkill(t){let i,s=!1;for(let e in this.equipCards)if(i=this.equipCards[e],i.Equipped&&i.HasSkill(t)&&!i.FirstSkill.IsInvalid()){s=!0;break}if(this.reflectEquipCards)for(let e in this.reflectEquipCards)if(i=this.reflectEquipCards[e],i.Equipped&&i.HasSkill(t)&&!i.FirstSkill.IsInvalid()){s=!0;break}if(!s&&this.HasNoRangeVirtualEquipSkill(t)){let i=this.GetGeneralSkill(t);s=i&&!i.IsInvalid()}return s}"
+    },
+    "uiPopupEvents": {
+      "offset": 12510077,
+      "source": "onSetShaCnt(){Laya.timer.once(200,this,this.onLaterUpdateShaCnt,[null],!1)}onUpdateShaCnt(t){Laya.timer.once(200,this,this.onLaterUpdateShaCnt,[t],!1)}onLaterUpdateShaCnt(t){this.seat&&this.seat.IsLegalOperable&&this.seat.RoundState==_F.DEAL&&this.otherTopManager instanceof HIs&&this.otherTopManager.ShowShaCntPart(t)}"
+    },
+    "optTip": {
+      "offset": 21901268,
+      "source": "ProcessShaInfoToOptMsg(t,i=[],s=0){if(!t)return t;if(this.RoundState!=_F.DEAL||!this.InActiveStateNew)return t;if(this.shaInfo.IsNolimit(i,s))t+=lt.F(POt.M_FRIEND_TXT,POt.ShaCountTip);else if(1!=this.shaInfo.MaxCount){const i=this.shaColor;t+=lt.F(POt.M_FRIEND_TXT,lt.F(POt.ShaCountTip1,i,this.shaInfo.Count))}return t}"
+    },
+    "sceneGameGate": {
+      "offset": 1631115,
+      "source": "get IsGameScene(){return this.lastScene instanceof nti||this.IsPokerGameScene}"
+    },
+    "managerOver": {
+      "offset": 11836903,
+      "source": "get IsGameOver(){return this.isGameOver}"
+    },
+    "selfSeatY": {
+      "offset": 18541420,
+      "source": "get ZhuSeatY(){return Zni.IsOpenPCGenSeat?this.y+this.height-this.unscaledHeight*L8t.PCGenSelfSeatScale-2:this.y+this.height-this.unscaledHeight-5}"
+    },
+    "seatPosition": {
+      "offset": 12485570,
+      "source": "setSeatPos(t,i,s=!0,e=!0){s&&(this.seatX=t,this.seatY=i),this.effectSprite.pos(t,i),this.stateContainer.posInteger(t,i),this.bottomManager.posInteger(t,i),this.otherTopManager.posInteger(t,i),this.spPosLayout(t,i),this.initOtherState(t,i),this.seatAvatar.posInteger(t,i),this.equipCardUIs.forEach((t=>{t.SetSeatScale(this.seatScale)})),this.stateEffectSprite&&this.stateEffectSprite.pos(t,i),this.LayoutEquipCards(!0,t,i),this.layoutJudgeCards(!0),this.layoutStateIcons(),this.layoutTSAskSkills(),this.rogue1v1ZhanFaContainer&&this.rogue1v1ZhanFaContainer.pos(t-this.rogue1v1ZhanFaContainer.width-20,i)}"
+    },
+    "barOperateMessage": {
+      "offset": 2336235,
+      "source": "set OperateMessage(t){this.txtOptMsg.destroyed||(t=t||\"\",this.txtOptMsg.innerHTML=t,this.txtOptMsg.x=this.width-this.txtOptMsg.contextWidth>>1)}"
+    },
+    "selfUpdateBar": {
+      "offset": 18511625,
+      "source": "UpdateButtonBar(t){this.Ai&&this.Ai.Update(t)}set OperateMessage(t){this.Ai&&(this.Ai.OperateMessage=t)}"
+    },
+    "roundState": {
+      "offset": 21891880,
+      "source": "ExcuteRoundState(t){if(this.roundState=t,t==_F.DEAL?(this.lastDealRoundStateTime=Laya.Browser.now(),this.showShaCntInfo()):t==_F.DISCARD?(this.lastDealRoundStateTime>0&&Laya.Browser.now()-this.lastDealRoundStateTime<300&&zOt.I().ActionCount(zOt.DEAL_SKIP_BY_CARD+Zni.ServerID,1,POt.LogTxt5),this.lastDealRoundStateTime=0,this.hasGeneralSkillById(UGt.FULIN_WUJIANG)&&this.addCardTag(this.HandCardIDs,\"\")):this.lastDealRoundStateTime=0,t===_F.INIT)this.clearSkillState(),Zni.IsViewerOrReplay()||!Zni.IsStepPractice&&!Zni.IsFiveFigureGuide2First||(yei.I().IncreaseRound(),yei.I().ShowRoundStartInfo(this)),this.index!=Zni.SelfSeatIndex||Zni.IsViewerOrReplay()||dt.I().event(dt.ROUND_STATE_INIT_SELF);else if(t===_F.START)this.LastAttackByTheSkill=null,Zni.ClearUsedCardAfterThisTurnNodeList(),this.HasActivatedGeneralSkill(UGt.FEIBIAN)&&dt.I().event(\"SKILL_FEIBIAN_NTF\",[this,!0]);else if(t===_F.DEAL);else if(t===_F.OVER){let t=this.delayDeleteSkillS.length;for(let i=0;i<t;i++){let t=this.delayDeleteSkillS.shift();t&&3==t.length&&this.DeleteSkill(t[0],t[1],[t[2]])}this.IsDead&&dt.I().event(dt.AUTO_LEAVE_TABLE_WHEN_DEAD,[this,!1]),this.ClearRoundShowCardState(),this.HasSkill(UGt.FEIBIAN)&&dt.I().event(\"SKILL_FEIBIAN_NTF\",[this,!1])}else t===_F.CLEARUP&&this.clearSkillState();if(this.HasActivatedGeneralSkill(UGt.ZHIXI_SPECIAL)){let t=this.GetSeatState(rE.DATA_ZHIXI);t&&t.NeedShow&&this.event(TF.STATE_CHANGED,new TF(TF.STATE_CHANGED,t))}this.event(mF.ROUND_STATE_CHANGED,new mF(mF.ROUND_STATE_CHANGED,this))}"
+    },
+    "phaseOwnerPrefix": {
+      "offset": 11888058,
+      "source": "ServerProxy_GsCGamephaseNtf(t){let i=t.Protocol,s=this.GetSeat(i.SeatID);if(this.currentRoundSeatID=i.SeatID,this.gameRoundStarted=!0,null!=s){switch(this.gameRound=i.Round,Zni.CurrentRoundPlayerSeat&&Zni.CurrentRoundPlayerSeat!=s&&Zni.CurrentRoundPlayerSeat.ExcuteRoundState(_F.CLEARUP),this.gameRound){case _F.INIT:this.seats.forEach((t=>{t.UpdateCountdownTimer(0)})),this.RoundKillNum=0,Zni.CurrentRoundPlayerSeat=s,this.ShouQi"
+    },
+    "clickSha": {
+      "offset": 18504120,
+      "source": "dealCardOptAfterCardSelectChanged(t){let i,s=this.cardContainer.SelectContext,e=t.Card&&t.Card.FirstSkill?t.Card.FirstSkill:null;if(t.Selected){this.eventPreselectCard(t.Card),this.EndSelectTargetSeat(),s.CardSelector.SelectComplete&&e&&(e.RefreshOperateWhenSelectedCard()||this.startSelectTargetSeat(t.Card,e));let h=s.Skill;if(e&&(this.seat.InActiveState||h&&h.IsActiveState)){if(i=e.ActiveTip||\"\",i){let e=[];if(nGt.DEAL==s.Purpose){this.selectSeatContext&&this.selectSeatContext.TargetSelector&&(this.selfTargetSelected=this.selectSeatContext.TargetSelector.SelectedSeatCount>0,e=this.selectSeatContext.TargetSelector.TargetSeatIDs),i+=this.seat.GetCardActiveTipByState(t.Card,e)}}this.showAOEBtn(t)}if(this.processHarmConductionAndFireHurt(e,t),this.event(mF.SHOW_INVALID_EQUIP_TIP,[this.seat,t.Card]),this.event(mF.REFRESH_DEAL_CARD_DISPLAY,[this.seat,t.Card]),i||(i=s.Message),jK.I().ShowNewbieCardTip&&this.checkShowTopTip(t.Card),Zni.IsOpenAiAutoSelect()&&t.Card){this.ClearSelfOpertate(),console.log(\"=============aiHelpOptDatas====使用卡牌========\"+t.Card.CardId);let i=this.aiHelpOptDatas?this.aiHelpOptDatas.GetData(Ey.TYPE_CARD,t.Card.CardId):null;if(i){let t=this.getAssistantData(i);t&&this.resetLayoutAiHelp(t)}else pX.I().event(EX.SHOW_HL_AI_HELP_ALERT_EVENT,[Ey.TYPE_CARD,[t.Card.CardId]])}t.Card.FirstSkillId==UGt.SHA&&(i=this.seat.ProcessShaInfoToOptMsg(i,void 0,t.Card.CardId))}else t.Card&&t.Card.IsMultiSkillState&&(t.Card.UpdateCardMultiSelectedSkill(null),t.SetChangeSkill(\"\")),B9t.I().CloseWindow(\"SelectTurnCardWindow\"),0==s.CardSelector.SelectedCount&&(this.EndSelectTargetSeat(),i=this.seat&&this.seat.InActiveState?this.getDealCardMsg(s):s.Message,this.canelAOEAndReoverBar(t)),jK.I().ShowNewbieCardTip&&this.hideNewbieCardTopTip(t.Card),this.event(mF.REFRESH_DEAL_CARD_DISPLAY,[null,null,!0]);this.UpdateButtonBar(i)}"
+    },
+    "roundAccessors": {
+      "offset": 21853187,
+      "source": "get RoundState(){return this.roundState}set RoundState(t){this.roundState!=t&&(this.roundState=t)}"
+    },
+    "activeAccessors": {
+      "offset": 21957071,
+      "source": "get InDealRound(){return this.roundState==_F.DEAL}get InActiveState(){return!!this.InDealRound&&(!this.lastAttackByTheSkill&&!this.lastAskSkill)}get InActiveStateNew(){return this.InActiveState||this.InVirtualActiveState}"
+    }
+  }
+}

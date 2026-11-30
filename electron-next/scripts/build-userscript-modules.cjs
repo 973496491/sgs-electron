@@ -4,6 +4,7 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 const root = path.resolve(__dirname, "..");
 const definitions = [
+  { id: "sha-count", file: "src/features/sha-count.js", name: "createShaCountDisplay" },
   { id: "selection-ratings-client", file: "src/adapters/selection-ratings-client.js", name: "createSelectionRatingsClient" },
   { id: "selection-ratings", file: "src/features/selection-ratings.js", name: "createSelectionRatings" },
   { id: "native-skin-groups", file: "src/features/native-skin-groups.js", name: "getNativeSkinGroups" },

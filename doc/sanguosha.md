@@ -23,6 +23,23 @@
 
 本文只针对 **OL**。
 
+## 出杀次数 / 局内额度与本局累计定向核查（2026-11-30，含常驻验证版）
+
+- **当前改为本人提示/他人当前出牌角色**：按用户新要求移除本人常驻，只在选杀原生目标文案后追加已用/上限；点击/换目标/取消不预支或清零次数。其余仅RoundState4且当前行动座位显示。复用同哈希明文补原生点击杀、OperateMessage setter、RoundState/主动状态getter及阶段处理至既有fixture；41项原生方法/控制器及3场景官方Laya实绘通过（self/other/end，`tmp/sha-count-turn-hint-20261130/`），未当前账号实测。没有新下载/解密/_w，版本不改；职责/生命期/验收见架构表当前小节，下方本人头像常驻等为历史方案。
+- **本人布局专项（当前）**：用户已验收他人常驻，但本人缺失。复用同哈希明文核对`s2i.ZhuSeatY/asi.setSeatPos`，确认本人贴底；旧统一下方公式在普通布局把计数顶部放到视口底边+15。原生getter及位移方法补既有fixture，51项专项和4组真实Laya/图集隔离实绘验证本人改头像上方、跨层投影居中及他人原位；旧代码两个本人越界、修后四组通过。证据`tmp/sha-counter-self-layout-20261130/`，已看preview；无新下载/解密/_w、版本/asar变化，不当作当前账号实测，模块与部署见架构表。
+- **现场反馈后的入口修正**：用户仍见官方短暂弹出且无日志；落盘主脚本/feature与工程一致、app-log有同步后重启。首版未start时消息/座位入口只request会丢激活，旧测试及渲染手动start漏测。现从实际宿主bootstrap、场景切换/座位和协议消息独立激活，晚开调试只读回查，详见架构表当前修正。复用同哈希明文补原生SceneManager.IsGameScene门槛、Manager.IsGameOver getter到已有fixture，无新下载/解密/_w；这些不是当前页面门面失败的现场证明。44项专项、28项日志及4组实际宿主装配/官方Laya隔离实绘通过，证据`tmp/sha-counter-entry-fix-20261130/`，仍未当前游戏验收；版本不变，部署见架构表。
+- **当前已实施常驻验证版**：用户后续授权接管官方临时计数UI。`src/features/sha-count.js`装配主脚本，复用原生面板并给本人补同款，显示普通已用/动态上限、无限保留分子；状态/事件/清理见架构表。30项真实原生方法+控制器检查通过；复用下述同哈希明文、11月29日已存官方引擎/seat图集与真实uni/$_/z_/j_，4组隔离Chromium实绘确认0/2、1/2、1/∞、2/2和3.1秒常驻，记录`tmp/sha-counter-implementation-20261130/{render.cjs,render-host-native.js,preview.png,render-result.json}`。本轮已核实这些文件存在，无新下载/解密/_w；隔离座位与消息模拟不等于当前账号实测。版本保留1.0.18，无asar，部署见架构表。以下未实施/仅调查为前期记录。
+
+- 用户后续澄清当前目标为“普通额度已用/动态上限”：1/2 -> 有效连弩1/∞ -> 不计次数杀后仍1/∞ -> 卸弩1/2 -> 再记次数杀2/2；不是累计全部实际用杀。原生HasEquipSkill(LIANNU=23)可参与有效连弩能力核对，但客户端消费数组不能证明弩中Targets[0]不增，仍需实际消息核验。当前目标、原生字段与独立显示计数边界见架构表，未实施/部署。
+- 同日UI/常驻可行性补核：复用相同明文，其他座位`asi -> HIs.createShaCntPart@23066472`在textSprite建152×24的sha_cnt_bg面板，有限显示剩余/上限，无限切为单独∞文本并隐藏数值段，ShowShaCntPart排2秒隐藏；本人`s2i -> yIs extends Ugs`没有该块，走操作提示。原生创建/更新/隐藏/清理的12项容器桩验证及同形本人容器补建检查通过（`tmp/sha-count-audit-20261130/verify-ui.cjs`、`verification-ui.json`），不是引擎绘制/当前页面验收。可复用样式与控件做已用/上限常驻，但需接管临时隐藏、无限分数显示、本人补建与生命周期；完整边界见架构表“复用原生UI实现常驻”，未实施/部署，无新下载/解包。
+- 复用并核实`tmp/ol-general-rating-audit/native-20261120/main.js`，24,139,039字节、SHA256 `5e26cc635c4e0cdc2a7ee12d480a0372061cd768ec07ab1d9812ae851b063553`；来源仍为相邻source.json记录的普通ES6公开包，未新下载、解密配置或调查`_w`。
+- 原生注册`Sha=fgs`、技能ID1；`GsCUpdateRoleDataExNtf/108018(IsSpell=true,DataID=1)`经分发器和`Sha.UpdateRoleDataResponse`写状态`DATA_CANNOT_USE_SHA=1`，再更新座位`ShaCount/ShaMaxCount/ShaNoLimit`。`Targets[0]/[1]/[4]`分别参与普通额度已消耗、上限、9999无限标记，不能把剩余额度当实际使用杀张数。独立状态`DATA_USESHACOUNT_INGAME=55`经`GsCUpdateRoleDataNtf/108017`更新，供`JueSheng/JueSheng2024`消费。
+- 字符偏移：`XN=1803354`、`Sha.UpdateRoleDataResponse=21837783`、座位getter/计数链`21853285`、扩展消息分发技能支线`11907180`、`GetSeatState=21919975`；符号/偏移只适用于本快照。真实摘录与20项离线验证在`tmp/sha-count-audit-20261130/{native.json,verify.cjs,verification.json}`，含缺项、临时上下文、事件抑制与分发剥尾；尚未读取当前登录场景，未证明所有模式/重连都下发。
+- 局内读取入口、只读字典查询、两种口径、初始化/阶段与更新事件边界见[架构表](代码架构表.md)“出杀次数链路”；手工索引`manualLookupNotes.shaCountChain`。仅调查/文档，无运行文件、配置、版本、部署或asar变更，不改变完整解包进度。
+- 同日合并统计追查仍复用同哈希明文：`PubGsCUseCard/108010 -> Gei@12941734`含使用者/牌/技能/目标及useType/useParam，原生处理按整次使用建记录，多目标动画另遍历；`PubGsCUseSpell/108009`是另一技能记录链。可据实际使用定义普通与不计次数杀合计，但转化/视为杀、响应打出和重连历史须逐链核对；尚无实战证据证明状态55覆盖所有不计次数杀，也未核实统一事后分类字段。仅补静态摘录/可行性边界，未新增运行统计功能或宣称特殊技能全覆盖，详见架构表同名节。
+
+检索：出杀次数、剩余出杀、本局累计出杀、ShaCount、ShaMaxCount、ShaNoLimit、DATA_USESHACOUNT_INGAME、shaCountChain。
+
 ## 本人姓名竖版底板与势力图集核验（2026-11-29）
 
 - 用户提供`logs/1.png`当前与`2.png`目标，定位此前旋转横板与原生竖名牌的区别。复用已保存11月20日普通ES6主程序`tmp/ol-general-rating-audit/native-20261120/main.js`（SHA256 `5e26cc635c4e0cdc2a7ee12d480a0372061cd768ec07ab1d9812ae851b063553`），核对`Vgs/sLs`、`UOt.parseAtlas`、`uni/$_/nv/z_`；无新主程序下载、配置AES解密或_w调查。
