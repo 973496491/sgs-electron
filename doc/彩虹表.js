@@ -32724,6 +32724,28 @@ function daxiaochaoRainbowLookup(decoder, index) {
 // Manual lookup notes. Keep these small and searchable; the generated table above
 // remains the source of truth for decoder/index mappings.
 DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
+  panelDockTouch: {
+    title: "主面板右侧吸附 / 平板触摸松手修复",
+    verifiedAt: "2026-12-01",
+    sourceFile: "electron-next/resources/daxiaochao.user.js",
+    docFile: "doc/代码架构表.md",
+    decodedIndexes: {
+      _0x871b: {
+        114: "sidebarHint", 118: "padding", 150: "touches", 175: "transform",
+        207: "mousemove", 225: "header", 233: "clientY", 287: "closeIframe",
+        290: "touchmove", 357: "touchend", 439: "removeEventListener", 443: "mouseup",
+        524: "clientX", 554: "innerWidth", 564: "createIframe", 587: "mousedown",
+        595: "touchstart", 618: "toggle-me", 657: "resize"
+      }
+    },
+    searchKeywords: ["面板吸附", "右侧吸附", "平板不能吸附", "触摸松手", "_0x1b8c7a", "touchend", "changedTouches", "touchcancel", "sidebarHint", "globalConfig.padding", "25像素"],
+    chain: [
+      "当前入口addFrame -> _0x1b8c7a -> begin/move/finish/stopDrag。mainPanelDragBinding拥有DOM身份及dispose，闭包drag/left/top/frame/frameGeneration分别拥有输入触点/位移/RAF代次，mousePressed/forwardTimer拥有旧穿透状态；padding与closeIframe仍归共享布局/折叠。按释放指针距innerWidth右侧<25像素吸附，padding232/resize/展开toggle-me语义保持，无平板或局内门槛。",
+      "touchend按发起identifier从changedTouches取坐标，缺项回退最后有效点，有限值校验保留0；补最后move后的释放位移。只接受左键/单指，不让双指或混合鼠标抢占。header局部touch-action:none，触摸start/move非passive并preventDefault；取消/blur不吸附。旧s中t[l(524)] || t[l(150)][0][l(524)]是event.clientX || event.touches[0].clientX，空touches曾在写232前抛错；此为修前历史。",
+      "结束先失效/取消RAF再同步位置、清临时监听并恢复自有样式，命中后归零transform；每帧校验拖动身份/代次/当前DOM。相同DOM重复初始化幂等，替换清旧，Exit.dispose清标题/全局监听和穿透定时器并还原touch-action；保留sorder-body鼠标穿透，不改公共原生挂钩。",
+      "tests/panel-docking.cjs25项真实DOM回归修前touchend失败/修后全过；tmp/panel-dock-fix-20261201/native-input.cjs的CDP isTrusted触摸吸附不滚动/取消不吸附/鼠标吸附三项通过。设置28、装配8、版本7及语法/装配一致性通过。保留1.0.19，无asar/热注入/重启；部署及油猴交付见架构表。最初六项诊断位于tmp/panel-dock-audit-20261201，非当前效果；尚未物理平板/当前游戏内实测。"
+    ]
+  },
   shaCountChain: {
     title: "出杀次数 / 本人选杀提示与他人当前出牌角色 / 普通已用",
     verifiedAt: "2026-11-30",
@@ -33163,10 +33185,10 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   },
   autoTaskChain: {
     title: "自动任务：TASK_VIP 接线与原生任务查询别名断链修复",
-    verifiedAt: "2026-11-29",
+    verifiedAt: "2026-12-01",
     sourceFile: "electron-next/resources/daxiaochao.user.js",
     docFile: "doc/代码架构表.md",
-    searchKeywords: ["自动领取", "失败忽略", "不等待回包", "临时跳过出货", "skipProbWindowSwitch", "collectMonthCards", "collectBless", "免费祈福", "公会三敲", "酒馆储酒", "每日招募", "每日俸禄", "发财树", "自动任务", "TASK_VIP", "autoTasks", "autoTaskSwitch", "AUTO_TASK_SWITCH", "autoTaskRunning", "autoTaskGuard", "lastTaskDate", "initAllButtons", "decodeClientSecretInfoRep", "RequestTaskAward", "GetAllTaskDataByTaskID", "任务查询别名", "missingMethods", "NewFuLiManager", "空派发", "auto-task-chain.cjs", "节约令", "节钺令", "NEW_JD_JIEYUE", "prepareJieYue", "collectJieYue", "REWARD_REP", "170296", "170298", "170299", "170306"],
+    searchKeywords: ["局后跳过每日", "每日项目", "入口分工", "includesDaily", "prepareDailyClaims", "collectDailyClaims", "dailyRequested", "daily-added", "58538", "自动领取", "失败忽略", "不等待回包", "临时跳过出货", "skipProbWindowSwitch", "collectMonthCards", "collectBless", "免费祈福", "公会三敲", "酒馆储酒", "每日招募", "每日俸禄", "发财树", "自动任务", "TASK_VIP", "autoTasks", "autoTaskSwitch", "AUTO_TASK_SWITCH", "autoTaskRunning", "autoTaskGuard", "lastTaskDate", "initAllButtons", "decodeClientSecretInfoRep", "RequestTaskAward", "GetAllTaskDataByTaskID", "任务查询别名", "missingMethods", "NewFuLiManager", "空派发", "auto-task-chain.cjs", "节约令", "节钺令", "NEW_JD_JIEYUE", "prepareJieYue", "collectJieYue", "REWARD_REP", "170296", "170298", "170299", "170306"],
     decodedIndexes: {
       _0x3812: { "199": "autoTaskGuard", "420": "autoTaskRunning", "685": "GetNoGetTaskDataByTaskID", "821": "RequestTaskAward", "1108": "TaskRewardSelectWindow", "1110": "taskIds", "1238": "getTaskListFromServer", "1328": "TaskManager", "1525": "GetPropSpecialWindow", "1576": "SmsgTaskFailed", "1602": "skipProbWindowSwitch", "1748": "GetAllTaskDataByTaskID" },
       _0x3911: { "191": "start", "261": "autoTaskSwitch", "366": "TASK_VIP", "370": "isGameStart", "458": "end", "527": "xc:config-change", "591": "AUTO_TASK_SWITCH", "624": "isPassed" },
@@ -33174,6 +33196,8 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       _0x497b: { "420": "lastTaskDate", "566": "小抄正在执行自动签到每日三敲领武将包等每日任务", "613": "TASK_VIP", "791": "autoTaskSwitch" }
     },
     chain: [
+      "2026-12-01当前入口分工：includesDaily仅daily/switch/button包含招募、酒馆储酒、普通每日/累计签到、公会三敲、官阶日/周俸禄、月周卡和58538；game.end、默认TASK_VIP/laya.task及未知来源跳过每日查询/签到视图/领取。酒馆任务及71/72活动签到等常规奖励保留，不泛化过滤任务。autoTaskSwitch/AUTO_TASK_SWITCH和版本不变，面板说明同步。",
+      "autoTasks为唯一owner，prepareDailyClaims/collectDailyClaims维护job的dailyRequested/dailyPrepared/dailyReadyAt/dailyDone/signView，每日准备时才追加卡/公会管理器快照，固定1秒给原生更新。局后运行中合并daily/switch/button单向升级并记录daily-added，同Promise内每日阶段或尾部补一次；含末尾4秒等待期间新入口，补后再保留4秒，不重发常规奖励。反向合并不降级；只有完整登录范围走完才写日期，pure game.end不写。共用timer/wake、live/finally/cancel，取消清签到引用，无新成功缓存/重试/场景门槛。21组控制器含15种合并时机、5组原生月周卡、10条发送链、28项日志及面板/装配/版本检查通过；新增局后用例修前card-query=1而期望0，未账号实测；部署/回退见架构表。",
       "2026-11-29当前策略，替代下方回包等待与失败退避：自动签到/自动任务/月卡奖励/月卡提醒/自动砍树/公会三敲/领武将包合为一个自动领取，沿用autoTaskSwitch/AUTO_TASK_SWITCH；移除六个旧input/默认配置/action，旧存储值不参与。initAllButtons -> autoTasks.start，switch/daily/game.end/TASK_VIP/laya.task与一键领取所有奖励(button)共用request/run；所有自动来源受总开关控制，button允许关开关手动领。autoTasks唯一owner，原autoMonthCards及autoSign/drum/wujiang/kanshu/yueka独立入口删除；许劭辅助锚点改为autoTaskSwitch。",
       "14链路核对：活动(taskIds、71/72节日签到、启程福利)、免费祈福、任务、军典、节钺令、屯粮令、周卡、月卡、酒馆储酒、每日签到、公会三敲、每日招募、日/周俸禄、发财树。旧免费祈福CanFreeBless -> SendClientQifuReq(0)，新infoDic.forEach(key,value) -> CanFreeBless(roundId) -> sendQifuDrawReq(roundId,1)，不买灯；招募8100101/DrawType3；三敲只SendGuildDonate、剩余免费次数上限3；酒馆ReqJgqyGetStoreWine；每日/周俸禄分别sendGetDayReward/sendGetWeekReward；发财树单次ReqJbpInfo/ReqJbpTreeUsing及原有BuySingleItem等级道具/ReqJbpAwd，不再wait道具或状态。实际发送摘录auto-claim-native-20261121.json与10条原生执行检查，无新下载。",
       "节钺令170298查询独立提交，任务发出后即ReqDrawAllNewJDRwd -> 170296({id:0,is_bp:false,is_all:true})；不要求REWARD_REP/170299/170306尾包/HasNewJDRewardRed，不挂领奖监听；移除prepareJieYue/collectJieYue/pendingTaskRewards/jieYueCleanups。月周卡一次160118后ID1/2独立160120，不等160121、不回查；58538只有collectMonthCards提交，普通任务永久让渡。各步骤/任务/卡片/签到项/军典等级异常记[自动任务] ignored(false/debug)后继续；完成只指走完，不确认到账、不失败退避、不自动重试，保留同局一次/运行合并/同日daily去重。",

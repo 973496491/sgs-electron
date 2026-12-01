@@ -235,6 +235,7 @@ function jieYueFixture(options = {}) {
 function gameLifecycle(f) {
   const noop = () => {};
   Object.assign(f.context, {
+    shaCountDisplay: { start: noop, stop: noop }, selfGeneralNameVertical: { request: noop, reset: noop },
     handCards: { setMatchActive: noop }, xinYouCardTags: { reset: noop },
     aliveCountrySummary: { stop: noop, start: noop }, UI: {}, room: { size: 8, reset: noop },
     closeAutoShouQiDialog: noop, clearAdvancedFeatureTrial: noop, getSeatUIs: noop,
@@ -252,6 +253,80 @@ module.exports = { fixture, nativeManager, jieYueFixture, gameLifecycle, source,
 let passed = 0;
 async function test(name, fn) { await fn(); process.stdout.write('ok ' + (++passed) + ' - ' + name + '\n'); }
 if (require.main === module) (async () => {
+  const dailyNames = ['card-query','card','wine-query','wine','daily-sign','total-sign','recruit','salary-day','salary-week','drum'];
+  function assertDaily(f, expected) {
+    for (const name of dailyNames) assert.equal(f.calls.filter(c => c[0] === name).length,
+      expected ? name === 'card' ? 2 : name === 'drum' ? 3 : 1 : 0, name);
+    assert.equal(f.calls.filter(c => c[0] === 'award' && c[1] === 58538).length, expected ? 1 : 0, '周卡附加任务');
+  }
+  await test('局后和兼容入口跳过每日查询/签到视图及七类领取，活动任务等奖励仍执行', async () => {
+    for (const source of ['game.end','TASK_VIP','laya.task','other']) {
+      const f = fixture(); f.addTask(58538); f.initButtons();
+      let signReads = 0; const get = f.laya.get;
+      f.laya.get = (...args) => { if (args[0] === 'DailySignNewView') signReads++; return get(...args); };
+      let p;
+      if (source === 'game.end') { const game = gameLifecycle(f); game.start(); game.end(true); }
+      else if (source === 'TASK_VIP') [p] = f.laya.ged.event('TASK_VIP', true);
+      else if (source === 'laya.task') p = f.laya.task(true);
+      else p = f.api.request(true, source);
+      await f.advance(7000); if (p) assert.equal(await p, true);
+      assertDaily(f, false); assert.equal(signReads, 0);
+      for (const name of ['refresh','award','sign','qifu','qifu-new','jd-award','jieyue-award','ddz-award','tree-award','lamp','atlas','welfare'])
+        assert(f.calls.some(c => c[0] === name), source + ': ' + name);
+      assert.equal(f.timer.lastTaskDate, undefined);
+    }
+  });
+  await test('登录响应/开启开关/手动按钮包含全部每日项目及周卡附加任务', async () => {
+    for (const source of ['daily','switch','button']) {
+      const f = fixture(); f.addTask(58538); f.initButtons();
+      if (source === 'daily') f.daily(200);
+      else f.controls.get(source === 'button' ? 'task' : 'autoTaskSwitch')[tables._0x871b.all[source === 'button' ? 236 : 504]]();
+      await f.advance(7000); assertDaily(f, true);
+      assert.equal(f.timer.lastTaskDate, source === 'daily' ? 200 : undefined);
+    }
+  });
+  await test('局后领取的查询前/查询后/末尾等待中合并三种完整入口，只补每日且不重复普通奖励', async () => {
+    for (const at of [0,500,1100,2500,5500]) for (const source of ['daily','switch','button']) {
+      const f = fixture(); f.addTask(58538); f.initButtons();
+      const p = f.api.request(true, 'game.end'); await f.advance(at);
+      if (source === 'daily') f.daily(201);
+      const joined = source === 'button' ? f.controls.get('task').onmousedown() : f.api.request(true, source, source === 'daily' ? 201 : null);
+      assert.equal(p, joined, source + '@' + at);
+      f.api.request(true, 'button'); f.api.request(true, 'TASK_VIP');
+      await f.advance(12000); assert.equal(await p, true); assertDaily(f, true);
+      assert.equal(f.calls.filter(c => c[0] === 'refresh').length, 1);
+      assert.equal(f.calls.filter(c => c[0] === 'award' && c[1] === 1).length, 1);
+      assert.equal(f.calls.filter(c => c[0] === 'jieyue-award').length, 1);
+      assert.equal(f.timer.lastTaskDate, source === 'daily' ? 201 : undefined);
+      const added = f.logCalls.filter(c => c[0].includes('[自动任务] daily-added '));
+      assert.equal(added.length, 1); assert.equal(added[0][1], false); assert.equal(added[0][2], 'debug');
+      assert.equal(f.jobs.size, 0); assert.equal(f.globalState.autoTaskRunning, false);
+    }
+  });
+  await test('完整领取中合并局后不降级每日范围，同局后续通知仍去重', async () => {
+    const f = fixture(); f.addTask(58538); f.initButtons();
+    const p = f.controls.get('task').onmousedown(); await f.advance(500);
+    assert.equal(p, f.api.request(true, 'game.end')); await f.advance(7000); assert.equal(await p, true);
+    assertDaily(f, true); const count = f.calls.length;
+    assert.equal(await f.api.request(true, 'game.end'), false); assert.equal(f.calls.length, count);
+  });
+  await test('局后延后补每日时关闭/退出/换账号/管理器重建中止，旧回调不清新轮次', async () => {
+    for (const kind of ['switch-off','exit','Self','NewPrivilegeCardManager']) {
+      const f = fixture(); f.initButtons(); const p = f.api.request(true, 'game.end');
+      await f.advance(2500); f.daily(202); await f.advance(4000);
+      assert(f.calls.some(c => c[0] === 'card-query')); assert(!f.calls.some(c => c[0] === 'card'));
+      const stale = [...f.jobs.values()][0].fn;
+      if (kind === 'switch-off') f.setEnabled(false);
+      else if (kind === 'exit') f.api.dispose();
+      else f.managers[kind] = { ...f.managers[kind] };
+      const count = f.calls.length; await f.advance(10000);
+      assert.equal(await p, false); assert.equal(f.calls.length, count); assert.equal(f.timer.lastTaskDate, undefined);
+      f.setEnabled(true); f.api.start(); const fresh = f.api.request(true, 'button');
+      await f.advance(0); stale(); assert.equal(f.globalState.autoTaskRunning, true);
+      await f.advance(7000); assert.equal(await fresh, true);
+      assert.equal(f.calls.filter(c => c[0] === 'card').length, 2);
+    }
+  });
   await test('十四条链路从真实手动按钮全部提交，不需要任何回包', async () => {
     const f = fixture(); f.initButtons(); const p = f.controls.get('task').onmousedown();
     await f.advance(7000); assert.equal(await p, true);

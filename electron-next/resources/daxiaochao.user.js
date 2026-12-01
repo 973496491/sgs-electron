@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         三国杀打小抄
 // @namespace    https://xxxxxxxxxxxxxx/scripts/448004
-// @version      1.0.18
+// @version      1.0.19
 // @author       小麦 孤独尊
 // @description  打小抄支持网页版和微端，微端文件请加群 830137048
 // @icon         https://xxxxxxxxxxxx/bfs/new_dyn/17ec41a0ca79633b77399065ab80da3f2138912.png
@@ -27,7 +27,7 @@
   "use strict";
 
   // Synchronized from electron-next/version.json by npm run build:userscript.
-  const XIAOCHAO_VERSION = "1.0.18";
+  const XIAOCHAO_VERSION = "1.0.19";
 
   // Hand off once to the installed main-process module; navigation leaves no renderer callbacks behind.
   function bootstrapLocalReleaseUpdates() {
@@ -15396,6 +15396,7 @@
       globalState.autoTaskRunning = false;
       if (!job) return;
       job.cancelled = true;
+      job.signView = null;
       if (job.timer != null) clearTimeout(job.timer);
       if (job.wake) job.wake(false);
       job.timer = job.wake = null;
@@ -15512,32 +15513,27 @@
         send(job, "发财树奖励", welfare, "ReqJbpAwd", id);
       }
     }
-    async function run(job) {
-      job.context = ["TaskManager", "ActivityManager", "NewPrivilegeCardManager", "WelfareManger", "GuildManager", "GameGeneralManager"]
-        .map(name => [name, manager(name)]);
-      globalState.autoTaskRunning = true;
-      log("start", { source: job.source });
-      let signView;
-      // 查询也是独立步骤；固定间隔只给原生更新机会，不判断或等待任何回包。
-      for (const [name, type, method] of [
-        ["任务查询", "TaskManager", "getTaskListFromServer"],
-        ["屯粮令查询", "ActivityManager", "SendDDZTLLInfoReq"],
-        ["节钺令查询", "ActivityManager", "SendGetNewJDInfoReq"],
-        ["月周卡查询", "NewPrivilegeCardManager", "SendNewPrivilegeCardDataReq"],
-        ["酒馆查询", "WelfareManger", "ReqJgqyInfo"],
-        ["发财树查询", "WelfareManger", "ReqJbpInfo"],
-      ]) step(job, name, () => send(job, name, manager(type), method));
-      step(job, "签到数据", () => { signView = laya.get("DailySignNewView", undefined, 10000); });
-      step(job, "发财树砍树", () => {
-        const welfare = manager("WelfareManger"), bless = manager("BlessManager");
-        if (bless && bless.FreeBlessItemEnough && welfare && (!welfare.JbpUserData || welfare.JbpUserData.Status === 0))
-          send(job, "发财树砍树", welfare, "ReqJbpTreeUsing");
-      });
-      if (!(await pause(job, 1000))) return false;
-      step(job, "活动与任务", () => collectTasks(job));
-      step(job, "免费祈福", () => collectBless(job));
+    function includesDaily(source) {
+      return source === "daily" || source === "switch" || source === "button";
+    }
+    function prepareDailyClaims(job) {
+      if (!job.dailyRequested || job.dailyPrepared || !live(job)) return;
+      job.dailyPrepared = true;
+      job.dailyReadyAt = Date.now() + 1000;
+      for (const name of ["NewPrivilegeCardManager", "GuildManager"])
+        job.context.push([name, manager(name)]);
+      send(job, "月周卡查询", manager("NewPrivilegeCardManager"), "SendNewPrivilegeCardDataReq");
+      send(job, "酒馆查询", manager("WelfareManger"), "ReqJgqyInfo");
+      step(job, "签到数据", () => { job.signView = laya.get("DailySignNewView", undefined, 10000); });
+    }
+    async function collectDailyClaims(job) {
+      if (!live(job)) return false;
+      if (!job.dailyRequested || job.dailyDone) return true;
+      prepareDailyClaims(job);
+      const remaining = job.dailyReadyAt - Date.now();
+      if (remaining > 0 && !(await pause(job, remaining))) return false;
       step(job, "月周卡", () => collectMonthCards(job));
-      step(job, "每日签到", () => collectSign(job, signView));
+      step(job, "每日签到", () => collectSign(job, job.signView));
       step(job, "酒馆", () => send(job, "酒馆储酒", manager("WelfareManger"), "ReqJgqyGetStoreWine"));
       step(job, "每日招募", () => {
         const generals = manager("GameGeneralManager");
@@ -15551,6 +15547,40 @@
         const officer = manager("OfficerManager");
         if (officer && officer[can]()) send(job, name, officer, claim);
       });
+      const drums = step(job, "公会三敲", () => {
+        const guild = manager("GuildManager");
+        return guild && guild.CanDrum ? Math.min(3, Math.max(0, Number(guild.LeftFreeDrumTimes) || 0)) : 0;
+      }) || 0;
+      for (let index = 0; index < drums; index++) {
+        step(job, "公会三敲:" + (index + 1), () => send(job, "公会三敲", manager("GuildManager"), "SendGuildDonate"));
+        if (index + 1 < drums && !(await pause(job, 300))) return false;
+      }
+      job.dailyDone = true; // 只表示每日步骤走完，不表示到账。
+      job.signView = null;
+      return live(job);
+    }
+    async function run(job) {
+      job.context = ["TaskManager", "ActivityManager", "WelfareManger", "GameGeneralManager"]
+        .map(name => [name, manager(name)]);
+      globalState.autoTaskRunning = true;
+      log("start", { source: job.source, daily: job.dailyRequested });
+      prepareDailyClaims(job);
+      // 查询也是独立步骤；固定间隔只给原生更新机会，不判断或等待任何回包。
+      for (const [name, type, method] of [
+        ["任务查询", "TaskManager", "getTaskListFromServer"],
+        ["屯粮令查询", "ActivityManager", "SendDDZTLLInfoReq"],
+        ["节钺令查询", "ActivityManager", "SendGetNewJDInfoReq"],
+        ["发财树查询", "WelfareManger", "ReqJbpInfo"],
+      ]) step(job, name, () => send(job, name, manager(type), method));
+      step(job, "发财树砍树", () => {
+        const welfare = manager("WelfareManger"), bless = manager("BlessManager");
+        if (bless && bless.FreeBlessItemEnough && welfare && (!welfare.JbpUserData || welfare.JbpUserData.Status === 0))
+          send(job, "发财树砍树", welfare, "ReqJbpTreeUsing");
+      });
+      if (!(await pause(job, 1000))) return false;
+      step(job, "活动与任务", () => collectTasks(job));
+      step(job, "免费祈福", () => collectBless(job));
+      if (!(await collectDailyClaims(job))) return false;
       step(job, "免费福利", () => {
         const welfare = manager("WelfareManger");
         if (welfare && welfare.LotteryHasFreeNode) send(job, "免费占星", welfare, "SendClientLotteryReq", 0);
@@ -15600,19 +15630,14 @@
       // 任务请求已发送即可全领；不依赖红点、REWARD_REP或普通/付费尾包。
       step(job, "节钺令奖励", () => send(job, "节钺令奖励", manager("ActivityManager"), "ReqDrawAllNewJDRwd"));
       step(job, "发财树", () => collectTree(job));
-      const drums = step(job, "公会三敲", () => {
-        const guild = manager("GuildManager");
-        return guild && guild.CanDrum ? Math.min(3, Math.max(0, Number(guild.LeftFreeDrumTimes) || 0)) : 0;
-      }) || 0;
-      for (let index = 0; index < drums; index++) {
-        step(job, "公会三敲:" + (index + 1), () => send(job, "公会三敲", manager("GuildManager"), "SendGuildDonate"));
-        if (index + 1 < drums && !(await pause(job, 300))) return false;
-      }
-      // 覆盖本轮迟到的出货窗口；不读结果，也不修改跳过出货的持久偏好。
-      if (!(await pause(job, 4000))) return false;
+      // 局后轮次可被登录/开关/按钮升级；每日阶段已过时补一次，再覆盖末次请求后的出货窗口。
+      do {
+        if (!(await collectDailyClaims(job))) return false;
+        if (!(await pause(job, 4000))) return false;
+      } while (job.dailyRequested && !job.dailyDone);
       if (job.day != null) timer.lastTaskDate = job.day;
-      log("finish", { source: job.source, requests: job.requests, ignored: job.ignored,
-        note: "全部领取链路已走完，忽略领取失败，不确认到账、不重试" });
+      log("finish", { source: job.source, daily: job.dailyDone, requests: job.requests, ignored: job.ignored,
+        note: "本轮领取范围已走完，忽略领取失败，不确认到账、不重试" });
       return true;
     }
     function request(enabled, source = "TASK_VIP", day = null) {
@@ -15631,10 +15656,15 @@
       if (current) {
         if (source === "game.end") lastEndedMatch = matchGeneration;
         if (day != null) current.day = day;
+        if (includesDaily(source) && !current.dailyRequested) {
+          current.dailyRequested = true;
+          log("daily-added", { source: current.source, trigger: source });
+        }
         return current.promise;
       }
       if (source === "game.end") lastEndedMatch = matchGeneration;
-      const job = { source, day, session: next, requests: 0, ignored: 0, cancelled: false, timer: null, wake: null };
+      const job = { source, day, session: next, dailyRequested: includesDaily(source), dailyPrepared: false, dailyDone: false,
+        requests: 0, ignored: 0, cancelled: false, timer: null, wake: null };
       current = job;
       // 在同步入口先开启临时出货抑制；配置写回仍可先于微任务执行完成。
       globalState.autoTaskRunning = true;
@@ -31615,7 +31645,7 @@
     _0x46e1d4 = C3rHCNrFDgLTzq();
   let _0x2cfc9b = null;
   const _0x378fb5 =
-      "1: 匹配页面新增修改将池按钮;2: 新增竖向武将名字显示;3: 修复本地皮肤显示BUG; 4: 修复自动领取失败问题"
+      "1: 添加出杀次数提示"
         [_0x41a3d0(555)](/；/g, _0x41a3d0(526))
         [_0x41a3d0(555)](/;/g, _0x41a3d0(526));
   // Owns only the fallback dimensions, resize listener and polling lifecycle.
@@ -31763,6 +31793,8 @@
   }
   function Exit() {
     systemContextCompatibility.stop();
+    mainPanelDragBinding?.dispose();
+    mainPanelDragBinding = null;
     shaCountDisplay.dispose();
     selfGeneralNameVertical.dispose();
     eightPlayerGeneralPool.dispose();
@@ -32842,7 +32874,7 @@
     const titles = Object.freeze({ xcSettingsGeneral: '常用设置', xcSettingsBlocking: '屏蔽设置',
       xcSettingsDaily: '普通设置', xcSettingsTrailing: '调试' });
     const descriptions = Object.freeze({
-      autoTaskSwitch: '开启后自动领取活动、免费祈福、任务、军典、节钺令、屯粮令、周卡、月卡、酒馆、签到、公会三敲、每日招募、俸禄及发财树；失败继续，不等待领奖回包',
+      autoTaskSwitch: '登录、开启开关和一键领取时包含招募、酒馆储酒、签到、公会三敲、官阶俸禄和月周卡；局后跳过这些项目，其他奖励照常领取；失败继续，不等待领奖回包',
       autoSQKSwitch: '斗地主使用, 自动使用手气卡定向刷到选中的牌',
       localSkinThemeSwitch: '本地使用当前未拥有的皮肤, 打开后自动开启皮肤互通, 如:魔孙权通界孙权皮肤',
       xcXuShaoToggle: '自动标注许劭小游戏棋盘所有战功的可用联连线',
@@ -33470,117 +33502,168 @@
   };
   let _0x3890ee = 0,
     _0x1c8145 = 0;
+  // Owns main-panel input listeners, drag state and pending position frames.
+  let mainPanelDragBinding = null;
   function _0x1b8c7a() {
-    const n = _0x41a3d0;
-    let t = !1;
-    document[n(133)](
-      n(587),
-      function (e) {
-        const i = n;
-        if (!t) {
-          t = !0;
-          const n = e[i(146)][i(568)](i(373));
-          n
-            ? (document[i(503)][i(563)][i(270)](i(277)),
-              e[i(476)](),
-              e[i(206)](),
-              setTimeout(() => {
-                const t = i,
-                  a = document[t(226)](e[t(524)], e[t(233)]);
-                a &&
-                  a !== n &&
-                  a[t(205)](
-                    new MouseEvent(t(587), {
-                      bubbles: !0,
-                      cancelable: !0,
-                      clientX: e[t(524)],
-                      clientY: e[t(233)],
-                      button: e[t(467)],
-                      buttons: e[t(511)],
-                    }),
-                  );
-              }, 0))
-            : document[i(503)][i(563)][i(270)](i(277));
-        }
-      },
-      !0,
-    ),
-      document[n(133)](n(443), () => {
-        const e = n;
-        t && ((t = !1), document[e(503)][e(563)][e(474)](e(277)));
-      });
-    const e = document[n(259)](n(225)),
-      i = document[n(259)](n(564)),
-      a = document[n(259)](n(114));
-    let r = !1,
-      l = 0,
-      o = 0,
-      c = 0,
-      u = 0,
-      f = !1;
-    const x = (t) => {
-      const a = n;
-      (e[a(580)][a(209)] = a(440)),
-        (r = !0),
-        (l = t[a(524)] || t[a(150)][0][a(524)]),
-        (o = t[a(233)] || t[a(150)][0][a(233)]),
-        (i[a(580)][a(306)] = a(315)),
-        (i[a(580)][a(507)] = a(175)),
-        document[a(133)](a(207), v),
-        document[a(133)](a(443), s),
-        document[a(133)](a(290), v),
-        document[a(133)](a(357), s);
-    };
-    function v(t) {
-      const e = n;
-      if (!r) return;
-      a[e(580)][e(255)] = e(269);
-      const x = t[e(524)] || t[e(150)][0][e(524)],
-        v = t[e(233)] || t[e(150)][0][e(233)];
-      (c += x - l),
-        (u += v - o),
-        globalConfig[e(118)] &&
-          ((globalConfig[e(118)] = 0),
-          (i[e(580)][e(385)] = e(266)),
-          window[e(205)](new Event(e(657)))),
-        !f &&
-          ((f = !0),
-          requestAnimationFrame(() => {
-            const n = e;
-            (i[n(580)][n(175)] = n(645) + c + n(123) + u + n(242)), (f = !1);
-          })),
-        window[e(554)] - x < 25
-          ? (a[e(580)][e(475)] = e(450))
-          : (a[e(580)][e(475)] = e(228)),
-        (l = x),
-        (o = v);
+    const header = document.getElementById("header"),
+      panel = document.getElementById("createIframe"),
+      hint = document.getElementById("sidebarHint");
+    if (mainPanelDragBinding?.header === header && mainPanelDragBinding.panel === panel &&
+        mainPanelDragBinding.hint === hint && header?.isConnected) return;
+    mainPanelDragBinding?.dispose();
+    mainPanelDragBinding = null;
+    if (!header || !panel || !hint) return;
+    let drag = null, left = 0, top = 0, frame = null, frameGeneration = 0;
+    let disposed = false, mousePressed = false, forwardTimer = null;
+    const previousTouchAction = header.style.touchAction;
+    header.style.touchAction = "none";
+    const current = () => !disposed && header.isConnected && panel.isConnected && hint.isConnected &&
+      document.getElementById("header") === header && document.getElementById("createIframe") === panel;
+    const validPoint = point => point && Number.isFinite(point.clientX) && Number.isFinite(point.clientY);
+    const findTouch = (list, id) => Array.from(list || []).find(point => point.identifier === id);
+    function readPoint(event, ending = false) {
+      const point = drag.kind === "touch"
+        ? findTouch(ending ? event.changedTouches : event.touches, drag.id) : event;
+      return validPoint(point) ? { x: point.clientX, y: point.clientY } : null;
     }
-    function s(t) {
-      const l = n;
-      if (
-        ((a[l(580)][l(255)] = l(315)),
-        (e[l(580)][l(209)] = l(491)),
-        (r = !1),
-        document[l(439)](l(207), v),
-        document[l(439)](l(443), s),
-        document[l(439)](l(290), v),
-        document[l(439)](l(357), s),
-        (i[l(580)][l(507)] = l(248)),
-        window[l(554)] - (t[l(524)] || t[l(150)][0][l(524)]) < 25 &&
-          e.id === l(225) &&
-          !globalConfig[l(118)])
-      ) {
-        if (globalState[l(287)]) {
-          document[l(259)](l(618))[l(289)]();
-        }
-        (globalConfig[l(118)] = 232),
-          window[l(205)](new Event(l(657))),
-          (c = 0),
-          (u = 0),
-          (i[l(580)][l(175)] = l(645) + c + l(123) + u + l(242));
+    function renderPosition() { panel.style.transform = `translate(${left}px,${top}px)`; }
+    function cancelFrame() {
+      frameGeneration++;
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
+    }
+    function updatePosition(point) {
+      const dx = point.x - drag.x, dy = point.y - drag.y;
+      left += dx; top += dy;
+      drag.x = point.x; drag.y = point.y;
+      if ((dx || dy) && globalConfig.padding) {
+        globalConfig.padding = 0;
+        panel.style.height = "500px";
+        window.dispatchEvent(new Event("resize"));
       }
     }
-    e[n(133)](n(587), x), e[n(133)](n(595), x);
+    function resetMousePressed() {
+      mousePressed = false;
+      document.body.classList.remove("mouse-pressed");
+      if (forwardTimer !== null) clearTimeout(forwardTimer);
+      forwardTimer = null;
+    }
+    function stopDrag() {
+      cancelFrame();
+      if (drag) {
+        if (current()) renderPosition();
+        if (panel.style.userSelect === "none") panel.style.userSelect = drag.userSelect;
+        if (panel.style.willChange === "transform") panel.style.willChange = drag.willChange;
+        if (header.style.cursor === "grabbing") header.style.cursor = drag.cursor;
+      }
+      drag = null;
+      hint.style.display = "none";
+      document.removeEventListener("mousemove", move);
+      document.removeEventListener("mouseup", finish);
+      document.removeEventListener("touchmove", move);
+      document.removeEventListener("touchend", finish);
+      document.removeEventListener("touchcancel", cancelTouch);
+    }
+    function cancel() { stopDrag(); resetMousePressed(); }
+    function cancelTouch(event) {
+      if (!drag || drag.kind !== "touch") return;
+      if (event.changedTouches?.length && !findTouch(event.changedTouches, drag.id)) return;
+      cancel();
+    }
+    function begin(event) {
+      if (drag || !current() || event.target.closest?.("button,input,select,textarea,a")) return;
+      const touch = event.type === "touchstart";
+      if (touch ? event.touches.length !== 1 : event.button !== 0 || event.sourceCapabilities?.firesTouchEvents) return;
+      const point = touch ? event.touches[0] : event;
+      if (!validPoint(point)) return;
+      drag = { kind: touch ? "touch" : "mouse", id: touch ? point.identifier : null,
+        x: point.clientX, y: point.clientY, userSelect: panel.style.userSelect,
+        willChange: panel.style.willChange, cursor: header.style.cursor };
+      header.style.cursor = "grabbing";
+      panel.style.userSelect = "none";
+      panel.style.willChange = "transform";
+      if (touch && event.cancelable) event.preventDefault();
+      document.addEventListener("mousemove", move);
+      document.addEventListener("mouseup", finish);
+      document.addEventListener("touchmove", move, { passive: false });
+      document.addEventListener("touchend", finish);
+      document.addEventListener("touchcancel", cancelTouch);
+    }
+    function move(event) {
+      if (!drag) return;
+      if (!current()) return cancel();
+      if ((drag.kind === "touch") !== (event.type === "touchmove")) return;
+      const point = readPoint(event);
+      if (!point) return;
+      if (drag.kind === "touch" && event.cancelable) event.preventDefault();
+      updatePosition(point);
+      hint.style.display = "flex";
+      hint.style.backgroundColor = window.innerWidth - point.x < 25
+        ? "rgba(55, 40, 32, 1)" : "rgba(55, 40, 32, 0.8)";
+      if (frame === null) {
+        const owner = drag, token = ++frameGeneration;
+        frame = requestAnimationFrame(() => {
+          if (drag !== owner || token !== frameGeneration || !current()) return;
+          frame = null;
+          renderPosition();
+        });
+      }
+    }
+    function finish(event) {
+      if (!drag) return;
+      if (!current()) return cancel();
+      if ((drag.kind === "touch") !== (event.type === "touchend")) return;
+      if (drag.kind === "touch" && event.changedTouches?.length && !findTouch(event.changedTouches, drag.id)) return;
+      const point = readPoint(event, true);
+      if (!point && drag.kind === "touch" && findTouch(event.touches, drag.id)) return;
+      const release = point || { x: drag.x, y: drag.y };
+      updatePosition(release);
+      stopDrag();
+      if (window.innerWidth - release.x < 25 && !globalConfig.padding) {
+        if (globalState.closeIframe) document.getElementById("toggle-me")?.click();
+        globalConfig.padding = 232;
+        window.dispatchEvent(new Event("resize"));
+        left = 0; top = 0;
+        renderPosition();
+      }
+    }
+    // Retain the existing mouse-through path for seat card overlays.
+    function mouseDownThrough(event) {
+      if (!current() || mousePressed) return;
+      mousePressed = true;
+      document.body.classList.add("mouse-pressed");
+      const overlay = event.target.closest?.(".sorder-body");
+      if (!overlay) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      forwardTimer = setTimeout(() => {
+        forwardTimer = null;
+        if (!current() || !mousePressed) return;
+        const target = document.elementFromPoint(event.clientX, event.clientY);
+        if (target && target !== overlay) target.dispatchEvent(new MouseEvent("mousedown", {
+          bubbles: true, cancelable: true, clientX: event.clientX, clientY: event.clientY,
+          button: event.button, buttons: event.buttons,
+        }));
+      }, 0);
+    }
+    function dispose() {
+      if (disposed) return;
+      cancel();
+      disposed = true;
+      header.removeEventListener("mousedown", begin);
+      header.removeEventListener("touchstart", begin);
+      document.removeEventListener("mousedown", mouseDownThrough, true);
+      document.removeEventListener("mouseup", resetMousePressed);
+      window.removeEventListener("blur", cancel);
+      if (header.style.touchAction === "none") header.style.touchAction = previousTouchAction;
+      if (mainPanelDragBinding?.dispose === dispose) mainPanelDragBinding = null;
+    }
+    header.addEventListener("mousedown", begin);
+    header.addEventListener("touchstart", begin, { passive: false });
+    document.addEventListener("mousedown", mouseDownThrough, true);
+    document.addEventListener("mouseup", resetMousePressed);
+    window.addEventListener("blur", cancel);
+    mainPanelDragBinding = { header, panel, hint, dispose };
   }
   function domInit() {
     const n = _0x41a3d0;
