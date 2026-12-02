@@ -15,8 +15,25 @@ const webview = document.getElementById('wb')
 let currentPackageId = null
 const accountPicker = SGSAccountPicker.attach(webview, {
   document,
+  loginCleanup: SGSAccountPicker.createLoginCleanup(window.electronAPI, webview),
   getPackageId: () => currentPackageId
 })
+
+let loginNavigation = 0
+async function navigateGame(url) {
+  const generation = ++loginNavigation
+  if (url.startsWith('https://web.sanguosha.com/login/air/client/h5/index')) {
+    if (webview.getAttribute('src')) await webview.loadURL('about:blank')
+    if (generation !== loginNavigation) return
+    await window.electronAPI.prepareLoginPage(url)
+  }
+  if (generation === loginNavigation) webview.src = url
+}
+
+function showLoginCleanupError(message) {
+  cxDialog({ title: '登录状态清理失败', info: message, maskClose: true })
+}
+window.electronAPI.onLoginCleanupError(showLoginCleanupError)
 
 const msgList = {
   openAccountPicker() {
@@ -38,7 +55,7 @@ const msgList = {
   channel(pid) {
     if (!webview) return
     currentPackageId = pid
-    webview.loadURL(urlList[pid - 1])
+    navigateGame(urlList[pid - 1]).catch(error => showLoginCleanupError(error.message))
   },
   switchAccount() {
     switchAccount()
@@ -340,7 +357,7 @@ function switchAccount() {
 
       try {
         await window.electronAPI.clearCurrentAccountSession()
-        await webview.loadURL(urlList[0])
+        await navigateGame(urlList[0])
       } catch (error) {
         cxDialog({ title: '切换账号失败', info: String(error && error.message ? error.message : error), maskClose: true })
       }
@@ -368,7 +385,7 @@ const cleanup = window.electronAPI.onMessage((msg, param) => {
   }
 })
 
-window.electronAPI.loadElectronFrame().then((data) => {
+window.electronAPI.loadElectronFrame().then(async (data) => {
   console.log('初始化')
 
   const { partition, packageId } = data
@@ -386,8 +403,8 @@ window.electronAPI.loadElectronFrame().then((data) => {
   )
 
   webview.partition = 'persist:sgs' + partition
-  webview.src = urlList[packageId - 1]
-})
+  await navigateGame(urlList[packageId - 1])
+}).catch(error => showLoginCleanupError(error.message || '登录页尚未加载，请重试。'))
 
 webview.addEventListener('dom-ready', () => {
   const id = webview.getWebContentsId()

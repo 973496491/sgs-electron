@@ -1,0 +1,149 @@
+diff --git a/main.js b/main.js
+--- a/main.js
++++ b/main.js
+@@ -1,5 +1,5 @@
+ // Modules to control application life and create native browser window
+-const { app, BrowserWindow, ipcMain, shell, dialog, globalShortcut, Menu, systemPreferences, session } = require('electron')
++const { app, BrowserWindow, ipcMain, shell, dialog, globalShortcut, Menu, systemPreferences, session, webContents } = require('electron')
+ const { crashReporter } = require('electron')
+ const path = require('path')
+ const os = require('os')
+@@ -11,6 +11,14 @@
+ let scriptUrl
+ const config = require('electron-json-config').factory(configPath)
+ const interceptor = require('./interceptor')
++const { registerLoginCleanup } = require(path.join(app.getPath('userData'), 'modules/runtime/login-cleanup.js'));
++registerLoginCleanup({
++    app, ipcMain, config, webContents,
++    resolveSession(sender) {
++        if (!BrowserWindow.fromWebContents(sender)) throw new Error('Invalid login cleanup window');
++        return session.defaultSession;
++    }
++});
+ const logFilePath = path.join(app.getPath('userData'), 'app-log.txt');; // 日志文件路径
+ 
+ function logMessage(message) {
+diff --git a/script/electron_frame.js b/script/electron_frame.js
+--- a/script/electron_frame.js
++++ b/script/electron_frame.js
+@@ -198,20 +198,41 @@
+         if (!accountPicker) {
+             accountPicker = window.SGSAccountPicker.attach(webview, {
+                 document,
+-                getPackageId: () => currentPackageId
++                getPackageId: () => currentPackageId,
++                loginCleanup: window.SGSAccountPicker.createLoginCleanup({
++                    readLoginCleanup: () => ipcRenderer.invoke('sgs-login-cleanup-read'),
++                    setLoginCleanup: enabled => ipcRenderer.invoke('sgs-login-cleanup-set', enabled),
++                    reloadLoginCleanup: id => ipcRenderer.invoke('sgs-login-cleanup-reload', id)
++                }, webview)
+             });
+         }
+         return accountPicker;
+     }
+ 
+-    if (remote.getGlobal('IsTest')) {
+-        if (loginForm == 1 || loginForm == 2) {
+-            webview.src = remote.getGlobal('URLOffTest');
+-        } else {
+-            webview.src = remote.getGlobal('URLLYTest');
+-        }
+-    } else {
+-        webview.src = loginURL[loginForm - 1];
++    let loginNavigation = 0;
++    function showLoginCleanupError(error) {
++        let notice = document.getElementById('sgsLoginCleanupError');
++        if (!notice) {
++            notice = document.createElement('div'); notice.id = 'sgsLoginCleanupError';
++            notice.style.cssText = 'position:fixed;left:50%;top:55%;transform:translate(-50%,-50%);z-index:2147482001;padding:12px 18px;background:#302820;color:#ffb1a8;border:1px solid #865252;border-radius:6px';
++            document.body.appendChild(notice);
++        }
++        notice.textContent = error && error.message || String(error);
++    }
++    ipcRenderer.on('sgs-login-cleanup-error', (_, message) => showLoginCleanupError(message));
++    async function navigateGame(url) {
++        const generation = ++loginNavigation;
++        let loginPage = false;
++        try { const target = new URL(url); loginPage = target.origin === 'https://web.sanguosha.com' && target.pathname === '/login/air/client/h5/index'; } catch (_) {}
++        if (loginPage) {
++            if (webview.getAttribute('src')) await webview.loadURL('about:blank');
++            if (generation !== loginNavigation) return;
++            await ipcRenderer.invoke('sgs-login-cleanup-prepare', url);
++        }
++        if (generation !== loginNavigation) return;
++        const notice = document.getElementById('sgsLoginCleanupError');
++        if (notice) notice.remove();
++        webview.src = url;
+     }
+     //webview.src = 'http://10.225.11.80:8080'
+     const msgList = {
+@@ -228,7 +249,7 @@
+         },
+         channel(packageId) {
+             currentPackageId = packageId;
+-            webview.loadURL(loginURL[packageId - 1])
++            void navigateGame(loginURL[packageId - 1]).catch(showLoginCleanupError)
+         },
+         async switchAccount() {
+             if (currentPackageId !== 1 && currentPackageId !== 2) {
+@@ -250,7 +271,7 @@
+             }
+             try {
+                 await ipcRenderer.invoke('clear-current-account-session');
+-                await webview.loadURL(loginURL[0]);
++                await navigateGame(loginURL[0]);
+             } catch (error) {
+                 remote.dialog.showMessageBox(window, {
+                     type: 'error', title: '切换账号失败',
+@@ -294,6 +315,15 @@
+         loadScript(webview);
+         execute(webview);
+     })
++    if (remote.getGlobal('IsTest')) {
++        if (loginForm == 1 || loginForm == 2) {
++            void navigateGame(remote.getGlobal('URLOffTest')).catch(showLoginCleanupError);
++        } else {
++            void navigateGame(remote.getGlobal('URLLYTest')).catch(showLoginCleanupError);
++        }
++    } else {
++        void navigateGame(loginURL[loginForm - 1]).catch(showLoginCleanupError);
++    }
+     // Optional UI must never interrupt setting the login URL or its listeners.
+     window.setTimeout(() => {
+         try {
+@@ -358,7 +388,7 @@
+       if (window.location.origin !== 'https://web.sanguosha.com' ||
+           window.location.pathname !== '/login/air/client/h5/index') return;
+       const userRemember = document.querySelector('#SGS_login-remember');
+-      if (userRemember) {
++      if (userRemember && !window.__sgsLoginCleanupActive) {
+         userRemember.addEventListener('change', () => {
+           if (userRemember.checked) localStorage.setItem('SGS_login-remember_checked', 'true');
+           else localStorage.removeItem('SGS_login-remember_checked');
+diff --git a/script/electron_renderer.js b/script/electron_renderer.js
+--- a/script/electron_renderer.js
++++ b/script/electron_renderer.js
+@@ -1,2 +1,21 @@
+ window.electron = require('electron');
+-window.WDVerSion =  "1.0.0";
+\ No newline at end of file
++window.WDVerSion =  "1.0.0";
++// Before any official page script: invalidate only login state, keep user settings.
++if (window.location.origin === 'https://web.sanguosha.com' &&
++    window.location.pathname === '/login/air/client/h5/index' &&
++    window.electron.remote.getGlobal('SGSLoginCleanupReady') === true) {
++    const policy = window.electron.ipcRenderer.sendSync('sgs-login-cleanup-policy');
++    if (policy && policy.enabled) {
++        window.__sgsLoginCleanupActive = true;
++        try {
++            for (const key of policy.keys) {
++                localStorage.removeItem(key);
++                if (localStorage.getItem(key) !== null) throw new Error('Login state not cleared');
++            }
++        } catch (_) {
++            window.stop();
++            window.electron.ipcRenderer.send('sgs-login-cleanup-failed');
++            window.location.replace('about:blank');
++        }
++    }
++}

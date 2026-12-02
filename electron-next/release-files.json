@@ -3,6 +3,11 @@
   "files": [
     {
       "sourceRoot": "repo",
+      "source": "electron-next/src/electron/login-cleanup.js",
+      "target": "modules/runtime/login-cleanup.js"
+    },
+    {
+      "sourceRoot": "repo",
       "source": "electron-next/src/features/sha-count.js",
       "target": "modules/features/sha-count.js"
     },

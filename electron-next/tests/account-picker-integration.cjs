@@ -9,13 +9,13 @@ async function main() {
   const calls = [], subscriptions = new Map(), menus = []
   let attached
   const webview = {
-    addEventListener() {}, setAttribute() {}, getWebContentsId: () => 1,
+    addEventListener() {}, setAttribute() {}, getAttribute: () => null, getWebContentsId: () => 1,
     loadURL(url) { this.src = url; return Promise.resolve() },
     executeJavaScript(code) { calls.push(['execute', code]); return Promise.resolve() }
   }
   const nodes = { wb: webview, WDVerSion: { addEventListener() {} }, cmenu: { addEventListener() {} } }
   const document = { getElementById: key => nodes[key] || null }
-  const pickerApi = { attach(target, options) {
+  const pickerApi = { createLoginCleanup() { return {} }, attach(target, options) {
     assert.equal(target, webview)
     assert.equal(options.document, document)
     attached = options
@@ -26,7 +26,8 @@ async function main() {
     electronAPI: {
       onMessage(callback) { subscriptions.set('rendererMsg', callback); return () => {} },
       loadElectronFrame: () => Promise.resolve({ partition: 1, packageId: 1 }),
-      sendMsg() {}
+      sendMsg() {},
+      prepareLoginPage: () => Promise.resolve(), onLoginCleanupError() {}
     }
   }
   const quiet = { log() {}, warn() {}, info() {}, error() {} }
@@ -34,7 +35,7 @@ async function main() {
     cMenu: class { constructor(menu) { menus.push(menu) } }, cxDialog() {} }
   const renderer = fs.readFileSync(path.join(__dirname, '../src/renderer/renderer.js'), 'utf8')
   vm.runInNewContext(renderer, repoContext)
-  await Promise.resolve()
+  await new Promise(resolve => setImmediate(resolve))
   assert.equal(attached.getPackageId(), 1)
   menus[0].find(item => item.text === '账号选择（OL）').events.click()
   subscriptions.get('rendererMsg')('openAccountPicker')
@@ -59,16 +60,18 @@ async function main() {
   }
   const startupTasks = []
   const runtimeWindow = { SGSAccountPicker: pickerApi, setTimeout(task) { startupTasks.push(task) } }
-  const runtimeContext = { window: runtimeWindow, document, console: quiet,
+  const runtimeContext = { window: runtimeWindow, document, console: quiet, URL,
     require(name) { if (name === 'electron') return electron; throw Error('Sandboxed preload cannot require local files') } }
   vm.runInNewContext(frame, runtimeContext)
   runtimeWindow.loadElectronFrame()
+  await new Promise(resolve => setImmediate(resolve))
   assert.equal(webview.src, 'https://web.sanguosha.com/login/air/client/h5/index')
   startupTasks.forEach(task => task())
   const before = calls.filter(item => item[0] === 'open').length
   events.get('rendererMsg')({}, 'openAccountPicker')
   assert.equal(calls.filter(item => item[0] === 'open').length, before + 1)
   runtimeWindow.msgList.channel(3)
+  await new Promise(resolve => setImmediate(resolve))
   assert.equal(attached.getPackageId(), 3)
   const start = runtimeMain.indexOf('function createContextMenu(window) {')
   const end = runtimeMain.indexOf("ipcMain.handle('pc_2_flashWindow'", start)

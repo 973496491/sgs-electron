@@ -6,6 +6,7 @@ const config = require('./config')
 const { openConfigFile } = require('./configFile')
 const { registerCardThemeAssets } = require('./card-theme-assets')
 const { getInstallCoordinator } = require('./release-install')
+const { registerLoginCleanup } = require('./login-cleanup')
 // 程序目录
 const programDir = path.dirname(app.getPath('exe'))
 // 插件配置文件
@@ -33,6 +34,15 @@ function changeChannel(window, packageId, isSave = false) {
 
 module.exports = {
   windowEventInit() {
+    registerLoginCleanup({
+      app, ipcMain, config, webContents,
+      resolveSession(sender) {
+        const window = BrowserWindow.fromWebContents(sender)
+        const partition = window && window.webContents._partition
+        if (!Number.isInteger(partition) || partition < 1 || partition > 10) throw new Error('Invalid login cleanup window')
+        return session.fromPartition(`persist:sgs${partition}`)
+      }
+    })
     registerCardThemeAssets({
       ipcMain,
       roots: [path.join(app.getPath('userData'), 'card-themes/tarot'), path.join(__dirname, '../../resources/card-themes/tarot')],

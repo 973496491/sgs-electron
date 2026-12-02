@@ -74,7 +74,17 @@ async function browserChecks() {
       return new Function('window', 'document', 'Event', 'return ' + code)({ location: page }, loginDoc, frame.contentWindow.Event)
     }
   }
-  const picker = api.attach(webview, { document, getPackageId: () => packageId })
+  let cleanupEnabled = false, cleanupWrites = 0, cleanupFails = false
+  const loginCleanup = {
+    read: async () => ({ enabled: cleanupEnabled }),
+    set: async enabled => {
+      cleanupWrites++
+      if (cleanupFails) throw Error('fixture save failed')
+      cleanupEnabled = enabled
+      return { enabled, message: 'fixture saved' }
+    }
+  }
+  const picker = api.attach(webview, { document, getPackageId: () => packageId, loginCleanup })
   let extraPicker
   function drag(handle, dx, dy, end = 'pointerup') {
     const rect = handle.getBoundingClientRect()
@@ -116,6 +126,25 @@ async function browserChecks() {
     picker.close()
     check(!document.querySelector('.sap-drag-shield') && !document.getElementById('sgsAccountPicker'), 'closing a dragged dialog cleans up its drag state')
     picker.open()
+    await tick()
+    const cleanupBox = q('[data-action="clear-auto-login"]')
+    check(!cleanupBox.checked && !cleanupBox.disabled, 'cleanup is initially off and loaded independently of account records')
+    const label = q('.sap-clean-login'), edit = q('[data-action="mode"]'), confirm = q('[data-action="confirm"]')
+    check(label.nextElementSibling === edit && edit.nextElementSibling === confirm, 'footer order is cleanup, Edit, Confirm')
+    check(cleanupBox.getBoundingClientRect().width === 15, 'checkbox is not stretched by account input styles')
+    cleanupBox.click(); await tick()
+    check(cleanupEnabled && cleanupWrites === 1 && cleanupBox.checked && localStorage.getItem(key) === null, 'checking saves preference without changing account data')
+    picker.close(); picker.open(); await tick()
+    check(q('[data-action="clear-auto-login"]').checked, 'cleanup state survives closing and reopening the panel')
+    click('mode'); await tick()
+    check(!q('.sap-clean-login').hidden && q('[data-action="clear-auto-login"]').checked, 'editor preserves the cleanup control and state')
+    click('mode'); cleanupFails = true
+    q('[data-action="clear-auto-login"]').click(); await tick()
+    check(q('[data-action="clear-auto-login"]').checked && q('.sap-status').dataset.error === 'true', 'failed preference save restores checkbox and reports error')
+    cleanupFails = false
+    q('[data-action="clear-auto-login"]').click(); await tick()
+    check(!cleanupEnabled && !q('[data-action="clear-auto-login"]').checked, 'unchecking is persisted')
+    picker.close(); picker.open()
     check(q('.sap-dialog').parentNode.parentNode === document.body, 'dialog is independent of the login form')
     check(all('.sap-choice').length === 0 && all('.sap-footer button').map(node => node.textContent).join(',') === '编辑,确定', 'empty selection has only Edit and Confirm actions')
     click('confirm'); await tick()
@@ -164,7 +193,7 @@ async function browserChecks() {
     input('add-alias', ''); input('add-account', ''); input('add-password', '')
     click('mode')
     check(all('.sap-choice[aria-checked=true]').length === 1 && q('.sap-choice').getAttribute('aria-checked') === 'true', 'selection defaults to the current first record')
-    check(all('input').filter(node => node.getClientRects().length).length === 0 && all('.sap-row-actions,.sap-order').length === 0, 'selection list offers no editing, deleting, sorting or search')
+    check(all('.sap-list input').filter(node => node.getClientRects().length).length === 0 && all('.sap-row-actions,.sap-order').length === 0, 'selection list offers no editing, deleting, sorting or search')
     all('.sap-choice')[1].click()
     check(all('.sap-choice[aria-checked=true]').length === 1 && all('.sap-choice')[1].getAttribute('aria-checked') === 'true', 'clicking a row highlights exactly one selection')
     check(injected === 0 && loginPassword.value === '', 'selecting a row never fills before Confirm')

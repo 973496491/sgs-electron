@@ -212,6 +212,9 @@
     #sgsAccountPicker .sap-primary{background:#c6a15b;color:#201d17;border-color:#c6a15b}
     #sgsAccountPicker .sap-primary:hover{background:#dfba74}
     #sgsAccountPicker .sap-footer{justify-content:flex-end;border-top:1px solid #494337}
+    #sgsAccountPicker .sap-clean-login{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;color:#f4e8c9;cursor:pointer}
+    #sgsAccountPicker .sap-clean-login[hidden]{display:none}
+    #sgsAccountPicker .sap-clean-login input{display:inline-block;flex:0 0 15px;width:15px;height:15px;margin:0;padding:0;cursor:pointer}
     #sgsAccountPicker .sap-status{flex:1;min-height:21px;color:#c7bea9;font-size:12px;overflow-wrap:anywhere}
     #sgsAccountPicker .sap-status[data-error=true]{color:#ffb1a8}
     @media(max-width:650px){#sgsAccountPicker .sap-edit-row{flex-wrap:wrap}#sgsAccountPicker .sap-edit-row .sap-fields{min-width:75%}#sgsAccountPicker .sap-row-actions{margin-left:auto}#sgsAccountPicker .sap-header,#sgsAccountPicker .sap-footer,#sgsAccountPicker .sap-body{padding:12px}}
@@ -220,7 +223,7 @@
   function createPicker(options) {
     const doc = options.document
     const store = options.store || createStore(() => doc.defaultView.localStorage)
-    let overlay, list, addArea, footerEdit, footerConfirm, status, title, lastFocus
+    let overlay, list, addArea, footerEdit, footerConfirm, status, title, lastFocus, cleanupCheck
     let accounts = [], revision = null, selected = null, editing = null, draft = null
     let addDraft = emptyDraft(), mode = 'select', busy = false, loadFailed = false
     let sequence = 0
@@ -243,6 +246,40 @@
       if (!status) return
       status.textContent = text
       status.dataset.error = String(error)
+    }
+    async function loadCleanup(owner) {
+      if (!options.loginCleanup) return
+      try {
+        const value = await options.loginCleanup.read()
+        if (overlay !== owner) return
+        cleanupCheck.checked = value.enabled === true
+        cleanupCheck.disabled = false
+      } catch (_) {
+        if (overlay === owner) message('无法读取清理自动登录设置，请重新打开。', true)
+      }
+    }
+    async function changeCleanup() {
+      if (busy || !options.loginCleanup) return
+      const owner = overlay, requested = cleanupCheck.checked
+      const controls = Array.from(owner.querySelectorAll('button,input')).map(node => [node, node.disabled])
+      busy = true
+      for (const [node] of controls) node.disabled = true
+      message(requested ? '正在保存并清理登录状态…' : '正在保存…')
+      try {
+        const value = await options.loginCleanup.set(requested)
+        if (overlay === owner) {
+          cleanupCheck.checked = value.enabled === true
+          message(value.message || (value.enabled ? '已开启清理自动登录。' : '已关闭清理自动登录。'), !!value.error)
+        }
+      } catch (error) {
+        if (overlay === owner) {
+          cleanupCheck.checked = !requested
+          message(error.message || '设置保存失败，请重试。', true)
+        }
+      } finally {
+        busy = false
+        if (overlay === owner) for (const [node, disabled] of controls) node.disabled = disabled
+      }
     }
     function attempt(action) {
       try { action() } catch (error) { message(error.message, true) }
@@ -452,7 +489,17 @@
       footerEdit.dataset.action = 'mode'
       footerConfirm = button('确定', confirm, 'sap-primary')
       footerConfirm.dataset.action = 'confirm'
-      footer.appendChild(status); footer.appendChild(footerEdit); footer.appendChild(footerConfirm)
+      const cleanupLabel = el('label', 'sap-clean-login')
+      cleanupLabel.title = '开启后清理登录 Cookie 和旧令牌，重开客户端仍然生效。'
+      cleanupLabel.hidden = !options.loginCleanup
+      cleanupCheck = el('input')
+      cleanupCheck.type = 'checkbox'
+      cleanupCheck.dataset.action = 'clear-auto-login'
+      cleanupCheck.disabled = true
+      cleanupCheck.addEventListener('change', changeCleanup)
+      cleanupLabel.appendChild(cleanupCheck)
+      cleanupLabel.appendChild(el('span', '', '清理自动登录'))
+      footer.appendChild(status); footer.appendChild(cleanupLabel); footer.appendChild(footerEdit); footer.appendChild(footerConfirm)
       dialog.appendChild(header); dialog.appendChild(body); dialog.appendChild(footer)
       overlay.appendChild(dialog)
       overlay.addEventListener('keydown', event => {
@@ -469,6 +516,7 @@
         }
       })
       doc.body.appendChild(overlay)
+      loadCleanup(overlay)
       try {
         const data = store.read()
         accounts = data.accounts; revision = data.raw
@@ -490,9 +538,26 @@
     return { open, close }
   }
 
+  function createLoginCleanup(bridge, webview) {
+    return {
+      read: () => bridge.readLoginCleanup(),
+      async set(enabled) {
+        const value = await bridge.setLoginCleanup(enabled)
+        if (!value.enabled) return { enabled: false, message: '已关闭，下次不再清理自动登录。' }
+        try {
+          const result = await bridge.reloadLoginCleanup(webview.getWebContentsId())
+          return { enabled: true, message: result.deferred ? '已开启，下次进入登录页前清理。' : '已清理登录状态，重开客户端仍会生效。' }
+        } catch (_) {
+          return { enabled: true, error: true, message: '设置已保存，但本次清理失败，请重试或重启客户端。' }
+        }
+      }
+    }
+  }
+
   function attach(webview, options) {
     const picker = createPicker({
       document: options.document,
+      loginCleanup: options.loginCleanup,
       fill: async record => {
         if (options.getPackageId() !== 1 && options.getPackageId() !== 2) throw new Error('填充仅支持 OL 登录界面。')
         let url
@@ -545,5 +610,5 @@
     return picker
   }
 
-  return { STORAGE_KEY, createStore, createPicker, fillLogin, attach }
+  return { STORAGE_KEY, createStore, createPicker, createLoginCleanup, fillLogin, attach }
 })

@@ -33503,11 +33503,16 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   },
   independentAccountPicker: {
     title: "独立账号选择 / 别名账号密码编辑面板",
-    verifiedAt: "2026-10-13",
+    verifiedAt: "2026-12-01",
     sourceFile: "electron-next/src/renderer/account-picker.js",
     searchKeywords: ["独立账号选择", "编辑面板", "别名", "默认首项", "单选高亮", "首位新增", "上下箭头", "修改删除", "主界面按钮", "水平居中", "2/3", "自由拖动", "标题栏拖动", "makeDraggable", "dialogPosition", "sap-drag-shield", "拖动误点击", "sgsAccountPickerLauncher", "updateLauncher", "登录界面消失", "sandbox", "preloadRequire", "module not found", "getAccountPicker", "sgsAccountPickerLoadError", "sgsAccountPicker.v1", "SGSAccountPicker", "openAccountPicker", "fillLogin", "managerData", "revision", "account-picker.cjs", "account-picker-electron.cjs", "回退"],
     decodedIndexes: {},
     chain: [
+      "2026-12-01清理自动登录：footer按[清理自动登录][编辑][确定]排列，编辑态保留。主进程config.json.clearAutoLogin独占持久状态、默认false，read/set/prepare/reload及只读同步policy显式IPC桥接；不改sgsAccountPicker.v1，保存失败回勾选、已保存而清理失败保持true并报错，overlay身份隔离迟到读取，busy恢复原disabled状态。",
+      "清理模块src/electron/login-cleanup.js映射到Roaming modules/runtime/login-cleanup.js；只删CAS的CASTGC/CAS_AUTO_LOGIN（dobest.cn/cas.dobest.cn、按secure/path、flush回查）及$SGS_LOGIN_TOKEN/SGS_USERINFO_KEY/SGS_TICKET_FIRSTGET_TIME/SGS_login-remember_checked，保留其它Cookie/localStorage/账号密码别名和配置。无userscript decoder索引变化。",
+      "模块注册完成后global.SGSLoginCleanupReady只读就绪桥供实际Electron10 guest的既有remote读取；旧主进程尚未退出时跳过同步policy请求，避免热加载新preload后阻塞。需要完整重开客户端，单刷游戏页不能装入新main/面板。真实preload旧主进程分支和补充后Electron10隔离回归通过，部署备份/源码字节校验与版本既有差异保留见架构表。",
+      "真实启动navigateGame先prepare清Cookie再载登录页，guest preload同步policy并删键早于官方SDK；实际electron_renderer标记__sgsLoginCleanupActive让frame.execute跳过旧remember/延迟logout，工程renderer/preload同样按局部标记跳过fetch。登录页勾选先about:blank销毁旧文档再清理重载，游戏中仅保存；will-navigate/will-redirect守卫网页返回登录页，按guest/session合并、宿主generation防迟到导航，无循环清理或真实注销请求。",
+      "清理失败不放行旧登录页；guest存储拒绝stop并转空页通知宿主。58项DOM、隔离Cookie/真实preload/失败及主进程归属模拟和真实Electron10.4.5独立配置/本地HTTPS桩验证通过，含SDK首段脚本、持久写文件、设备Cookie/用户配置保留、游戏延期、网页返回和无延迟logout；账号组件缺失回归通过。宿主四处本机集成与模块映射/备份/回退见架构表，未真实账号认证、升版或asar。以下2026-10-13保留原账号面板基线，旧remember/注销说明在新开关开启时由本条替代。",
       "账号管理位于 Electron 外壳，不是 userscript decoder 链。菜单账号选择（OL） -> rendererMsg/openAccountPicker 或菜单直接调用 -> accountPicker.open；公共 account-picker.js 用浏览器全局 SGSAccountPicker 或 CommonJS attach 接入，弹窗挂外壳 document.body。",
       "主界面按钮：attach -> 外壳 body 的 sgsAccountPickerLauncher -> picker.open，left:50%/top:66.6667%/translate(-50%,-50%)，中心水平居中且垂直约 2/3。仅 OL 登录页显示，updateLauncher 随 dom-ready/did-navigate/did-navigate-in-page 刷新，主框架导航开始隐藏；游戏场景不遮挡，菜单仍可开面板。",
       "自由拖动：makeDraggable 分别绑定按钮本体和 sap-header；5px 阈值、pointer capture、临时 sap-drag-shield、document 捕获尾随 click，防止拖动误开。位置只在内存保存，弹窗 dialogPosition 可关闭再开复用；resize/ResizeObserver 限制在视口内，关闭及导航取消清理。旧 Electron 遮罩使用 left/top/right/bottom 而非 inset，click 拦截放祖先阶段以早于 onclick。50 项浏览器检查及实际引擎鼠标拖动验证通过。",

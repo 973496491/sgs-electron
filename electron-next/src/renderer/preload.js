@@ -1,6 +1,26 @@
 const { contextBridge, ipcRenderer } = require('electron')
 
+let loginCleanupActive = false
+if (window.location.origin === 'https://web.sanguosha.com' &&
+    window.location.pathname === '/login/air/client/h5/index') {
+  const policy = ipcRenderer.sendSync('sgs-login-cleanup-policy')
+  if (policy && policy.enabled) {
+    loginCleanupActive = true
+    try {
+      for (const key of policy.keys) {
+        localStorage.removeItem(key)
+        if (localStorage.getItem(key) !== null) throw new Error('Login state not cleared')
+      }
+    } catch (_) {
+      window.stop()
+      ipcRenderer.send('sgs-login-cleanup-failed')
+      window.location.replace('about:blank')
+    }
+  }
+}
+
 const daxiaochaoElectronApi = {
+  loginCleanupActive,
   openConfigFile: () => ipcRenderer.invoke('open-config-file'),
   readCardThemeAsset: relative => ipcRenderer.invoke('read-card-theme-asset', relative)
 }
@@ -66,7 +86,7 @@ window.addEventListener('load', () => {
   console.info('--wd-- ', window.location)
   installLocalLoadBypass()
 
-  fetch('https://cas.dobest.cn/cas/logout?url=https%3A%2F%2Fweb.sanguosha.com%2Findex.html', {
+  if (!loginCleanupActive) fetch('https://cas.dobest.cn/cas/logout?url=https%3A%2F%2Fweb.sanguosha.com%2Findex.html', {
     referrer: 'https://web.sanguosha.com/',
     referrerPolicy: 'strict-origin-when-cross-origin',
     body: null,
