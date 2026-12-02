@@ -12,15 +12,19 @@ const keys = "Zone.obj['1-255'].map(card=>card.key>0?card.id:0)";
 function overlayHarness(saved = { visible: true }) {
   const h = harness();
   h.context.storedSettings = saved === null ? null : JSON.stringify(saved);
+  h.context.storedPosition = null;
   h.run(`
-    globalThis.localStorage={getItem(){return storedSettings;},setItem(key,value){storedSettings=value;}};
+    globalThis.localStorage={getItem(key){return key==='xcDeckVisibilityPosition'?storedPosition:storedSettings;},setItem(key,value){if(key==='xcDeckVisibilityPosition')storedPosition=value;else storedSettings=value;}};
     const elementProto = Object.getPrototypeOf(document.createElement('div'));
     Object.defineProperty(elementProto,'parentNode',{get(){return this.parentElement;}});
     Object.defineProperty(elementProto,'firstChild',{get(){return this.children[0]||null;}});
     elementProto.removeChild=function(child){child.remove();return child;};
     elementProto.setAttribute=function(key,value){this[key]=String(value);};
     elementProto.getAttribute=function(key){return this[key]||null;};
-    elementProto.getBoundingClientRect=function(){return {left:parseFloat(this.style.left)||0,top:parseFloat(this.style.top)||0};};
+    elementProto.getBoundingClientRect=function(){
+      const pixels=(value,size)=>parseFloat(value)*(String(value).endsWith('%')?size/100:1)||0;
+      return {left:pixels(this.style.left,innerWidth),top:pixels(this.style.top,innerHeight)};
+    };
     const oldAppend=elementProto.appendChild;
     elementProto.appendChild=function(child){if(child.fragment){child.children.slice().forEach(node=>oldAppend.call(this,node));return child;}return oldAppend.call(this,child);};
     const oldQuery=elementProto.querySelectorAll;
@@ -132,13 +136,13 @@ check("scene reset, DOM replacement and stale buttons cannot restore old cards",
 });
 check("origin drag moves the independent float without collapsing and cleans global listeners", () => {
   const h=overlayHarness();h.run(`Zone.init([7,14],'1-255');flush();
-    globalThis.startLeft=parseFloat(document.getElementById('deckEdgeUI').style.left);
+    globalThis.startLeft=document.getElementById('deckEdgeUI').getBoundingClientRect().left;
     globalThis.dragHandle=handles()[0];
     handles()[0].onpointerdown({button:0,pointerId:1,clientX:800,clientY:100,stopPropagation(){}});
     [...listeners.get('pointermove')][0]({pointerId:1,clientX:700,clientY:170,preventDefault(){}});
     new Zone(255,1).show([7]);flush();
     [...listeners.get('pointerup')][0]({pointerId:1});`);
-  assert.equal(h.run("parseFloat(document.getElementById('deckEdgeUI').style.left)"),h.run("startLeft-100"));
+  assert(Math.abs(h.run("document.getElementById('deckEdgeUI').getBoundingClientRect().left")-h.run("startLeft-100"))<1e-7);
   assert.equal(h.run("document.getElementById('deckTopEdge').hidden"),false);
   assert.equal(h.run("handles()[0]===dragHandle"),true);
   assert.equal(h.run("listeners.get('pointermove').size"),0);
@@ -146,6 +150,38 @@ check("origin drag moves the independent float without collapsing and cleans glo
   assert.equal(h.run("document.getElementById('deckEdgeUI')"),null);
   h.run(`deckVisibilityPanel.start();drawDeckEdgeUI();`);
   assert.equal(h.run("document.body.children.length"),1);
+});
+check("position persistence follows completed, canceled and blurred drags without changing recording settings", () => {
+  const h=overlayHarness();h.run(`Zone.init([7,14],'1-255');flush();
+    globalThis.beforeSettings=storedSettings;
+    handles()[0].onpointerdown({button:0,pointerId:1,clientX:800,clientY:100,stopPropagation(){}});
+    [...listeners.get('pointermove')][0]({pointerId:1,clientX:802,clientY:101,preventDefault(){}});
+    [...listeners.get('pointerup')][0]({pointerId:1});`);
+  assert.equal(h.run('storedPosition'),null,'sub-threshold gestures do not save');
+  h.run(`handles()[0].onpointerdown({button:0,pointerId:2,clientX:800,clientY:100,stopPropagation(){}});
+    [...listeners.get('pointermove')][0]({pointerId:2,clientX:700,clientY:150,preventDefault(){}});`);
+  assert.equal(h.run('storedPosition'),null,'active drag waits for its completion');
+  h.run("[...listeners.get('pointercancel')][0]({pointerId:2});");
+  const canceled=h.value('JSON.parse(storedPosition)');
+  assert(canceled.leftRatio>0&&canceled.leftRatio<1&&canceled.topRatio>0&&canceled.topRatio<1);
+  h.run(`handles()[0].onpointerdown({button:0,pointerId:3,clientX:700,clientY:150,stopPropagation(){}});
+    [...listeners.get('pointermove')][0]({pointerId:3,clientX:650,clientY:180,preventDefault(){}});
+    [...listeners.get('blur')][0]();`);
+  assert(h.value('JSON.parse(storedPosition).leftRatio')<canceled.leftRatio);
+  assert.equal(h.run('storedSettings===beforeSettings'),true,'position has a separate storage key');
+  for(const event of ['pointermove','pointerup','pointercancel','blur'])assert.equal(h.run("listeners.get('"+event+"').size"),0);
+});
+check("denied position storage preserves the live position through scene and DOM rebuilding", () => {
+  const h=overlayHarness();h.run(`Zone.init([7],'1-255');flush();
+    localStorage.setItem=()=>{throw Error('denied')};
+    handles()[0].onpointerdown({button:0,pointerId:1,clientX:800,clientY:100,stopPropagation(){}});
+    [...listeners.get('pointermove')][0]({pointerId:1,clientX:700,clientY:150,preventDefault(){}});
+    [...listeners.get('pointerup')][0]({pointerId:1});
+    globalThis.beforeRebuild=document.getElementById('deckEdgeUI').style.left;
+    deckVisibilityPanel.reset();deckVisibilityPanel.refresh(true);`);
+  assert.equal(h.run("document.getElementById('deckEdgeUI').style.left"),h.run('beforeRebuild'));
+  assert.equal(h.run('storedPosition'),null);
+  assert.equal(h.run("listeners.get('pointermove').size"),0);
 });
 check("one resize grip sizes the whole float through model updates and cancels stale drag listeners", () => {
   const h=overlayHarness();h.run(`Zone.init([7,14,22],'1-255');new Zone(255,1).show([7,0,22]);flush();

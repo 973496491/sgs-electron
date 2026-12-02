@@ -136,8 +136,8 @@ function moduleHarness() {
     get selectionButtons() { return [...this.panel.querySelectorAll("[data-hand-select-action]")]; },
     get hidden() { return !handCards.isVisible(); },
     get timer() { return activeIntervals.size ? true : null; },
-    get left() { return parseFloat(this.panel?.style.left) || 0; },
-    get top() { return parseFloat(this.panel?.style.top) || 0; },
+    get left() { return this.panel?.getBoundingClientRect().left || 0; },
+    get top() { return this.panel?.getBoundingClientRect().top || 0; },
     get orientation() { return handCards.getOptions().orientation; },
     get suitSelection() { return handCards.getOptions().suitSelection; },
   };
@@ -336,11 +336,11 @@ async function browserChecks() {
     state.body.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1, button: 0, clientX: initialLeft + 8, clientY: initialTop + 8, bubbles: true }));
     panel.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 78, clientY: 98, bubbles: true }));
     panel.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, bubbles: true }));
-    check(state.left === 70 && state.top === 90, "empty-padding dragging moves the compact panel");
+    check(Math.abs(state.left - 70) < 1 && Math.abs(state.top - 90) < 1, "empty-padding dragging moves the compact panel");
     state.suitInputs[0].parentElement.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 2, button: 0, clientX: 75, clientY: 95, bubbles: true }));
     panel.dispatchEvent(new PointerEvent("pointermove", { pointerId: 2, clientX: 200, clientY: 200, bubbles: true }));
     panel.dispatchEvent(new PointerEvent("pointerup", { pointerId: 2, bubbles: true }));
-    check(state.left === 70 && state.top === 90, "checkbox label gestures do not start dragging");
+    check(Math.abs(state.left - 70) < 1 && Math.abs(state.top - 90) < 1, "checkbox label gestures do not start dragging");
     const noSelectionBefore = state.suitInputs[0].checked;
     const beforeIdleLogs = sortLogs.length;
     state.suitInputs[0].parentElement.click();
@@ -349,7 +349,7 @@ async function browserChecks() {
     handCards.mount();
     check(state.suitInputs[0].checked !== noSelectionBefore, "unavailable selection does not revert the user checkbox");
     const saved = JSON.parse(localStorage.getItem("xcHandSortFloatingPanel"));
-    check(saved.left === 70 && saved.top === 90, "drag position is persisted");
+    check(Math.abs(saved.left - 70) < 1 && Math.abs(saved.top - 90) < 1, "drag position is persisted");
     state.body.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 3, button: 0, clientX: state.left + 8, clientY: state.top + 8, bubbles: true }));
     panel.dispatchEvent(new PointerEvent("pointermove", { pointerId: 3, clientX: 99999, clientY: 99999, bubbles: true }));
     panel.dispatchEvent(new PointerEvent("pointerup", { pointerId: 3, bubbles: true }));
@@ -507,7 +507,7 @@ async function browserChecks() {
     check(document.querySelectorAll("#xcHandSortPanel").length === 1 && !document.getElementById("xcHandSortLauncher"), "detached panel is rebuilt without a launcher");
     recreateHandCards();
     handCards.mount();
-    check(panelView.left === latestPanelPreferences.left && panelView.top === latestPanelPreferences.top && !panelView.hidden, "fresh panel restores the latest saved position and switch state");
+    check(Math.abs(panelView.left - latestPanelPreferences.left) < 1 && Math.abs(panelView.top - latestPanelPreferences.top) < 1 && !panelView.hidden, "fresh panel restores the latest saved position and switch state");
     handCards.setOptions({ suitSelection: false, orientation: "vertical" });
     recreateHandCards();
     handCards.mount();
@@ -572,11 +572,127 @@ async function browserChecks() {
     disposedMidSelection.afterClick = () => handCards.dispose();
     handCards.selectBySuit(false);
     check(chosen(disposedMidSelection) === "1" && !document.getElementById("xcHandSortPanel"), "disposal during a native selection stops the rest of the batch");
+    await browserPositionChecks(check);
     document.getElementById("result").textContent = "PASS " + checks.length + " checks: " + checks.join("; ");
   } catch (error) {
     document.getElementById("result").textContent = "FAIL " + error.stack;
   } finally {
     handCards.dispose();
+  }
+}
+
+// A same-origin iframe supplies an actual, independently resizable viewport.
+// Resize notifications are explicit; dimensions and percentage layout are real DOM.
+async function browserPositionChecks(check) {
+  const frame = document.createElement("iframe");
+  frame.style.cssText = "position:fixed;left:0;top:0;width:1000px;height:700px;border:0";
+  document.body.appendChild(frame);
+  const view = frame.contentWindow, doc = frame.contentDocument;
+  doc.open(); doc.write("<!doctype html><html><head></head><body></body></html>"); doc.close();
+  const key = "xcHandSortFloatingPanel";
+  let saved = JSON.stringify({ left: 600, top: 400, visible: true,
+    suitSelection: true, orientation: "horizontal", autoClearSuitSelection: true });
+  const storage = { getItem: () => saved, setItem: (_, value) => { saved = value; } };
+  let feature;
+  const rect = () => doc.getElementById("xcHandSortPanel").getBoundingClientRect();
+  const near = (actual, expected) => Math.abs(actual - expected) < 1;
+  const at = (x, y) => near(rect().left, x) && near(rect().top, y);
+  function mount() {
+    feature?.dispose();
+    feature = createHandCardsModule({ window: view, document: doc, storage, client: handCardsClient });
+    feature.start(); feature.setMatchActive(true); feature.mount();
+  }
+  async function resize(width, height) {
+    frame.style.width = width + "px"; frame.style.height = height + "px";
+    check(view.innerWidth === width && view.innerHeight === height, "native viewport resized to " + width + "x" + height);
+    view.dispatchEvent(new view.Event("resize"));
+  }
+  try {
+    mount();
+    check(at(600, 400), "legacy pixel preference opens at its existing position");
+    feature.setVisible(true);
+    check(doc.getElementById("xcHandSortPanel").style.left.endsWith("%") &&
+      Math.abs(JSON.parse(saved).leftRatio - 0.6) < 1e-10 && Math.abs(JSON.parse(saved).topRatio - 400 / 700) < 1e-10,
+      "legacy position migrates to stored ratios and percentage CSS");
+    const original = saved;
+    await resize(800, 560);
+    check(at(480, 320), "shrinking the viewport preserves both position percentages");
+    await resize(1000, 700);
+    check(at(600, 400) && saved === original, "enlarging restores the original position without rewriting preferences");
+    await resize(300, 140);
+    check(rect().left >= 0 && rect().top >= 0 && rect().right <= 300 && rect().bottom <= 140,
+      "small viewport temporarily clamps the panel inside its edges");
+    feature.setOptions({ orientation: "vertical" }); feature.setVisible(false);
+    check(JSON.parse(saved).leftRatio === 0.6 && JSON.parse(saved).topRatio === 400 / 700 &&
+      JSON.parse(saved).autoClearSuitSelection, "settings and visibility saves while clamped retain the preferred ratios and other options");
+    await resize(1000, 700);
+    feature.setVisible(true);
+    check(at(600, 400), "hidden resize and orientation change preserve the preferred position");
+    await resize(400, 280);
+    mount();
+    check(at(Math.min(240, 400 - rect().width - 8), Math.min(160, 280 - rect().height - 8)),
+      "new instance restores percentages with edge clamping at its current viewport size");
+    await resize(1000, 700);
+    check(at(600, 400), "new instance returns to the original position on enlargement");
+    feature.setMatchActive(false);
+    await resize(800, 560);
+    feature.setMatchActive(true);
+    check(at(480, 320), "next match positions the hidden panel using the latest viewport");
+    feature.setOptions({ suitSelection: false });
+    check(at(480, 320), "basic panel layout keeps the same position percentages");
+    await resize(300, 140);
+    const panel = doc.getElementById("xcHandSortPanel"), beforeDrag = rect();
+    panel.setPointerCapture = () => {};
+    panel.firstElementChild.dispatchEvent(new view.PointerEvent("pointerdown", {
+      pointerId: 1, button: 0, clientX: beforeDrag.left + 5, clientY: beforeDrag.top + 5, bubbles: true }));
+    panel.dispatchEvent(new view.PointerEvent("pointermove", {
+      pointerId: 1, clientX: beforeDrag.left - 25, clientY: beforeDrag.top - 15, bubbles: true }));
+    panel.dispatchEvent(new view.PointerEvent("pointerup", { pointerId: 1, bubbles: true }));
+    check(at(beforeDrag.left - 30, beforeDrag.top - 20), "dragging a clamped panel starts from its rendered position without jumping");
+    const moved = JSON.parse(saved);
+    await resize(1000, 700);
+    check(at(moved.leftRatio * 1000, moved.topRatio * 700), "dragging replaces the preferred percentages for future resizes");
+    saved = JSON.stringify({ leftRatio: "0.5", topRatio: 2, left: 123, top: 87, visible: true });
+    mount();
+    check(at(123, 87), "invalid ratio fields fall back to legacy coordinates");
+    feature.setVisible(true);
+    check(Math.abs(JSON.parse(saved).leftRatio - 0.123) < 1e-10 &&
+      Math.abs(JSON.parse(saved).topRatio - 87 / 700) < 1e-10, "fallback position saves valid normalized ratios");
+    doc.documentElement.style.cssText = "overflow:scroll;scrollbar-gutter:stable";
+    const scrollbarStyle = doc.createElement("style");
+    scrollbarStyle.textContent = "::-webkit-scrollbar{width:24px;height:20px}";
+    doc.head.appendChild(scrollbarStyle);
+    doc.body.style.cssText = "margin:0;width:2000px;height:2000px";
+    check(view.innerWidth > doc.documentElement.clientWidth && view.innerHeight > doc.documentElement.clientHeight,
+      "real scrollbars reduce both dimensions used by percentage positioning");
+    for (const zoom of [1, 1.25]) {
+      doc.body.style.zoom = String(zoom);
+      feature.mount();
+      const before = rect(), panel = doc.getElementById("xcHandSortPanel");
+      panel.setPointerCapture = () => {};
+      panel.firstElementChild.dispatchEvent(new view.PointerEvent("pointerdown", {
+        pointerId: 2, button: 0, clientX: before.left + 4, clientY: before.top + 4, bubbles: true }));
+      for (const [dx, dy] of [[50, 30], [80, 45], [-20, -15]]) {
+        panel.dispatchEvent(new view.PointerEvent("pointermove", {
+          pointerId: 2, clientX: before.left + 4 + dx, clientY: before.top + 4 + dy, bubbles: true }));
+        check(at(before.left + dx, before.top + dy), "hand panel keeps its mouse grab point with scrollbars at zoom " + zoom + " delta " + dx);
+      }
+      panel.dispatchEvent(new view.PointerEvent("pointerup", { pointerId: 2, bubbles: true }));
+    }
+    saved = JSON.stringify({ left: 123, top: 87, visible: true });
+    mount();
+    check(at(123, 87), "legacy pixel preferences retain their visible position with scrollbars");
+    feature.setVisible(true);
+    check(Math.abs(JSON.parse(saved).leftRatio - 123 / doc.documentElement.clientWidth) < 1e-10 &&
+      Math.abs(JSON.parse(saved).left - 123) < 1e-10,
+      "legacy migration and compatible pixel saves use the same usable viewport");
+    const beforeDispose = saved;
+    feature.dispose();
+    await resize(800, 560);
+    check(!doc.getElementById("xcHandSortPanel") && saved === beforeDispose,
+      "disposed viewport listener cannot recreate the panel or modify preferences");
+  } finally {
+    feature?.dispose(); frame.remove();
   }
 }
 
@@ -586,7 +702,7 @@ const settingsFixture = '<style>' + nativeSettingsCss + '.switch{position:relati
   '<label id="debugRow" class="switch" style="position:absolute;left:150px;top:90px"><input id="localSkinDebugSwitch" type="checkbox"><span class="slider"></span><span class="status"></span></label>' +
   '<div id="wallpaperContainer" class="switch-container expandable-switch" style="position:absolute;left:0;top:145px;width:72px;font:14px/16px Arial;color:#f2de9c"><span class="explanation">壁纸设置</span><label class="switch"><input id="skinPaperSwitch" type="checkbox"><span class="slider"></span></label></div>' +
   '<div id="blockEffectContainer" class="switch-container expandable-switch" style="position:absolute;left:90px;top:145px;width:72px;font:14px/16px Arial;color:#f2de9c"><span class="explanation">屏蔽设置</span><label class="switch"><input id="effectBlockSwitch" type="checkbox"><span class="slider"></span></label></div></div></div>';
-const html = '<!doctype html><meta charset="utf-8">' + settingsFixture + '<pre id="result">PENDING</pre><script>(' + browserFixture + ')();</script><script>' + panelSource + '</script><script>' + helpersSource + '(' + moduleHarness + ')();</script><script>window.addEventListener("load", ' + browserChecks + ');</script>';
+const html = '<!doctype html><meta charset="utf-8">' + settingsFixture + '<pre id="result">PENDING</pre><script>(' + browserFixture + ')();</script><script>' + panelSource + '</script><script>' + helpersSource + '(' + moduleHarness + ')();</script><script>' + browserPositionChecks + ';window.addEventListener("load", ' + browserChecks + ');</script>';
 const previewArgument = process.argv.find(arg => arg.startsWith("--preview="));
 const preview = process.argv.includes("--preview") || !!previewArgument;
 const previewMode = previewArgument?.split("=")[1] || "horizontal";

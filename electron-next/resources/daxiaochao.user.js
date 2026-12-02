@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         三国杀打小抄
 // @namespace    https://xxxxxxxxxxxxxx/scripts/448004
-// @version      1.0.19
+// @version      1.0.20
 // @author       小麦 孤独尊
 // @description  打小抄支持网页版和微端，微端文件请加群 830137048
 // @icon         https://xxxxxxxxxxxx/bfs/new_dyn/17ec41a0ca79633b77399065ab80da3f2138912.png
@@ -27,7 +27,7 @@
   "use strict";
 
   // Synchronized from electron-next/version.json by npm run build:userscript.
-  const XIAOCHAO_VERSION = "1.0.19";
+  const XIAOCHAO_VERSION = "1.0.20";
 
   // Hand off once to the installed main-process module; navigation leaves no renderer callbacks behind.
   function bootstrapLocalReleaseUpdates() {
@@ -22621,13 +22621,22 @@
     function getHandSortContainer() { return client.getContainer(); }
     function getHandSuitSelectionContext() { return client.getSelectionContext(); }
     function reorderCard(mode) { return active && client.sort(mode); }
+    function getHandSortViewport() {
+      // 与 fixed 百分比的包含块一致，排除滚动条，避免像素/比例换算时漂移。
+      const viewport = document.compatMode === "BackCompat" ? document.body : document.documentElement;
+      return { width: Math.max(1, viewport?.clientWidth || window.innerWidth),
+        height: Math.max(1, viewport?.clientHeight || window.innerHeight) };
+    }
     function ensureState() {
       if (!handSortPanelState) {
         let saved = {};
         try { saved = JSON.parse(storage.getItem("xcHandSortFloatingPanel")) || {}; } catch {}
+        const { width, height } = getHandSortViewport();
+        const ratio = (value, pixels, fallback, size) => Number.isFinite(value) && value >= 0 && value <= 1
+          ? value : Math.max(0, Math.min(1, (Number.isFinite(pixels) ? pixels : fallback) / size));
         handSortPanelState = {
-          left: Number.isFinite(saved.left) ? saved.left : window.innerWidth - 350,
-          top: Number.isFinite(saved.top) ? saved.top : 80,
+          leftRatio: ratio(saved.leftRatio, saved.left, width - 350, width),
+          topRatio: ratio(saved.topRatio, saved.top, 80, height),
           hidden: saved.visible !== true,
           suitSelection: saved.suitSelection !== false,
           autoClearSuitSelection: saved.autoClearSuitSelection === true,
@@ -22711,9 +22720,13 @@
     }
     function saveHandSortPanelPosition() {
       const state = handSortPanelState;
+      const { width, height } = getHandSortViewport();
       try {
         storage.setItem("xcHandSortFloatingPanel", JSON.stringify({
-          left: state.left, top: state.top, visible: !state.hidden,
+          leftRatio: state.leftRatio, topRatio: state.topRatio,
+          // 保留旧版可读的像素字段；新定位只以比例为准，临时夹边不改偏好。
+          left: state.leftRatio * width, top: state.topRatio * height,
+          visible: !state.hidden,
           suitSelection: state.suitSelection, orientation: state.orientation,
           autoClearSuitSelection: state.autoClearSuitSelection,
         }));
@@ -22721,14 +22734,21 @@
         logHandSortPanel("position:save-error", { message: String(error.message || error) });
       }
     }
+    function getHandSortPanelBounds() {
+      const panel = handSortPanelState.panel;
+      const { width, height } = getHandSortViewport();
+      return { width, height,
+        maxLeft: Math.max(0, width - panel.offsetWidth - 8),
+        maxTop: Math.max(0, height - panel.offsetHeight - 8) };
+    }
     function positionHandSortPanel() {
       const state = handSortPanelState;
       if (!state?.panel?.isConnected) return;
-      if (state.hidden) return;
-      state.left = Math.max(0, Math.min(state.left, window.innerWidth - state.panel.offsetWidth - 8));
-      state.top = Math.max(0, Math.min(state.top, window.innerHeight - state.panel.offsetHeight - 8));
-      state.panel.style.left = state.left + "px";
-      state.panel.style.top = state.top + "px";
+      if (state.hidden || state.panel.style.display === "none") return;
+      const { width, height, maxLeft, maxTop } = getHandSortPanelBounds();
+      // 缩小窗口只限制当前显示位置；放大后仍按原比例恢复。
+      state.panel.style.left = Math.min(state.leftRatio * width, maxLeft) / width * 100 + "%";
+      state.panel.style.top = Math.min(state.topRatio * height, maxTop) / height * 100 + "%";
     }
     function applyHandSortPanelLayout() {
       const state = handSortPanelState;
@@ -23047,14 +23067,16 @@
       let drag = null;
       panelScope.listen(panel, "pointerdown", (event) => {
         if (event.button !== 0 || event.target.closest("button,input,label")) return;
-        drag = { id: event.pointerId, x: event.clientX - state.left, y: event.clientY - state.top };
+        const rect = panel.getBoundingClientRect();
+        drag = { id: event.pointerId, x: event.clientX - rect.left, y: event.clientY - rect.top };
         panel.setPointerCapture(event.pointerId);
         event.preventDefault();
       });
       panelScope.listen(panel, "pointermove", (event) => {
         if (!drag || event.pointerId !== drag.id) return;
-        state.left = event.clientX - drag.x;
-        state.top = event.clientY - drag.y;
+        const { width, height, maxLeft, maxTop } = getHandSortPanelBounds();
+        state.leftRatio = Math.max(0, Math.min(event.clientX - drag.x, maxLeft)) / width;
+        state.topRatio = Math.max(0, Math.min(event.clientY - drag.y, maxTop)) / height;
         positionHandSortPanel();
       });
       function finishDrag() {
@@ -28355,6 +28377,14 @@
     } catch (error) { log("读取设置失败：" + String(error)); }
     let root = null, panel = null, signature = null;
     let position = null, drag = null;
+    const positionStorageKey = "xcDeckVisibilityPosition";
+    try {
+      const saved = JSON.parse(options.storage?.getItem(positionStorageKey) || "null");
+      if (saved && [saved.leftRatio, saved.topRatio].every(value =>
+        Number.isFinite(value) && value >= 0 && value <= 1)) {
+        position = { leftRatio: saved.leftRatio, topRatio: saved.topRatio };
+      }
+    } catch (error) { log("读取浮层位置失败：" + String(error)); }
     let enabled = true;
     const sections = new Map();
     const styles = `
@@ -28621,16 +28651,34 @@
       signature = null;
     }
 
+    function getPositionBounds() {
+      // fixed 百分比以可用视口为基准；innerWidth/Height 包含滚动条，会让拖动向左/上漂移。
+      const viewport = doc.compatMode === "BackCompat" ? doc.body : doc.documentElement;
+      const width = Math.max(1, viewport?.clientWidth || win.innerWidth);
+      const height = Math.max(1, viewport?.clientHeight || win.innerHeight);
+      const panelWidth = root.offsetWidth || 280, panelHeight = root.offsetHeight || 80;
+      const maxLeft = Math.max(0, width - panelWidth - 8), maxTop = Math.max(0, height - panelHeight - 8);
+      return { width, height, panelWidth, maxLeft, maxTop,
+        minLeft: Math.min(8, maxLeft), minTop: Math.min(8, maxTop) };
+    }
+
     function clampPosition() {
       if (!root) return;
-      const width = root.offsetWidth || 280, height = root.offsetHeight || 80;
-      const requested = position || { x: win.innerWidth - width - 18, y: 90 };
-      position = {
-        x: Math.max(8, Math.min(requested.x, win.innerWidth - width - 8)),
-        y: Math.max(8, Math.min(requested.y, win.innerHeight - height - 8)),
+      const { width, height, panelWidth, minLeft, minTop, maxLeft, maxTop } = getPositionBounds();
+      if (!position) position = {
+        leftRatio: Math.max(0, width - panelWidth - 18) / width,
+        topRatio: Math.min(1, 90 / height),
       };
-      root.style.left = position.x + "px";
-      root.style.top = position.y + "px";
+      // 夹边只限制当前显示；缩放、区域重建或卡牌增减不覆盖原位置比例。
+      const left = Math.max(minLeft, Math.min(position.leftRatio * width, maxLeft));
+      const top = Math.max(minTop, Math.min(position.topRatio * height, maxTop));
+      root.style.left = left / width * 100 + "%";
+      root.style.top = top / height * 100 + "%";
+    }
+
+    function savePosition() {
+      try { options.storage?.setItem(positionStorageKey, JSON.stringify(position)); }
+      catch (error) { log("保存浮层位置失败：" + String(error)); }
     }
 
     function constrainSize(size) {
@@ -28661,6 +28709,7 @@
       win.removeEventListener("pointercancel", endDrag);
       win.removeEventListener("blur", stopDrag);
       if (root) root.dataset.dragging = "false";
+      if (drag?.moved && !drag.resize) savePosition();
       drag = null;
     }
 
@@ -28690,7 +28739,11 @@
         layout();
       } else {
         root.dataset.dragging = "true";
-        position = { x: drag.left + dx, y: drag.top + dy };
+        const { width, height, minLeft, minTop, maxLeft, maxTop } = getPositionBounds();
+        position = {
+          leftRatio: Math.max(minLeft, Math.min(drag.left + dx, maxLeft)) / width,
+          topRatio: Math.max(minTop, Math.min(drag.top + dy, maxTop)) / height,
+        };
         clampPosition();
       }
       event.preventDefault();

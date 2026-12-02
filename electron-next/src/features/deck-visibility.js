@@ -33,6 +33,14 @@ module.exports = function createDeckVisibilityPanel(options) {
   } catch (error) { log("读取设置失败：" + String(error)); }
   let root = null, panel = null, signature = null;
   let position = null, drag = null;
+  const positionStorageKey = "xcDeckVisibilityPosition";
+  try {
+    const saved = JSON.parse(options.storage?.getItem(positionStorageKey) || "null");
+    if (saved && [saved.leftRatio, saved.topRatio].every(value =>
+      Number.isFinite(value) && value >= 0 && value <= 1)) {
+      position = { leftRatio: saved.leftRatio, topRatio: saved.topRatio };
+    }
+  } catch (error) { log("读取浮层位置失败：" + String(error)); }
   let enabled = true;
   const sections = new Map();
   const styles = `
@@ -299,16 +307,34 @@ module.exports = function createDeckVisibilityPanel(options) {
     signature = null;
   }
 
+  function getPositionBounds() {
+    // fixed 百分比以可用视口为基准；innerWidth/Height 包含滚动条，会让拖动向左/上漂移。
+    const viewport = doc.compatMode === "BackCompat" ? doc.body : doc.documentElement;
+    const width = Math.max(1, viewport?.clientWidth || win.innerWidth);
+    const height = Math.max(1, viewport?.clientHeight || win.innerHeight);
+    const panelWidth = root.offsetWidth || 280, panelHeight = root.offsetHeight || 80;
+    const maxLeft = Math.max(0, width - panelWidth - 8), maxTop = Math.max(0, height - panelHeight - 8);
+    return { width, height, panelWidth, maxLeft, maxTop,
+      minLeft: Math.min(8, maxLeft), minTop: Math.min(8, maxTop) };
+  }
+
   function clampPosition() {
     if (!root) return;
-    const width = root.offsetWidth || 280, height = root.offsetHeight || 80;
-    const requested = position || { x: win.innerWidth - width - 18, y: 90 };
-    position = {
-      x: Math.max(8, Math.min(requested.x, win.innerWidth - width - 8)),
-      y: Math.max(8, Math.min(requested.y, win.innerHeight - height - 8)),
+    const { width, height, panelWidth, minLeft, minTop, maxLeft, maxTop } = getPositionBounds();
+    if (!position) position = {
+      leftRatio: Math.max(0, width - panelWidth - 18) / width,
+      topRatio: Math.min(1, 90 / height),
     };
-    root.style.left = position.x + "px";
-    root.style.top = position.y + "px";
+    // 夹边只限制当前显示；缩放、区域重建或卡牌增减不覆盖原位置比例。
+    const left = Math.max(minLeft, Math.min(position.leftRatio * width, maxLeft));
+    const top = Math.max(minTop, Math.min(position.topRatio * height, maxTop));
+    root.style.left = left / width * 100 + "%";
+    root.style.top = top / height * 100 + "%";
+  }
+
+  function savePosition() {
+    try { options.storage?.setItem(positionStorageKey, JSON.stringify(position)); }
+    catch (error) { log("保存浮层位置失败：" + String(error)); }
   }
 
   function constrainSize(size) {
@@ -339,6 +365,7 @@ module.exports = function createDeckVisibilityPanel(options) {
     win.removeEventListener("pointercancel", endDrag);
     win.removeEventListener("blur", stopDrag);
     if (root) root.dataset.dragging = "false";
+    if (drag?.moved && !drag.resize) savePosition();
     drag = null;
   }
 
@@ -368,7 +395,11 @@ module.exports = function createDeckVisibilityPanel(options) {
       layout();
     } else {
       root.dataset.dragging = "true";
-      position = { x: drag.left + dx, y: drag.top + dy };
+      const { width, height, minLeft, minTop, maxLeft, maxTop } = getPositionBounds();
+      position = {
+        leftRatio: Math.max(minLeft, Math.min(drag.left + dx, maxLeft)) / width,
+        topRatio: Math.max(minTop, Math.min(drag.top + dy, maxTop)) / height,
+      };
       clampPosition();
     }
     event.preventDefault();

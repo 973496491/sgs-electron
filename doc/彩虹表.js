@@ -33895,17 +33895,20 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     ]
   },
   deckVisibilityFloatingPanel: {
-    "title": "牌堆记录浮层：顶底弃起始按钮直接显示、设置显隐与最新弃牌index0",
-    "verifiedAt": "2026-10-25",
+    "title": "牌堆记录浮层：百分比位置、顶底弃直接显示与最新弃牌index0",
+    "verifiedAt": "2026-12-02",
     "followUp": "弃牌模型见discardVisibilityAudit，检索/待确认红框见deckSearchAudit。当前顶底弃起始按钮仅拖动、设置控显隐，弃牌最新index0；顶底readCards改读Zone.readDeckView以显示红框历史，历史不参与真实移牌。",
     "sourceFile": "electron-next/src/features/deck-visibility.js + electron-next/resources/daxiaochao.user.js",
-    "searchKeywords": ["牌顶", "牌底", "独立浮层", "可拖动", "上下按钮", "顶部卡牌", "底部卡牌", "问号占位", "去掉下标", "统一缩放", "floatSize", "resizeGrip", "xc-deck-origin", "顶底起始标记", "第0张左侧", "createDeckVisibilityPanel", "deckMixedVisibleIDs", "deckTopEdge", "deckBottomEdge", "xc-deck-slot", "getRanges", "牌堆记录设置", "三个开关", "xcDeckRegionVisible", "getRegionVisibility", "setRegionVisible", "discardLimit", "弃牌记录上限", "最新20张", "regionInputs", "全部关闭", "开关文字没对齐", "区域显示文案", "xc-deck-slider", "inset不支持", "Chromium85", "2x2", "56x26", "顶底弃按钮", "取消折叠", "直接显示", "弃牌反序", "最新index0", "sourceIndex"],
+    "searchKeywords": ["牌堆记录百分比布局", "牌堆浮层位置", "窗口缩放恢复", "leftRatio", "topRatio", "xcDeckVisibilityPosition", "getPositionBounds", "临时夹边不覆盖偏好", "取消拖动保存", "失焦保存", "牌顶", "牌底", "独立浮层", "可拖动", "上下按钮", "顶部卡牌", "底部卡牌", "问号占位", "去掉下标", "统一缩放", "floatSize", "resizeGrip", "xc-deck-origin", "顶底起始标记", "第0张左侧", "createDeckVisibilityPanel", "deckMixedVisibleIDs", "deckTopEdge", "deckBottomEdge", "xc-deck-slot", "getRanges", "牌堆记录设置", "三个开关", "xcDeckRegionVisible", "getRegionVisibility", "setRegionVisible", "discardLimit", "弃牌记录上限", "最新20张", "regionInputs", "全部关闭", "开关文字没对齐", "区域显示文案", "xc-deck-slider", "inset不支持", "Chromium85", "2x2", "56x26", "顶底弃按钮", "取消折叠", "直接显示", "弃牌反序", "最新index0", "sourceIndex"],
     "decodedIndexes": {
       "_0x3911": { "188": "remove", "222": "count", "240": "cards", "326": "show", "488": "slice", "594": "pos" },
       "_0x497b": { "554": "add", "652": "PubGsCMoveCard", "674": "remove", "751": "show", "805": "pos" },
       "_0xe558": { "672": "seatUIs", "721": "deckBottomEdge", "813": "deckEdgeUI" }
     },
     "chain": [
+      "2026-12-02后续拖动向左错位：原生Chromium在innerWidth1000/clientWidth985时复现旧牌堆拖动50px偏左约8.14px，手牌同类。getPositionBounds改以compatMode对应documentElement/body的clientWidth/clientHeight统一fixed百分比与鼠标像素换算，缺值回退inner尺寸；保留比例存储、夹边、事件/清理链及1.0.20。15组牌堆DOM、158项手牌、32项模型、装配8/版本7通过；新增双滚动条/100%和125% CSS缩放正反多步拖动。隔离Electron10.4.5/Chromium85真实布局/合成PointerEvent、80/100/125% webContents缩放共12组36步通过，不冒充物理鼠标或当前游戏验收。证据及现代原生输入记录见架构表拖动向左错位修复。无新增解码索引。",
+      "2026-12-02沿用手牌百分比定位：deck模块构造读取独立xcDeckVisibilityPosition的有限0～1 leftRatio/topRatio；此前位置只存页面，无旧持久像素记录可迁移。缺失/非法从原右上默认位置换算，getPositionBounds/clampPosition按当前视口输出fixed百分比left/top，8px边界仅临时夹边，不改偏好，放大恢复。beginDrag从实际rect起步，5px后moveDrag更新夹边比例；stopDrag仅已移动的定位拖动保存，完成/取消/失焦/重建均沿原清理，resize浮层大小不写位置。三区共用位置且隐藏/换局/新实例恢复，原xcDeckVisibilitySettings与模型/排序/红框/统一尺寸及场景门槛保持；无新挂钩/监听/轮询。32项模型、14组真实DOM（iframe实际改尺寸、显式resize）、17组设置通过，未游戏内实测；发布路径不变、沿用1.0.20，回退忽略新位置键并恢复位置段后装配。",
+      "2026-12-02原生Chromium鼠标拖动确认(500,350)保存为50%/50%，原生resize下1000×700→800×560→320×180→1000×700及隐藏后新实例/区域切换5份快照通过。已锁内备份原子同步实际Roaming配套模块和主脚本deck生成块，保留手牌百分比、版本1.0.20与其它正文；实际--source32项和部署语法通过。备份be73cf5596c846c19a5657d555d7ba60及SHA/证据路径见架构表牌堆记录浮层百分比定位；未热注入/游戏内实测。",
       "唯一源码features/deck-visibility.js通过既有构建器装配deck-visibility区块，并映射modules/features/deck-visibility.js。Card/Zone继续拥有牌堆，模块注入readCards/renderKnownCard/log，不复制可变牌模型。",
       "Zone._renderZone(1-255)优先drawDeckEdgeUI->_0x2f6cfa->refresh；不依赖paiduiCards DOM。模块在document.body创建fixed的deckEdgeUI，不挂主/座位面板；删除_0x188d85中的旧seatUI子浮层及_0x380c88等合并缓存。UI.seatUIs非空是场景门槛，seatUISwitch不再隐藏新浮层。",
       "旧布局为顶部/底部长标题按钮点击展开；2026-10-25最新已移除折叠，开启对应设置后直接显示，顶/底/弃起始按钮拖动。getRanges顶底仍按各自上限截窗、裁掉末端未知，可重叠；key>0/id>0才显示牌，未知逐槽？，无可见下标，共用滚动区。弃牌窗口和显示index另见最新规则。",
@@ -33957,9 +33960,10 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   },
   handSortFloatingPanel: {
     "title": "整理手牌 / 独立模块装配与生命周期",
-    "verifiedAt": "2026-11-16",
+    "verifiedAt": "2026-12-02",
     "sourceFile": "electron-next/resources/daxiaochao.user.js",
     "searchKeywords": [
+      "浮层百分比定位", "窗口缩放", "缩小再放大恢复", "leftRatio", "topRatio", "临时夹边不覆盖偏好", "getHandSortPanelBounds", "旧像素坐标迁移", "149项",
       "仅局内显示", "开局显示", "结束隐藏", "matchActive", "setMatchActive",
       "选牌后自动取消反选", "autoClearSuitSelection", "xcHandAutoClearSuitSelectionToggle", "清空花色勾选", "118项",
       "整理手牌",
@@ -34117,6 +34121,8 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       }
     },
     "chain": [
+      "2026-12-02后续抓取点修复：getHandSortViewport以compatMode对应documentElement/body clientWidth/clientHeight统一旧像素迁移、位置百分比、拖动和兼容像素保存，缺值回退inner尺寸。原innerWidth包含滚动条却作为fixed百分比基准导致向左/上漂移，手牌/牌堆均已在真实DOM修前复现。158项包含24px竖/20px横滚动条、100/125% CSS缩放多步正反拖动及旧偏好迁移；现代原生鼠标6组修后横纵误差0，旧Electron10真实DOM/合成PointerEvent12组36步通过。已按1.0.20锁内备份原子同步两模块和主脚本对应生成块，保留同期座位诊断，备份5c52d900d6474fe2885ad2f08b86f78c/验证/SHA见架构表本次抓取点部署；原百分比保存/缩放恢复、场景和生命周期不变，未游戏内验收。",
+      "2026-12-02浮层位置：hand-cards模块ensureState优先读取xcHandSortFloatingPanel.leftRatio/topRatio（有限0～1）；缺失/非法时按当前视口将旧left/top或原默认位置转换比例。positionHandSortPanel/getHandSortPanelBounds按当前视口输出fixed百分比left/top，临时夹边仅改显示，不改偏好，放大后恢复原相对位置。pointerdown用实际getBoundingClientRect而非理想位置计算拖动偏移，pointermove夹边更新比例，结束经saveHandSortPanelPosition保存，同时保留派生left/top兼容旧版。布局/开关保存不覆盖原比例，隐藏/换局/新实例仍恢复；复用原resize、刷新和panelScope/dispose，无新增任务/挂钩，局内门槛不变。旧像素记录无原视口尺寸，首次迁移以当前窗口为准。149项Chromium DOM/模拟回归通过，iframe实际改尺寸并显式派发resize；另以CDP确认原生resize下1000×700→800×560→300×140→1000×700往返及隐藏/竖排5份快照。按用户随后指定1.0.20定向同步模块/主脚本生成块/版本标记/最后version.json，锁内备份原子替换，备份与SHA见架构表。未游戏内实测，无解码索引变更。",
       "2026-11-16仅局内显示：hand-cards模块私有matchActive默认false，setMatchActive由game.ready完成和game.start实际启动分支置true、game.end入口置false；dispose清false。沿_0x4efae6已核实370=isGameStart、624=isPassed，复用现有ready/start/end而非按手牌数量判断开局。refreshHandSortPanel同时检查用户开关、matchActive和client.getScene；800ms既有刷新在开关开启期间保留，结束即时隐藏且轮询不重现。isVisible仍表示用户偏好，自动隐藏不关闭设置开关，下一局恢复；局内空手/非本人回合不隐藏。123项DOM/模拟与8项装配通过，未游戏内实测；回退须同时恢复模块和三处通知再装配，无新增发布文件。",
       "2026-11-04新增选牌后自动取消反选：openSettings中xcHandAutoClearSuitSelectionToggle放在花色选中下一行、UI样式上一行；autoClearSuitSelection默认false，严格true启用，复用xcHandSortFloatingPanel存储、get/setOptions和设置同步，状态归属handCards模块。",
       "全选/反选完成且未中断、stillCurrent通过后，开启自动清除才将state.suits=[]并令四个suitInputs.checked=false；不改刚选好的原生手牌。下一次动作读空筛选；无上下文/基本模式/异常/换场/卸载不清，关闭保留旧行为。无新增挂钩、定时器或发布文件，settingsScope/dispose统一清理；改模块源后build:userscript装配。",

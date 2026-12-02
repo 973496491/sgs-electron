@@ -23,13 +23,22 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
   function getHandSortContainer() { return client.getContainer(); }
   function getHandSuitSelectionContext() { return client.getSelectionContext(); }
   function reorderCard(mode) { return active && client.sort(mode); }
+  function getHandSortViewport() {
+    // 与 fixed 百分比的包含块一致，排除滚动条，避免像素/比例换算时漂移。
+    const viewport = document.compatMode === "BackCompat" ? document.body : document.documentElement;
+    return { width: Math.max(1, viewport?.clientWidth || window.innerWidth),
+      height: Math.max(1, viewport?.clientHeight || window.innerHeight) };
+  }
   function ensureState() {
     if (!handSortPanelState) {
       let saved = {};
       try { saved = JSON.parse(storage.getItem("xcHandSortFloatingPanel")) || {}; } catch {}
+      const { width, height } = getHandSortViewport();
+      const ratio = (value, pixels, fallback, size) => Number.isFinite(value) && value >= 0 && value <= 1
+        ? value : Math.max(0, Math.min(1, (Number.isFinite(pixels) ? pixels : fallback) / size));
       handSortPanelState = {
-        left: Number.isFinite(saved.left) ? saved.left : window.innerWidth - 350,
-        top: Number.isFinite(saved.top) ? saved.top : 80,
+        leftRatio: ratio(saved.leftRatio, saved.left, width - 350, width),
+        topRatio: ratio(saved.topRatio, saved.top, 80, height),
         hidden: saved.visible !== true,
         suitSelection: saved.suitSelection !== false,
         autoClearSuitSelection: saved.autoClearSuitSelection === true,
@@ -113,9 +122,13 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
   }
   function saveHandSortPanelPosition() {
     const state = handSortPanelState;
+    const { width, height } = getHandSortViewport();
     try {
       storage.setItem("xcHandSortFloatingPanel", JSON.stringify({
-        left: state.left, top: state.top, visible: !state.hidden,
+        leftRatio: state.leftRatio, topRatio: state.topRatio,
+        // 保留旧版可读的像素字段；新定位只以比例为准，临时夹边不改偏好。
+        left: state.leftRatio * width, top: state.topRatio * height,
+        visible: !state.hidden,
         suitSelection: state.suitSelection, orientation: state.orientation,
         autoClearSuitSelection: state.autoClearSuitSelection,
       }));
@@ -123,14 +136,21 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
       logHandSortPanel("position:save-error", { message: String(error.message || error) });
     }
   }
+  function getHandSortPanelBounds() {
+    const panel = handSortPanelState.panel;
+    const { width, height } = getHandSortViewport();
+    return { width, height,
+      maxLeft: Math.max(0, width - panel.offsetWidth - 8),
+      maxTop: Math.max(0, height - panel.offsetHeight - 8) };
+  }
   function positionHandSortPanel() {
     const state = handSortPanelState;
     if (!state?.panel?.isConnected) return;
-    if (state.hidden) return;
-    state.left = Math.max(0, Math.min(state.left, window.innerWidth - state.panel.offsetWidth - 8));
-    state.top = Math.max(0, Math.min(state.top, window.innerHeight - state.panel.offsetHeight - 8));
-    state.panel.style.left = state.left + "px";
-    state.panel.style.top = state.top + "px";
+    if (state.hidden || state.panel.style.display === "none") return;
+    const { width, height, maxLeft, maxTop } = getHandSortPanelBounds();
+    // 缩小窗口只限制当前显示位置；放大后仍按原比例恢复。
+    state.panel.style.left = Math.min(state.leftRatio * width, maxLeft) / width * 100 + "%";
+    state.panel.style.top = Math.min(state.topRatio * height, maxTop) / height * 100 + "%";
   }
   function applyHandSortPanelLayout() {
     const state = handSortPanelState;
@@ -449,14 +469,16 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
     let drag = null;
     panelScope.listen(panel, "pointerdown", (event) => {
       if (event.button !== 0 || event.target.closest("button,input,label")) return;
-      drag = { id: event.pointerId, x: event.clientX - state.left, y: event.clientY - state.top };
+      const rect = panel.getBoundingClientRect();
+      drag = { id: event.pointerId, x: event.clientX - rect.left, y: event.clientY - rect.top };
       panel.setPointerCapture(event.pointerId);
       event.preventDefault();
     });
     panelScope.listen(panel, "pointermove", (event) => {
       if (!drag || event.pointerId !== drag.id) return;
-      state.left = event.clientX - drag.x;
-      state.top = event.clientY - drag.y;
+      const { width, height, maxLeft, maxTop } = getHandSortPanelBounds();
+      state.leftRatio = Math.max(0, Math.min(event.clientX - drag.x, maxLeft)) / width;
+      state.topRatio = Math.max(0, Math.min(event.clientY - drag.y, maxTop)) / height;
       positionHandSortPanel();
     });
     function finishDrag() {

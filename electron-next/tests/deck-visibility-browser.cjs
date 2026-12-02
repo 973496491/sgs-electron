@@ -228,6 +228,100 @@ function browserChecks() {
     assert(root.getBoundingClientRect().height<=Math.floor(window.innerHeight*.7));
     const box=root.getBoundingClientRect();move(340-box.width,240-box.height);panel.scrollTop=0;
   });
+  check('dragging keeps the grab point with viewport scrollbars and browser scaling',()=>{
+    const frame=document.createElement('iframe');
+    frame.style.cssText='position:fixed;left:0;top:0;width:1000px;height:700px;border:0';
+    document.body.appendChild(frame);
+    const w=frame.contentWindow,d=frame.contentDocument;
+    d.open();d.write('<!doctype html><html><head></head><body></body></html>');d.close();
+    let feature;
+    try {
+      d.documentElement.style.cssText='overflow:scroll;scrollbar-gutter:stable';
+      const scrollbarStyle=d.createElement('style');
+      scrollbarStyle.textContent='::-webkit-scrollbar{width:24px;height:20px}';
+      d.head.appendChild(scrollbarStyle);
+      d.body.style.cssText='margin:0;height:2000px;width:2000px';
+      const storage={getItem:key=>key==='xcDeckVisibilityPosition'?JSON.stringify({leftRatio:0.5,topRatio:0.4}):null,setItem(){}};
+      feature=createDeckVisibilityPanel({window:w,document:d,storage,readCards:()=>[],renderKnownCard:()=>null});
+      feature.setVisible(true);feature.refresh(true);
+      const root=d.getElementById('deckEdgeUI');
+      assert(w.innerWidth>d.documentElement.clientWidth&&w.innerHeight>d.documentElement.clientHeight,'real viewport scrollbars reduce the percentage containing block');
+      for(const zoom of [1,1.25]){
+        d.body.style.zoom=String(zoom);feature.refresh(true);
+        const before=root.getBoundingClientRect(),x=before.left+20,y=before.top+20;
+        d.querySelector('.xc-deck-origin').dispatchEvent(new w.PointerEvent('pointerdown',{button:0,pointerId:1,clientX:x,clientY:y,bubbles:true}));
+        for(const [dx,dy] of [[50,30],[80,45],[-20,-15]]){
+          w.dispatchEvent(new w.PointerEvent('pointermove',{pointerId:1,clientX:x+dx,clientY:y+dy,cancelable:true}));
+          const after=root.getBoundingClientRect();
+          assert(Math.abs(after.left-before.left-dx)<1&&Math.abs(after.top-before.top-dy)<1,'grab point drifts with scrollbars at zoom '+zoom);
+        }
+        w.dispatchEvent(new w.PointerEvent('pointerup',{pointerId:1}));
+      }
+    } finally {feature?.dispose();frame.remove();}
+  });
+  check('percentage positions survive viewport changes, clipping, hidden regions and fresh instances',()=>{
+    const frame=document.createElement('iframe');
+    frame.style.cssText='position:fixed;left:0;top:0;width:1000px;height:700px;border:0';
+    document.body.appendChild(frame);
+    const w=frame.contentWindow,d=frame.contentDocument,values=new Map();
+    const storage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,value)};
+    let feature;
+    const getRoot=()=>d.getElementById('deckEdgeUI');
+    const rect=()=>getRoot().getBoundingClientRect();
+    const near=(actual,expected)=>Math.abs(actual-expected)<1;
+    const at=(left,top)=>near(rect().left,left)&&near(rect().top,top);
+    const mount=()=>{
+      feature?.dispose();
+      feature=createDeckVisibilityPanel({document:d,window:w,storage,readCards:()=>[],renderKnownCard:()=>null});
+      feature.setVisible(true);feature.refresh(true);
+    };
+    const resize=(width,height)=>{
+      frame.style.width=width+'px';frame.style.height=height+'px';
+      assert(w.innerWidth===width&&w.innerHeight===height,'actual iframe viewport dimensions');
+      w.dispatchEvent(new w.Event('resize'));
+    };
+    const dragTo=(left,top)=>{
+      const before=rect(),handle=d.querySelector('.xc-deck-origin');
+      handle.dispatchEvent(new w.PointerEvent('pointerdown',{button:0,pointerId:1,clientX:before.left+10,clientY:before.top+10,bubbles:true}));
+      w.dispatchEvent(new w.PointerEvent('pointermove',{pointerId:1,clientX:left+10,clientY:top+10,cancelable:true}));
+      w.dispatchEvent(new w.PointerEvent('pointerup',{pointerId:1}));
+    };
+    try {
+      mount();dragTo(500,350);
+      assert(at(500,350),'drag positions the shared top/bottom/discard overlay');
+      resize(800,560);assert(at(400,280),'both coordinates must scale with the viewport');
+      resize(1000,700);assert(at(500,350),'enlargement must restore the original position');
+      const position=JSON.parse(values.get('xcDeckVisibilityPosition'));
+      assert(position.leftRatio===0.5&&position.topRatio===0.5,'drag persists normalized position in its own key');
+      assert(getRoot().style.left.endsWith('%')&&getRoot().style.top.endsWith('%'),'fixed CSS uses percentages');
+      const preferred=values.get('xcDeckVisibilityPosition');
+      resize(320,180);assert(rect().left>=0&&rect().top>=0&&rect().right<=320&&rect().bottom<=180,'small viewport clips only the rendered position');
+      feature.setRegionVisible('bottom',false);feature.setLimits(8,9,10);feature.setVisible(false);
+      assert(values.get('xcDeckVisibilityPosition')===preferred,'clipping, settings and hiding do not replace preferred ratios');
+      resize(1000,700);feature.setVisible(true);
+      assert(at(500,350)&&!d.getElementById('deckBottomEdge'),'show restores position and independent region choices');
+      feature.reset();feature.refresh(true);assert(at(500,350),'scene DOM rebuild retains position');
+      resize(800,560);mount();assert(at(400,280),'fresh instance restores ratios at its current viewport size');
+      resize(320,180);
+      const before=rect(),dragLeft=Math.max(8,before.left-12),dragTop=Math.max(8,before.top-12);
+      dragTo(dragLeft,dragTop);
+      assert(at(dragLeft,dragTop),'dragging from a clipped position does not jump');
+      const moved=JSON.parse(values.get('xcDeckVisibilityPosition'));
+      resize(1000,700);assert(at(moved.leftRatio*1000,moved.topRatio*700),'later resizes use the new drag position');
+      const savedBeforeResize=values.get('xcDeckVisibilityPosition');
+      const grip=getRoot().querySelector('.xc-deck-resize');
+      grip.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));
+      resize(320,180);resize(1000,700);
+      assert(values.get('xcDeckVisibilityPosition')===savedBeforeResize,'panel resizing keeps preferred position ratios');
+      assert(at(moved.leftRatio*1000,moved.topRatio*700),'panel size changes do not replace its position');
+      feature.dispose();resize(800,560);
+      assert(!getRoot()&&values.get('xcDeckVisibilityPosition')===savedBeforeResize,'dispose removes resize effects and preserves preferences');
+      for(const saved of [{leftRatio:'0.5',topRatio:0.5},{leftRatio:0.5,topRatio:2},'malformed-json']){
+        values.set('xcDeckVisibilityPosition',typeof saved==='string'?saved:JSON.stringify(saved));
+        mount();assert(Number.isFinite(rect().left)&&rect().left>=0&&rect().right<=800,'invalid stored positions fall back safely');
+      }
+    } finally {feature?.dispose();frame.remove();}
+  });
   cards=cards.map((card,index)=>({...card,uncertain:index===0||index===2}));api.refresh(true);
   document.getElementById('result').textContent=JSON.stringify(results);
 }
