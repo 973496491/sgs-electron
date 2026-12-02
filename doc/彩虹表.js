@@ -33727,6 +33727,30 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "回滚三个最终开关检查会恢复强制拉起风险；回归检查关闭无面板、开启能输出、再开无旧日志、异步消息和场景重建不越过开关。不要回滚此前核心日志安全代理。"
     ]
   },
+  seatOverlayLifecycle: {
+    title: "明牌框框 / 平板油猴间歇失效（2026-12-02修复）",
+    verifiedAt: "2026-12-02",
+    sourceFile: "electron-next/resources/daxiaochao.user.js",
+    architectureSection: "明牌框框 / 平板油猴间歇失效",
+    searchKeywords: ["明牌框框", "平板油猴", "seatUISwitch", "getSeatUIs", "drawSeatUIs", "clearZoneMirrors", "补画", "有界恢复", "createSeatOverlayLifecycle", "syncNativeSeatOverlay", "restoreSeatZoneMirrors", "seatOverlay", "seat-overlay.cjs", "xcSeatID", "pageshow", "visibilitychange", "一帧即止", "零坐标", "_0x51611a", "dxc-seat-overlay-layout", "OnStageResize", "seat-overlay-audit-20261201"],
+    decodedIndexes: {
+      _0x871b: { 224: "seatUI", 264: "seatUIs", 305: "seatUISwitch", 173: "posY", 572: "posX", 628: "dxc-seat-overlay-layout" },
+      _0xe558: { 483: "posX", 503: "posY", 672: "seatUIs", 780: "seatUI", 802: "actualSeatID", 818: "sor" },
+      _0x3812: { 186: "posX", 746: "posY", 770: "fromUI", 801: "seatUIs", 1665: "nativeSeatRects" },
+      _0x3911: { 186: "seatUIs", 350: "update", 361: "draw", 441: "_renderZone", 517: "shoupai" }
+    },
+    chain: [
+      "2026-12-02当前修复：普通getSeatUIs保留座位，不再先清空；drawSeatUIs按actualSeatID+xcSeatID核对归属，创建后restoreSeatZoneMirrors重放当前Zone的手牌5/标记4，接受有限零坐标。_renderZone缺主面板时用脱离DOM的临时容器继续同步，牌/候选模型不改写。下方2026-12-01的清空/一帧缺口是修前基线。",
+      "seatOverlay=createSeatOverlayLifecycle只拥有job及hook/listener生命周期；依赖getScene/getRoot/isEnabled/sync/log，UI布局和Card/Zone状态归属不变。setProto/addFrame->start；layout/resize/orientationchange/pageshow/visibilitychange/seatUISwitch与原生右栏方法、scene/seatContainer.OnStageResize后置包装触发；一帧后250ms补试最多40次，至少5次且2次几何稳定才结束，同任务不重置预算。无新配置、常驻轮询或全局桥。",
+      "getSeatUIs(null)->reset暂停/取消，下一次普通座位入口才恢复；关闭开关/隐藏页停任务，重新开启/可见恢复。Exit->dispose解绑并协作卸载，只恢复本层仍持有的方法，后装包装器和旧回调隔离。新诊断经appendLocalSkinDebugLine([明牌框],false,debug)，无控制台输出。",
+      "seat-overlay.cjs真实模型+Chromium21项通过，修前共同5项中4失败1通过；可见牌fixture补齐4个相邻模块依赖后33项通过，牌堆30/暗取14/真实牌堆13/设置28/装配8/日志28/尺寸11/版本7通过。保留本次开始时工程1.0.20、实际脚本/油猴1.0.19及各自更新说明，仅同步本次增量；部署/备份见架构表，未物理平板或当前游戏实测。",
+      "globalConfig.seatUISwitch仅控制根seatUI显隐。initFrame->_0x188d85建根；laya.seatUIs->room.fromUI/update->room.draw->getSeatUIs->_0x2f68d6/drawSeatUIs维护UI.seatUIs及sorN/sN；牌关系仍归Card/Zone，Zone._renderZone->syncZoneMirrors->_0x3d63d6克隆。",
+      "已复现普通getSeatUIs先UI.seatUIs=[]、drawSeatUIs清副本并删sor1..8；后续建空框而不重放Zone。真实Card/Zone保留known[7]和主面板7，但座位副本为空，主动_renderZone才恢复。双座位只刷新一处时另一处仍空，开关显隐或定位不能补画；getSeatUIs(null)退出清理语义本身应保留。",
+      "setProto内t用pending合并一帧；原生或overlay座位为空直接返回，无晚到补试。只在layout事件/laya.seatUIs/五个右栏场景方法后触发；window resize另有500ms布局链，不能说完全没监听resize。构造原生数据晚于该帧时保持旧坐标，无挂起重试；重新触发t才恢复。",
+      "drawSeatUIs的posX&&posY排除了合法0坐标，新框x=0时不创建，改为非零并再次定位才创建。用户补充现场为整个明牌框消失或变空，与清理/补画缺口相符，但每次触发事件还待确认；不将高DPI、旋转或后台恢复直接写成已实测根因。",
+      "tmp/seat-overlay-audit-20261201/verify.cjs工程8组(真实模型1+Chromium7)、油猴7组复现通过；getSeatUIs/drawSeatUIs/定位三块与Roaming统一换行分别一致。既有visible-card-chain fixture缺shaCountDisplay，当前4过29失败，不当业务缺陷证据。仅调查记录，无源码/版本/交付/部署/asar变化；模块边界、原生快照及后续修复验收见架构表同名小节。"
+    ]
+  },
   visibleCardChain: {
     title: "获取可见牌 / 已知牌追踪与界面牌对象采集",
     verifiedAt: "2026-09-13",

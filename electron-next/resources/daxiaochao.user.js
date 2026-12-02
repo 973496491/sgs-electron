@@ -12631,7 +12631,6 @@
     const i = Number(null == n ? void 0 : n[t(1746)]) || 0;
     i > 0 ? Laya[t(435)][t(1369)](i, null, e) : e();
   }
-  const _0x51611a = { bound: !1, hookRequested: !1, pending: !1 };
   async function retry(n, t = 20, e = 500, i = () => {}) {
     const a = _0x47c207,
       r = await Promise[a(640)](n());
@@ -19170,130 +19169,11 @@
     eightPlayerGeneralPool.start();
     selectionRatings.start();
     const n = _0x47c207;
-    function t() {
-      const n = _0x3812;
-      if (_0x51611a[n(629)]) return;
-      _0x51611a[n(629)] = !0;
-      (window[n(1655)] || ((n) => setTimeout(n, 16)))(() => {
-        (_0x51611a[n(629)] = !1),
-          (function () {
-            var n, t, e;
-            const i = _0x3812,
-              a = laya[i(1322)],
-              r =
-                null == (n = null == a ? void 0 : a[i(1021)])
-                  ? void 0
-                  : n[i(801)];
-            if (
-              !(null == r ? void 0 : r[i(1199)]) ||
-              !(null == (t = UI[i(801)]) ? void 0 : t[i(1199)])
-            )
-              return !1;
-            const l = window[i(1101)] || 1,
-              o =
-                (null == SystemContext ? void 0 : SystemContext[i(1721)]) ||
-                UI[i(1112)] ||
-                1,
-              c = null == a ? void 0 : a[i(778)],
-              u = c
-                ? {
-                    x: ((c.x * o) | 0) / l,
-                    y: ((c.y * o) | 0) / l,
-                    width: ((c[i(982)] * o) | 0) / l,
-                    height: ((c[i(1690)] * o) | 0) / l,
-                  }
-                : null,
-              f = UI[i(747)],
-              x = Boolean(
-                (!f && u) ||
-                  (f && !u) ||
-                  (f &&
-                    u &&
-                    (f.x !== u.x ||
-                      f.y !== u.y ||
-                      f[i(982)] !== u[i(982)] ||
-                      f[i(1690)] !== u[i(1690)])),
-              );
-            (UI[i(747)] = u), (UI[i(1665)] = []);
-            const v = new Map(
-              r[i(884)]((n) => {
-                var t;
-                return [
-                  null == (t = null == n ? void 0 : n[i(447)])
-                    ? void 0
-                    : t[i(894)],
-                  n,
-                ];
-              })[i(1557)](([n, t]) => null != n && t),
-            );
-            let s = !1,
-              z = 0;
-            for (const d of UI[i(801)]) {
-              const n =
-                d[i(1200)] ??
-                (null ==
-                (e = room[i(801)][i(552)]((n) => n[i(380)] + 1 == d[i(1217)]))
-                  ? void 0
-                  : e[i(1200)]);
-              if (null == n || n == room[i(725)]) continue;
-              const t = v[i(868)](n);
-              if (!t) continue;
-              z++;
-              const a = ((t.x * o) | 0) / l,
-                r = (((t.y + t[i(1657)]) * o) | 0) / l,
-                c = (((t[i(1050)] + UI[i(1397)]) * o) | 0) / l,
-                u = ((t[i(1657)] * o) | 0) / l;
-              UI[i(1665)][i(1417)]({
-                seatID: n,
-                x: a,
-                y: ((t.y * o) | 0) / l,
-                width: c,
-                height: u,
-                right: a + c,
-                bottom: r,
-                DisplayLocation: t[i(1122)],
-              }),
-                (d[i(186)] !== a ||
-                  d[i(746)] !== r ||
-                  d[i(982)] !== c ||
-                  d[i(1122)] !== t[i(1122)]) &&
-                  ((d[i(186)] = a),
-                  (d[i(746)] = r),
-                  (d[i(982)] = c),
-                  (d[i(1122)] = t[i(1122)]),
-                  (s = !0));
-            }
-            !!z && (s && drawSeatUIs(), (s || x) && drawDeckEdgeUI());
-          })();
-      });
-    }
-    function e(n) {
-      const e = _0x3812,
-        i = null == n ? void 0 : n[e(738)];
-      if (!i) return !1;
-      let a = !1;
-      for (const r of [e(492), e(1612), e(1006), e(1194), e(658)])
-        a =
-          redefine(i, r, {
-            value: function () {
-              var n;
-              const i = e,
-                a =
-                  null == (n = this["__" + r])
-                    ? void 0
-                    : n[i(756)](this, arguments);
-              return t(), a;
-            },
-            configurable: !0,
-          }) || a;
-      return a && t(), a;
-    }
+    function t() { seatOverlay.request(); }
+    function e(scene) { seatOverlay.attach(scene); }
+    seatOverlay.start();
     installCustomQuickVoiceHooks(laya, redefine),
       (_0x51260d = createChatRoomLink(laya, wait, redefine)),
-      !_0x51611a[n(1060)] &&
-        ((_0x51611a[n(1060)] = !0), window[n(266)](n(888), t)),
-      !_0x51611a[n(379)] &&
-        ((_0x51611a[n(379)] = !0), wait(() => e(laya[n(1322)]), 200, 500)),
       redefine(laya, n(801), {
         value: function () {
           const i = n,
@@ -27386,13 +27266,15 @@
         );
       if (l) l[a(196)](a(307))[a(302)]((n) => n[a(188)]());
       else {
-        if (4 != o) return;
-        null == (i = document[a(403)](String(room[a(505)](c) + 1))) ||
-          i[a(368)](
-            a(579),
-            a(562) + r + a(508) + _0x20d6a4[a(357)][u] + a(258),
-          ),
-          (l = document[a(403)](r));
+        if (5 == o) l = document.createElement("div");
+        else if (4 == o) {
+          null == (i = document[a(403)](String(room[a(505)](c) + 1))) ||
+            i[a(368)](
+              a(579),
+              a(562) + r + a(508) + _0x20d6a4[a(357)][u] + a(258),
+            );
+          l = document[a(403)](r) || document.createElement("div");
+        } else return;
       }
       2 == o
         ? x[a(438)]((n, t) =>
@@ -29106,42 +28988,214 @@
       });
     });
   }, 500);
-  function drawSeatUIs() {
-    const n = _0xcbf83c,
-      t = document[n(655)](n(780)),
-      e = document[n(797)]();
-    for (let i of UI[n(672)])
-      if (i[n(503)] && i[n(483)] && typeof i[n(802)] !== n(786))
-        if (null == document[n(655)](n(818) + i[n(802)])) {
-          const t = document[n(801)](n(668));
-          (t[n(510)] = n(553)),
-            (t.id = n(818) + i[n(802)]),
-            (t[n(485)][n(628)] = i[n(503)] + "px"),
-            (t[n(485)][n(496)] = i[n(483)] + "px"),
-            (t[n(485)][n(729)] =
-              (i[n(729)] || (UI[n(759)] + UI[n(581)]) * UI[n(735)]) + "px");
-          const a = document[n(801)](n(668));
-          (a[n(510)] = n(487)),
-            a[n(648)][n(516)](n(680) + i[n(802)]),
-            (a.id = "s" + i[n(802)]),
-            t[n(494)](a),
-            e[n(494)](t);
-        } else {
-          const t = document[n(655)](n(818) + i[n(802)]);
-          (t[n(485)][n(628)] = i[n(503)] + "px"),
-            (t[n(485)][n(496)] = i[n(483)] + "px"),
-            (t[n(485)][n(729)] =
-              (i[n(729)] || (UI[n(759)] + UI[n(581)]) * UI[n(735)]) + "px");
-        }
-    if (0 === UI[n(672)][n(525)]) {
-      clearZoneMirrors();
-      for (let t = 1; t <= 8; t++) {
-        const e = document[n(655)](n(818) + t);
-        e && e[n(706)]();
+  // Owns only seat-overlay recovery jobs, native layout hooks and page listeners.
+  function createSeatOverlayLifecycle(options) {
+    const win = options.window, doc = options.document;
+    let active = false, suspended = false, job = null;
+    const hooks = [], removers = [];
+    function cancel() {
+      const previous = job;
+      job = null;
+      if (!previous) return;
+      if (previous.timer !== null) win.clearTimeout(previous.timer);
+      if (previous.frame !== null) {
+        if (previous.raf) win.cancelAnimationFrame(previous.frame);
+        else win.clearTimeout(previous.frame);
       }
     }
-    t[n(494)](e), drawDeckEdgeUI();
+    function hook(target, name) {
+      if (!target || typeof target[name] !== "function" ||
+          hooks.some(record => record.target === target && record.name === name)) return;
+      const descriptor = Object.getOwnPropertyDescriptor(target, name), original = target[name];
+      const record = { target, name, descriptor, enabled: true, wrapper: null };
+      record.wrapper = function (...args) {
+        const result = original.apply(this, args);
+        const scene = options.getScene();
+        if (active && record.enabled && (this === scene || this === scene?.seatContainer)) request();
+        return result;
+      };
+      try {
+        Object.defineProperty(target, name, { configurable: true, writable: true, value: record.wrapper });
+        hooks.push(record);
+      } catch (error) { options.log("挂钩跳过 " + name + "：" + String(error)); }
+    }
+    function attach(scene) {
+      if (!active || !scene) return;
+      const proto = Object.getPrototypeOf(scene);
+      for (const name of ["createRightView", "onRightPanelToggleClick", "hideRightPanel",
+        "showRightPanel", "relayoutForPanelToggle", "OnStageResize"]) hook(proto, name);
+      hook(scene.seatContainer && Object.getPrototypeOf(scene.seatContainer), "OnStageResize");
+    }
+    function run(current) {
+      if (job !== current) return;
+      current.frame = current.timer = null;
+      if (!active || suspended || doc.hidden || !options.isEnabled() ||
+          options.getScene() !== current.scene ||
+          (current.root && options.getRoot() !== current.root)) { cancel(); return; }
+      current.root ||= options.getRoot();
+      attach(current.scene);
+      let result;
+      try { result = options.sync(current.scene); }
+      catch (error) {
+        if (!current.reported) { current.reported = true; options.log("恢复失败：" + String(error)); }
+      }
+      if (job !== current) return;
+      current.attempts++;
+      current.stable = result?.ready && !result.changed ? current.stable + 1 : 0;
+      // Wait through a short settling period even if the first native snapshot is usable.
+      if (current.attempts >= 5 && current.stable >= 2) { cancel(); return; }
+      if (current.attempts >= 40) {
+        cancel();
+        if (!result?.ready) options.log("恢复等待结束：座位数据尚未就绪，等待下次场景或页面事件");
+        return;
+      }
+      current.timer = win.setTimeout(() => run(current), 250);
+    }
+    function request() {
+      if (!active || suspended || doc.hidden || !options.isEnabled()) { cancel(); return; }
+      const scene = options.getScene(), root = options.getRoot();
+      if (!scene) { cancel(); return; }
+      attach(scene);
+      if (job?.scene === scene && (!job.root || job.root === root)) return;
+      cancel();
+      const current = job = { scene, root, attempts: 0, stable: 0, reported: false,
+        frame: null, timer: null, raf: typeof win.requestAnimationFrame === "function" &&
+          typeof win.cancelAnimationFrame === "function" };
+      current.frame = current.raf ? win.requestAnimationFrame(() => run(current)) :
+        win.setTimeout(() => run(current), 16);
+    }
+    function listen(target, name, callback) {
+      target.addEventListener(name, callback);
+      removers.push(() => target.removeEventListener(name, callback));
+    }
+    return {
+      request, attach,
+      onSeatsReady() { suspended = false; },
+      reset() { suspended = true; cancel(); },
+      start() {
+        if (active) { request(); return; }
+        active = true; suspended = false;
+        for (const name of ["dxc-seat-overlay-layout", "resize", "orientationchange", "pageshow"])
+          listen(win, name, request);
+        listen(win, "pagehide", cancel);
+        listen(doc, "visibilitychange", request);
+        listen(win, "xc:config-change", event => {
+          if (event.detail?.property === "seatUISwitch") request();
+        });
+        request();
+      },
+      dispose() {
+        active = false; suspended = true; cancel();
+        removers.splice(0).forEach(remove => remove());
+        for (const record of hooks.splice(0).reverse()) {
+          record.enabled = false;
+          if (record.target[record.name] !== record.wrapper) continue;
+          if (record.descriptor) Object.defineProperty(record.target, record.name, record.descriptor);
+          else delete record.target[record.name];
+        }
+      },
+    };
   }
+  function syncNativeSeatOverlay(scene) {
+    if (!UI.seatUIs.length && room.sequence(room.myID).length) getSeatUIs();
+    const nativeSeats = scene?.seatContainer?.seatUIs;
+    if (!UI.seatUIs.length || !document.getElementById("seatUI"))
+      return { ready: false, changed: false };
+    if (!nativeSeats?.length) {
+      drawSeatUIs();
+      return { ready: false, changed: false };
+    }
+    const ratio = window.devicePixelRatio || 1;
+    const scale = (typeof SystemContext !== "undefined" && SystemContext?.gameScale) || UI.scale || 1;
+    const round = scene.gameRoundInfo;
+    const rect = round ? { x: ((round.x * scale) | 0) / ratio, y: ((round.y * scale) | 0) / ratio,
+      width: ((round.width * scale) | 0) / ratio, height: ((round.height * scale) | 0) / ratio } : null;
+    const roundChanged = JSON.stringify(UI.gameRoundRect) !== JSON.stringify(rect);
+    UI.gameRoundRect = rect;
+    UI.nativeSeatRects = [];
+    const bySeat = new Map(nativeSeats.filter(ui => ui && !ui.destroyed && ui.seat)
+      .map(ui => [String(ui.seat.index), ui]));
+    let expected = 0, found = 0, changed = false;
+    for (const entry of UI.seatUIs) {
+      if (entry.seatID == null || entry.seatID == room.myID) continue;
+      expected++;
+      const ui = bySeat.get(String(entry.seatID));
+      if (!ui || ![ui.x, ui.y, ui.ScaledWidth, ui.ScaledHeight].every(Number.isFinite) ||
+          ui.ScaledWidth <= 0 || ui.ScaledHeight <= 0) continue;
+      found++;
+      const x = ((ui.x * scale) | 0) / ratio;
+      const y = (((ui.y + ui.ScaledHeight) * scale) | 0) / ratio;
+      const width = (((ui.ScaledWidth + UI.paddingRight) * scale) | 0) / ratio;
+      const height = ((ui.ScaledHeight * scale) | 0) / ratio;
+      UI.nativeSeatRects.push({ seatID: entry.seatID, x, y: ((ui.y * scale) | 0) / ratio,
+        width, height, right: x + width, bottom: y, DisplayLocation: ui.DisplayLocation });
+      if (entry.posX !== x || entry.posY !== y || entry.width !== width ||
+          entry.DisplayLocation !== ui.DisplayLocation) {
+        Object.assign(entry, { posX: x, posY: y, width, DisplayLocation: ui.DisplayLocation });
+        changed = true;
+      }
+    }
+    // Also repair missing DOM when native geometry has not changed.
+    drawSeatUIs();
+    return { ready: found === expected, changed: changed || roundChanged };
+  }
+  const seatOverlay = createSeatOverlayLifecycle({
+    window, document,
+    getScene: () => laya.gamescene,
+    getRoot: () => document.getElementById("seatUI"),
+    isEnabled: () => !!globalConfig.seatUISwitch,
+    sync: syncNativeSeatOverlay,
+    log: text => appendLocalSkinDebugLine("[明牌框] " + text, false, "debug"),
+  });
+  function restoreSeatZoneMirrors(seatIDs) {
+    if (isNaN(Card.key)) return;
+    const seats = new Set(seatIDs.map(String));
+    for (const zoneID of Object.keys(Zone.obj)) {
+      const [zone, seat] = zoneID.split("-");
+      if ((zone !== "5" && zone !== "4") || !seats.has(seat)) continue;
+      try { Zone._renderZone(zoneID); }
+      catch (error) { appendLocalSkinDebugLine("[明牌框] 补画失败 " + zoneID + "：" + String(error), false, "debug"); }
+    }
+  }
+
+  function drawSeatUIs() {
+    const root = document.getElementById("seatUI");
+    if (!UI.seatUIs.length) {
+      clearZoneMirrors();
+      root?.querySelectorAll(":scope>.sorderContainer").forEach(node => node.remove());
+      drawDeckEdgeUI();
+      return;
+    }
+    if (!root) return;
+    const identities = new Map(UI.seatUIs.map(entry => ["sor" + entry.actualSeatID, String(entry.seatID)]));
+    for (const node of root.querySelectorAll(":scope>.sorderContainer")) {
+      if (!identities.has(node.id) || node.dataset.xcSeatID !== identities.get(node.id)) node.remove();
+    }
+    const created = [];
+    for (const entry of UI.seatUIs) {
+      if (!Number.isFinite(entry.posX) || !Number.isFinite(entry.posY) ||
+          !Number.isFinite(entry.actualSeatID)) continue;
+      let node = document.getElementById("sor" + entry.actualSeatID);
+      if (!node) {
+        node = document.createElement("div");
+        node.className = "sorderContainer";
+        node.id = "sor" + entry.actualSeatID;
+        node.dataset.xcSeatID = String(entry.seatID);
+        const body = document.createElement("div");
+        body.className = "sorder-body sNo" + entry.actualSeatID;
+        body.id = "s" + entry.actualSeatID;
+        node.appendChild(body);
+        root.appendChild(node);
+        created.push(entry.seatID);
+      }
+      node.style.top = entry.posY + "px";
+      node.style.left = entry.posX + "px";
+      node.style.width = (entry.width || (UI.unscaledWidth + UI.paddingRight) * UI.scale) + "px";
+    }
+    if (created.length) restoreSeatZoneMirrors(created);
+    drawDeckEdgeUI();
+  }
+
   window[_0xcbf83c(700)](_0xcbf83c(520), _0x4c35e5);
   const _0x173ab5 = {
     TITLE: { color: _0xcbf83c(615), fontSize: 20, bold: !0 },
@@ -31793,6 +31847,7 @@
   }
   function Exit() {
     systemContextCompatibility.stop();
+    seatOverlay.dispose();
     mainPanelDragBinding?.dispose();
     mainPanelDragBinding = null;
     shaCountDisplay.dispose();
@@ -32804,12 +32859,20 @@
   }
   function getSeatUIs(n) {
     const t = _0x41a3d0;
-    if (((UI[t(264)] = []), drawSeatUIs(), null === n)) return;
+    if (null === n) {
+      seatOverlay.reset();
+      UI.seatUIs = [];
+      drawSeatUIs();
+      return;
+    }
+    seatOverlay.onSeatsReady();
+    const previous = new Map(UI.seatUIs.map(entry => [entry.seatID, entry]));
     window.__xcTenYearNative?.onSeatReady?.();
     selfGeneralNameVertical.request();
     shaCountDisplay.onSceneReady("seat-ready");
     let e = room[t(180)](room[t(486)]);
     (UI[t(264)] = e[t(140)]((n) => ({
+      ...previous.get(n),
       actualSeatID: room[t(429)](n) + 1,
       seatID: n,
     }))),
@@ -33164,6 +33227,7 @@
     installSkinEffectBlocker();
     if (typeof window.__xcInstallSkinEffectButton === "function")
       window.__xcInstallSkinEffectButton();
+    seatOverlay.start();
     deckVisibilityPanel.mountControls();
     quanYuDisplay.mountControls();
     cardMarkStack.start();
