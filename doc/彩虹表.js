@@ -33737,7 +33737,7 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     verifiedAt: "2026-12-02",
     sourceFile: "electron-next/resources/daxiaochao.user.js",
     architectureSection: "明牌框框 / 平板油猴间歇失效",
-    searchKeywords: ["明牌框框", "平板油猴", "seatUISwitch", "getSeatUIs", "drawSeatUIs", "clearZoneMirrors", "补画", "有界恢复", "createSeatOverlayLifecycle", "syncNativeSeatOverlay", "restoreSeatZoneMirrors", "seatOverlay", "seat-overlay.cjs", "xcSeatID", "pageshow", "visibilitychange", "一帧即止", "零坐标", "_0x51611a", "dxc-seat-overlay-layout", "OnStageResize", "seat-overlay-audit-20261201"],
+    searchKeywords: ["明牌框框", "平板油猴", "seatUISwitch", "getSeatUIs", "drawSeatUIs", "clearZoneMirrors", "补画", "有界恢复", "createSeatOverlayLifecycle", "syncNativeSeatOverlay", "restoreSeatZoneMirrors", "seatOverlay", "seat-overlay.cjs", "xcSeatID", "pageshow", "visibilitychange", "一帧即止", "零坐标", "_0x51611a", "dxc-seat-overlay-layout", "OnStageResize", "seat-overlay-audit-20261201", "明牌框日志", "seat-overlay-20261202-log-v1", "xc:seat-overlay-diagnose", "createSeatOverlayDiagnostics", "readSeatOverlaySnapshot", "traceSeatOverlay", "known-with-empty-mirror", "mirror:write", "job:timeout"],
     decodedIndexes: {
       _0x871b: { 224: "seatUI", 264: "seatUIs", 305: "seatUISwitch", 173: "posY", 572: "posX", 628: "dxc-seat-overlay-layout" },
       _0xe558: { 483: "posX", 503: "posY", 672: "seatUIs", 780: "seatUI", 802: "actualSeatID", 818: "sor" },
@@ -33745,6 +33745,8 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       _0x3911: { 186: "seatUIs", 350: "update", 361: "draw", 441: "_renderZone", 517: "shoupai" }
     },
     chain: [
+      "2026-12-02追加日志：用户仍反馈失效，本轮只取证。createSeatOverlayDiagnostics/readSeatOverlaySnapshot/traceSeatOverlay经原桥固定[明牌框]/false/debug，API可关；打开调试派发xc:seat-overlay-diagnose并只读inspect，标记seat-overlay-20261202-log-v1。字段含模型/主副面板key、原生座位、DOM样式/连接/归属/矩形/祖先、场景与任务身份、viewport/DPR/UA及issues；刷新/清理短栈、补画/缺目标、恢复来源/首轮/完成/超时/取消均有节点日志。",
+      "只在开启调试时安装root及body/html有限节点观察器，外部删框/隐藏/换根和内容变化有dom快照，重复DOM状态去重，不轮询。关闭或Exit解绑、旧代回调拒绝，关闭不序列化/缓存/自动开窗；取证错误不阻断业务。29项明牌框（21+8诊断）、29项日志分区、33项可见牌、10项显隐通过；现场仍待平板日志，不认定再修复。操作与部署见架构表及debug窗口文档，无新增decoder索引。",
       "2026-12-02当前修复：普通getSeatUIs保留座位，不再先清空；drawSeatUIs按actualSeatID+xcSeatID核对归属，创建后restoreSeatZoneMirrors重放当前Zone的手牌5/标记4，接受有限零坐标。_renderZone缺主面板时用脱离DOM的临时容器继续同步，牌/候选模型不改写。下方2026-12-01的清空/一帧缺口是修前基线。",
       "seatOverlay=createSeatOverlayLifecycle只拥有job及hook/listener生命周期；依赖getScene/getRoot/isEnabled/sync/log，UI布局和Card/Zone状态归属不变。setProto/addFrame->start；layout/resize/orientationchange/pageshow/visibilitychange/seatUISwitch与原生右栏方法、scene/seatContainer.OnStageResize后置包装触发；一帧后250ms补试最多40次，至少5次且2次几何稳定才结束，同任务不重置预算。无新配置、常驻轮询或全局桥。",
       "getSeatUIs(null)->reset暂停/取消，下一次普通座位入口才恢复；关闭开关/隐藏页停任务，重新开启/可见恢复。Exit->dispose解绑并协作卸载，只恢复本层仍持有的方法，后装包装器和旧回调隔离。新诊断经appendLocalSkinDebugLine([明牌框],false,debug)，无控制台输出。",

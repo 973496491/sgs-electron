@@ -341,5 +341,28 @@ test('sha-count late debug snapshot and missing-core fallback print in the norma
   assert(!h.run(`getLocalSkinDebugState().panelBody.textContent.includes('[出杀次数] inspect:unavailable')`));
   assert(!h.run(`/出杀次数/.test(getLocalSkinDebugState().responseBody.textContent)`));
 });
+test('seat overlay inspection uses the normal log with API printing off and does not replay closed history', h => {
+  h.run(`const seatListeners=new Map();
+    globalThis.CustomEvent=class {constructor(type,init){this.type=type;this.detail=init.detail;}};
+    globalThis.addEventListener=(type,fn)=>seatListeners.set(type,fn);
+    globalThis.removeEventListener=(type,fn)=>{if(seatListeners.get(type)===fn)seatListeners.delete(type);};
+    globalThis.dispatchEvent=event=>seatListeners.get(event.type)?.(event);
+    ${slice('  function createSeatOverlayDiagnostics(', '  function readSeatOverlaySnapshot(')}
+    ${slice('  function setDebugSwitchState(', '  function insertDebugButton(')}
+    globalThis.seatSnapshotReads=0;
+    globalThis.seatDiagnostics=createSeatOverlayDiagnostics({window,document,getRoot:()=>null,
+      isEnabled:()=>!!window.XC.isDebug,snapshot:()=>{seatSnapshotReads++;return {probe:'seat-snapshot-current'};},
+      log:appendLocalSkinDebugLine});
+    seatDiagnostics.mount();setApi(false);XC.isDebug=false;
+    seatDiagnostics.report('closed',()=>{throw Error('closed history read');},true);
+    openDebugFromButton({checked:true});drain();`);
+  assert.equal(h.run('seatSnapshotReads'),1);
+  assert(h.run(`/明牌框.*inspect.*seat-snapshot-current/.test(getLocalSkinDebugState().panelBody.textContent)`));
+  assert(!h.run(`/明牌框/.test(getLocalSkinDebugState().responseBody.textContent)`));
+  assert(!h.run(`getLocalSkinDebugState().panelBody.textContent.includes('[明牌框] inspect:unavailable')`));
+  assert(!h.run(`getLocalSkinDebugState().panelBody.textContent.includes('closed history')`));
+  h.run('openDebugFromButton({checked:false});seatDiagnostics.report("closed-again",{},true);');
+  assert.equal(h.run('seatSnapshotReads'),1);
+});
 process.stdout.write(`${passed} passed, ${failed} failed\n`);
 process.exitCode = failed ? 1 : 0;

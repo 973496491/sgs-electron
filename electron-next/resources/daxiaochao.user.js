@@ -28932,6 +28932,9 @@
     markerText: a = "",
   }) {
     const r = _0xcbf83c;
+    if (t === 4 || t === 5) traceSeatOverlay("mirror:write", () => ({ zone: n, target: "s" + e,
+      present: !!document.getElementById("s" + e), count: i.length,
+      keys: i.slice(0, 32).map(node => node.dataset.key) }), false, "mirror:" + n);
     if (1 == t || 2 == t) {
       return void drawDeckEdgeUI();
     }
@@ -28958,6 +28961,7 @@
     }
   }
   function clearZoneMirrors() {
+    traceSeatOverlay("mirror:clear-all", () => ({ caller: new Error().stack?.split("\n").slice(2, 6) }), true);
     const n = _0xcbf83c;
     deckVisibilityPanel.reset();
       document[n(657)](n(676))[n(734)](_0x2ae8f3),
@@ -28993,6 +28997,10 @@
     const win = options.window, doc = options.document;
     let active = false, suspended = false, job = null;
     const hooks = [], removers = [];
+    let nextJobID = 0;
+    function trace(event, fields, snapshot = false) {
+      try { options.trace?.(event, fields, snapshot); } catch (_) {}
+    }
     function cancel() {
       const previous = job;
       job = null;
@@ -29031,7 +29039,12 @@
       current.frame = current.timer = null;
       if (!active || suspended || doc.hidden || !options.isEnabled() ||
           options.getScene() !== current.scene ||
-          (current.root && options.getRoot() !== current.root)) { cancel(); return; }
+          (current.root && options.getRoot() !== current.root)) {
+        trace("job:cancel", () => ({ job: current.id, attempts: current.attempts, hidden: doc.hidden, suspended,
+          enabled: options.isEnabled(), sceneChanged: options.getScene() !== current.scene,
+          rootChanged: !!current.root && options.getRoot() !== current.root }), true);
+        cancel(); return;
+      }
       current.root ||= options.getRoot();
       attach(current.scene);
       let result;
@@ -29041,24 +29054,32 @@
       }
       if (job !== current) return;
       current.attempts++;
+      if (current.attempts === 1) trace("job:first", () => ({ job: current.id, source: current.source, result }), true);
       current.stable = result?.ready && !result.changed ? current.stable + 1 : 0;
       // Wait through a short settling period even if the first native snapshot is usable.
-      if (current.attempts >= 5 && current.stable >= 2) { cancel(); return; }
+      if (current.attempts >= 5 && current.stable >= 2) {
+        trace("job:ready", { job: current.id, attempts: current.attempts, stable: current.stable }, true);
+        cancel(); return;
+      }
       if (current.attempts >= 40) {
+        trace("job:timeout", { job: current.id, attempts: current.attempts, result }, true);
         cancel();
         if (!result?.ready) options.log("恢复等待结束：座位数据尚未就绪，等待下次场景或页面事件");
         return;
       }
       current.timer = win.setTimeout(() => run(current), 250);
     }
-    function request() {
+    function request(event) {
+      const source = typeof event === "string" ? event : event?.type || "native-or-start";
+      trace("recover:request", () => ({ source, persisted: event?.persisted, active, suspended,
+        hidden: doc.hidden, enabled: options.isEnabled(), pending: !!job }));
       if (!active || suspended || doc.hidden || !options.isEnabled()) { cancel(); return; }
       const scene = options.getScene(), root = options.getRoot();
       if (!scene) { cancel(); return; }
       attach(scene);
       if (job?.scene === scene && (!job.root || job.root === root)) return;
       cancel();
-      const current = job = { scene, root, attempts: 0, stable: 0, reported: false,
+      const current = job = { id: ++nextJobID, source, scene, root, attempts: 0, stable: 0, reported: false,
         frame: null, timer: null, raf: typeof win.requestAnimationFrame === "function" &&
           typeof win.cancelAnimationFrame === "function" };
       current.frame = current.raf ? win.requestAnimationFrame(() => run(current)) :
@@ -29070,9 +29091,18 @@
     }
     return {
       request, attach,
+      describe(identity = () => null) {
+        return { active, suspended, job: job ? { id: job.id, source: job.source, attempts: job.attempts,
+          stable: job.stable, frame: job.frame !== null, timer: job.timer !== null,
+          scene: identity(job.scene), root: identity(job.root) } : null,
+          hooks: hooks.map(record => ({ target: identity(record.target), method: record.name,
+            enabled: record.enabled, owned: record.target[record.name] === record.wrapper })) };
+      },
       onSeatsReady() { suspended = false; },
-      reset() { suspended = true; cancel(); },
+      reset() { trace("lifecycle:reset", {}, true); suspended = true; cancel(); },
       start() {
+        options.diagnostics?.mount();
+        trace("lifecycle:start", { alreadyActive: active });
         if (active) { request(); return; }
         active = true; suspended = false;
         for (const name of ["dxc-seat-overlay-layout", "resize", "orientationchange", "pageshow"])
@@ -29085,6 +29115,8 @@
         request();
       },
       dispose() {
+        trace("lifecycle:dispose", {}, true);
+        options.diagnostics?.dispose();
         active = false; suspended = true; cancel();
         removers.splice(0).forEach(remove => remove());
         for (const record of hooks.splice(0).reverse()) {
@@ -29096,14 +29128,176 @@
       },
     };
   }
+  // Read-only diagnostics: no repairs, protocol hooks, polling or closed-debug history.
+  function createSeatOverlayDiagnostics(options) {
+    const win = options.window, doc = options.document;
+    const build = "seat-overlay-20261202-log-v1", eventName = "xc:seat-overlay-diagnose";
+    let mounted = false, seq = 0, nextID = 0, generation = 0, watchedRoot = null;
+    let rootObserver = null, bodyObserver = null, domSignature = "";
+    const identities = new WeakMap(), signatures = new Map();
+    const enabled = () => !!options.isEnabled();
+    function identity(value) {
+      if (!value || (typeof value !== "object" && typeof value !== "function")) return null;
+      if (!identities.has(value)) identities.set(value, ++nextID);
+      return identities.get(value);
+    }
+    function stopWatching() {
+      generation++;
+      rootObserver?.disconnect(); bodyObserver?.disconnect();
+      rootObserver = bodyObserver = watchedRoot = null;
+      domSignature = "";
+      signatures.clear();
+    }
+    function watch() {
+      if (!mounted || !enabled() || typeof win.MutationObserver !== "function" || !doc.body) return;
+      if (!bodyObserver) {
+        const token = generation;
+        bodyObserver = new win.MutationObserver(records => {
+          if (!mounted || token !== generation || !enabled()) return;
+          const current = options.getRoot();
+          if (current !== watchedRoot) {
+            const previous = identity(watchedRoot);
+            bindRoot(current);
+            report("dom:root-changed", { previous, current: identity(current) }, true);
+          } else if (records.some(record => record.type === "attributes" ||
+              [...record.addedNodes, ...record.removedNodes].includes(watchedRoot))) {
+            report("dom:ancestor-changed", {}, true, "ancestor");
+          }
+        });
+        bodyObserver.observe(doc.body, { childList: true, attributes: true, attributeFilter: ["style", "class", "hidden"] });
+        bodyObserver.observe(doc.documentElement, { attributes: true, attributeFilter: ["style", "class", "hidden"] });
+      }
+      if (options.getRoot() !== watchedRoot) bindRoot(options.getRoot());
+    }
+    function bindRoot(root) {
+      rootObserver?.disconnect(); rootObserver = null; watchedRoot = root;
+      if (!root) return;
+      const token = generation;
+      rootObserver = new win.MutationObserver(records => {
+        if (!mounted || token !== generation || root !== watchedRoot || !enabled()) return;
+        let state;
+        try { state = options.snapshot(identity); }
+        catch (error) { report("dom:snapshot-error", { error: String(error) }); return; }
+        const signature = JSON.stringify([state.root, state.ancestors, state.seats, state.page.hidden]);
+        if (signature === domSignature) return;
+        domSignature = signature;
+        report("dom:changed", () => ({ records: records.slice(0, 12).map(record => ({
+          type: record.type, target: record.target.id || record.target.className,
+          attribute: record.attributeName, added: record.addedNodes.length, removed: record.removedNodes.length,
+        })) }), state);
+      });
+      rootObserver.observe(root, { subtree: true, childList: true, attributes: true,
+        attributeFilter: ["style", "class", "hidden"] });
+    }
+    function report(event, fields, snapshot = false, dedupeKey) {
+      if (!enabled()) { stopWatching(); return; }
+      try {
+        watch();
+        const detail = typeof fields === "function" ? fields() : fields;
+        const state = snapshot === true ? options.snapshot(identity) : snapshot || undefined;
+        const value = JSON.stringify({ ...detail, state });
+        if (dedupeKey && signatures.get(dedupeKey) === value) return;
+        if (dedupeKey) {
+          if (signatures.size >= 64) signatures.delete(signatures.keys().next().value);
+          signatures.set(dedupeKey, value);
+        }
+        options.log("[明牌框] #" + (++seq) + " " + event + " " +
+          JSON.stringify({ build, ...detail, state }), false, "debug");
+      } catch (error) {
+        try { options.log("[明牌框] diagnostic:error " + String(error).slice(0, 400), false, "debug"); }
+        catch (_) {}
+      }
+    }
+    function inspect(event) {
+      if (event.detail) event.detail.handled = true;
+      if (event.detail?.stop || !enabled()) { stopWatching(); return; }
+      signatures.clear();
+      report("inspect", { source: event.detail?.source || "manual" }, true);
+    }
+    return {
+      report,
+      mount() { if (!mounted) { mounted = true; win.addEventListener(eventName, inspect); } },
+      dispose() { mounted = false; stopWatching(); win.removeEventListener(eventName, inspect); },
+    };
+  }
+  function readSeatOverlaySnapshot(identity) {
+    const root = document.getElementById("seatUI"), scene = laya.gamescene;
+    const rect = node => {
+      if (!node) return null;
+      const value = node.getBoundingClientRect();
+      return { x: value.x, y: value.y, width: value.width, height: value.height };
+    };
+    const nodeState = node => {
+      if (!node) return null;
+      const style = window.getComputedStyle(node);
+      return { id: node.id, token: identity(node), connected: node.isConnected, hidden: node.hidden,
+        display: style.display, visibility: style.visibility, opacity: style.opacity,
+        position: style.position, transform: style.transform, zIndex: style.zIndex,
+        overflow: style.overflow, maxHeight: style.maxHeight, rect: rect(node) };
+    };
+    const keys = node => node ? [...node.querySelectorAll(".shoupai")].map(card => card.dataset.key).slice(0, 32) : [];
+    const issues = [];
+    if (!root) issues.push("root-missing");
+    if (!scene) issues.push("scene-missing");
+    if (!UI.seatUIs.length) issues.push("overlay-seats-empty");
+    const rootState = nodeState(root);
+    if (rootState && (rootState.display === "none" || rootState.visibility !== "visible" || Number(rootState.opacity) === 0))
+      issues.push("root-hidden");
+    const native = scene?.seatContainer?.seatUIs || [];
+    const seats = UI.seatUIs.map(entry => {
+      const frame = document.getElementById("sor" + entry.actualSeatID);
+      const body = document.getElementById("s" + entry.actualSeatID);
+      const cards = Zone.obj["5-" + entry.seatID] || [];
+      const known = cards.filter(card => card.key > 0).map(card => card.id);
+      const mirrorKeys = keys(body), own = entry.seatID == room.myID;
+      if (!own && !frame) issues.push("seat-" + entry.seatID + ":frame-missing");
+      if (!own && known.length && !mirrorKeys.length) issues.push("seat-" + entry.seatID + ":known-with-empty-mirror");
+      const box = rect(frame);
+      if (box && (box.x + box.width < 0 || box.y + box.height < 0 || box.x >= window.innerWidth || box.y >= window.innerHeight))
+        issues.push("seat-" + entry.seatID + ":offscreen");
+      const ui = native.find(item => item?.seat?.index == entry.seatID);
+      return { seatID: entry.seatID, actualSeatID: entry.actualSeatID, x: entry.posX, y: entry.posY,
+        width: entry.width, owner: frame?.dataset.xcSeatID, frame: nodeState(frame), body: nodeState(body),
+        mirrorKeys, mainKeys: keys(document.getElementById(String(room.getOrder(entry.seatID) + 1))),
+        model: { count: cards.length, known: known.slice(0, 32), slots: cards.slice(0, 32).map(card => [card.id, card.key]),
+          markerZones: Object.keys(Zone.obj).filter(key => key.startsWith("4-" + entry.seatID + "-")) },
+        native: ui ? { token: identity(ui), x: ui.x, y: ui.y, width: ui.ScaledWidth, height: ui.ScaledHeight,
+          destroyed: ui.destroyed, visible: ui.visible, displayLocation: ui.DisplayLocation } : null };
+    });
+    const ancestors = [];
+    for (let parent = root?.parentElement; parent && ancestors.length < 4; parent = parent.parentElement)
+      ancestors.push(nodeState(parent));
+    return { issues, switch: !!globalConfig.seatUISwitch, initialized: !isNaN(Card.key),
+      page: { hidden: document.hidden, visibility: document.visibilityState, viewport: [window.innerWidth, window.innerHeight],
+        dpr: window.devicePixelRatio, visualViewport: window.visualViewport ? { width: window.visualViewport.width,
+          height: window.visualViewport.height, scale: window.visualViewport.scale,
+          offsetLeft: window.visualViewport.offsetLeft, offsetTop: window.visualViewport.offsetTop } : null,
+        userAgent: window.navigator?.userAgent?.slice(0, 240) },
+      scene: { token: identity(scene), name: scene?.SceneName, container: identity(scene?.seatContainer), nativeCount: native.length },
+      room: { myID: room.myID, size: room.size, order: room.sequence(room.myID) },
+      game: { started: game.isGameStart, passed: game.isPassed, turn: game.turn, round: game.round, phase: game.phase },
+      scale: { ui: UI.scale, width: UI.width, height: UI.height,
+        system: typeof SystemContext === "undefined" ? null : [SystemContext.gameWidth, SystemContext.gameHeight, SystemContext.gameScale] },
+      lifecycle: seatOverlay.describe(identity), root: rootState, ancestors, seats };
+  }
+  const seatOverlayDiagnostics = createSeatOverlayDiagnostics({ window, document,
+    isEnabled: () => !!window.XC?.isDebug,
+    getRoot: () => document.getElementById("seatUI"), snapshot: readSeatOverlaySnapshot,
+    log: (text, force, channel) => appendLocalSkinDebugLine(text, force, channel),
+  });
+  seatOverlayDiagnostics.mount();
+  function traceSeatOverlay(event, fields, snapshot = false, dedupeKey) {
+    try { seatOverlayDiagnostics.report(event, fields, snapshot, dedupeKey); } catch (_) {}
+  }
+
   function syncNativeSeatOverlay(scene) {
     if (!UI.seatUIs.length && room.sequence(room.myID).length) getSeatUIs();
     const nativeSeats = scene?.seatContainer?.seatUIs;
     if (!UI.seatUIs.length || !document.getElementById("seatUI"))
-      return { ready: false, changed: false };
+      return { ready: false, changed: false, reason: !UI.seatUIs.length ? "overlay-seats-empty" : "root-missing" };
     if (!nativeSeats?.length) {
       drawSeatUIs();
-      return { ready: false, changed: false };
+      return { ready: false, changed: false, reason: "native-seats-empty" };
     }
     const ratio = window.devicePixelRatio || 1;
     const scale = (typeof SystemContext !== "undefined" && SystemContext?.gameScale) || UI.scale || 1;
@@ -29137,44 +29331,58 @@
     }
     // Also repair missing DOM when native geometry has not changed.
     drawSeatUIs();
-    return { ready: found === expected, changed: changed || roundChanged };
+    return { ready: found === expected, changed: changed || roundChanged, expected, found,
+      reason: found === expected ? "ready" : "native-seat-or-size-unavailable" };
   }
   const seatOverlay = createSeatOverlayLifecycle({
     window, document,
     getScene: () => laya.gamescene,
     getRoot: () => document.getElementById("seatUI"),
     isEnabled: () => !!globalConfig.seatUISwitch,
-    sync: syncNativeSeatOverlay,
+    sync: syncNativeSeatOverlay, diagnostics: seatOverlayDiagnostics, trace: traceSeatOverlay,
     log: text => appendLocalSkinDebugLine("[明牌框] " + text, false, "debug"),
   });
   function restoreSeatZoneMirrors(seatIDs) {
+    traceSeatOverlay("replay:start", () => ({ seats: seatIDs, initialized: !isNaN(Card.key) }));
     if (isNaN(Card.key)) return;
     const seats = new Set(seatIDs.map(String));
     for (const zoneID of Object.keys(Zone.obj)) {
       const [zone, seat] = zoneID.split("-");
       if ((zone !== "5" && zone !== "4") || !seats.has(seat)) continue;
-      try { Zone._renderZone(zoneID); }
-      catch (error) { appendLocalSkinDebugLine("[明牌框] 补画失败 " + zoneID + "：" + String(error), false, "debug"); }
+      try { Zone._renderZone(zoneID); traceSeatOverlay("replay:zone", { zone: zoneID }); }
+      catch (error) {
+        traceSeatOverlay("replay:error", { zone: zoneID, error: String(error.stack || error).slice(0, 1200) }, true);
+        appendLocalSkinDebugLine("[明牌框] 补画失败 " + zoneID + "：" + String(error), false, "debug");
+      }
     }
   }
 
   function drawSeatUIs() {
     const root = document.getElementById("seatUI");
     if (!UI.seatUIs.length) {
+      traceSeatOverlay("draw:clear", {}, true);
       clearZoneMirrors();
       root?.querySelectorAll(":scope>.sorderContainer").forEach(node => node.remove());
       drawDeckEdgeUI();
       return;
     }
-    if (!root) return;
+    if (!root) { traceSeatOverlay("draw:skip", { reason: "root-missing" }, true, "draw:root-missing"); return; }
     const identities = new Map(UI.seatUIs.map(entry => ["sor" + entry.actualSeatID, String(entry.seatID)]));
     for (const node of root.querySelectorAll(":scope>.sorderContainer")) {
-      if (!identities.has(node.id) || node.dataset.xcSeatID !== identities.get(node.id)) node.remove();
+      if (!identities.has(node.id) || node.dataset.xcSeatID !== identities.get(node.id)) {
+        traceSeatOverlay("draw:remove", () => ({ id: node.id, owner: node.dataset.xcSeatID,
+          expected: identities.get(node.id) }));
+        node.remove();
+      }
     }
     const created = [];
     for (const entry of UI.seatUIs) {
       if (!Number.isFinite(entry.posX) || !Number.isFinite(entry.posY) ||
-          !Number.isFinite(entry.actualSeatID)) continue;
+          !Number.isFinite(entry.actualSeatID)) {
+        traceSeatOverlay("draw:skip", () => ({ reason: "invalid-position", seat: entry.seatID,
+          actualSeatID: entry.actualSeatID, x: entry.posX, y: entry.posY }), false, "draw:position:" + entry.seatID);
+        continue;
+      }
       let node = document.getElementById("sor" + entry.actualSeatID);
       if (!node) {
         node = document.createElement("div");
@@ -29192,7 +29400,11 @@
       node.style.left = entry.posX + "px";
       node.style.width = (entry.width || (UI.unscaledWidth + UI.paddingRight) * UI.scale) + "px";
     }
-    if (created.length) restoreSeatZoneMirrors(created);
+    if (created.length) {
+      traceSeatOverlay("draw:created", { seats: created });
+      restoreSeatZoneMirrors(created);
+      traceSeatOverlay("draw:replayed", { seats: created }, true);
+    }
     drawDeckEdgeUI();
   }
 
@@ -32859,6 +33071,8 @@
   }
   function getSeatUIs(n) {
     const t = _0x41a3d0;
+    traceSeatOverlay("seats:refresh", () => ({ clear: n === null,
+      caller: new Error().stack?.split("\n").slice(2, 6) }), true);
     if (null === n) {
       seatOverlay.reset();
       UI.seatUIs = [];
@@ -38849,6 +39063,9 @@
 
   function closeLocalSkinDebugPanel() {
     try {
+      window.dispatchEvent(new CustomEvent("xc:seat-overlay-diagnose", { detail: { source: "debug-close", stop: true } }));
+    } catch (_) {}
+    try {
       var state = getLocalSkinDebugState();
       stopLocalSkinDebugDumpWorker();
       clearLocalSkinDebugPendingChunks();
@@ -40602,6 +40819,10 @@
       window.dispatchEvent(new CustomEvent("xc:eight-player-general-pool-diagnose", { detail: poolRequest }));
       if (!poolRequest.handled)
         appendLocalSkinDebugLine("[八人将池] inspect:unavailable core-diagnostics-not-started", false, "debug");
+      const seatOverlayRequest = { source: "debug-open", handled: false };
+      window.dispatchEvent(new CustomEvent("xc:seat-overlay-diagnose", { detail: seatOverlayRequest }));
+      if (!seatOverlayRequest.handled)
+        appendLocalSkinDebugLine("[明牌框] inspect:unavailable core-diagnostics-not-started", false, "debug");
       const shaCountRequest = { source: "debug-open", handled: false };
       window.dispatchEvent(new CustomEvent("xc:sha-count-diagnose", { detail: shaCountRequest }));
       if (!shaCountRequest.handled)

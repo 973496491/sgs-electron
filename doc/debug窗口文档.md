@@ -1,5 +1,16 @@
 # debug 窗口文档
 
+## 2026-12-02：平板明牌框间歇消失诊断
+
+- 平板替换本次`三国杀打小抄-油猴.user.js`后刷新游戏，在小抄设置开启“打开调试”，保持“接口打印”关闭即可。先看到`[明牌框] #序号 inspect`及`build:"seat-overlay-20261202-log-v1"`，再正常进入对局复现；消失/变空后先复制“调试日志”页，尽量保留失效前后的整段。若首次没开调试，失效后打开也会读取当时快照；不能回放关闭期间事件。
+- `openDebugFromButton -> xc:seat-overlay-diagnose -> seatOverlayDiagnostics`只读即时状态，不调用布局/补画/重试；核心未接通则正常日志明确`inspect:unavailable`。重新开调试也会输出新快照，构建标记不修改脚本版本号。
+- `[明牌框]`统一经既有`appendLocalSkinDebugLine(text,false,'debug')`与核心日志桥进入普通页。`seats:refresh/mirror:clear-all`含短调用栈；`draw:skip/remove/created/replayed/replay:*`区分坐标缺失、换属和补画；`mirror:write`记录当前区域、目标是否存在、绘制数量与最多32个已处理牌key；`recover:request/job:first/ready/timeout/cancel/lifecycle:*`记录触发来源、任务ID、首轮等待原因、次数与取消门槛。不输出协议原文或周期心跳。
+- `state`包含开关/场景/任务与挂钩归属、房间座位顺序/局内阶段、模型手牌及标记区、主面板/座位副本key、原生座位尺寸、DOM连接/归属/矩形、计算后display/visibility/opacity/overflow/transform、祖先状态、UA/viewport/DPR/visualViewport。对象token用私有WeakMap区分复用；牌列表每区最多32项，同时保留总数，不读账户凭据。`issues`可检索`root-missing/root-hidden/overlay-seats-empty/known-with-empty-mirror/frame-missing/offscreen`，它们是当前观察，不直接认定根因。
+- 仅调试开启后安装根节点和body/html有限节点的MutationObserver，外部删除/换根、祖先样式或框内容/样式变化写`dom:*`快照；不观察全页面subtree、不轮询，重复相同DOM状态去重。关闭调试或Exit解绑；旧代回调失效，关闭时不序列化/缓存/新建日志DOM，不自动开调试。取证失败隔离，不中断原生/记牌/布局。
+- `seat-overlay.cjs`原21项加8项诊断为29项，覆盖只读快照、关闭零取证、外部隐藏/移除、缺目标、清理来源、超时、观察器停止和取证异常；日志分区29项、原可见牌33项、调试显隐10项通过。未取得本轮平板实战日志，未追加业务修复；部署与Git边界见架构表明牌框节。
+
+检索：明牌框日志、seat-overlay-20261202-log-v1、xc:seat-overlay-diagnose、seatOverlayDiagnostics、readSeatOverlaySnapshot、mirror:write、known-with-empty-mirror、dom:root-changed、job:timeout。
+
 ## 2026-11-29：八人组队将池按钮未显示诊断
 
 - **2026-11-30 00:24后：经理字段为空阻止开窗**：用户已见click:received且所有场景门槛正确，click:skip中matching-page为0/undefined。经理字段不是普通开始页必填，原生SceneData只在teamID分支设置；实际该页onTrueMkReq明确固定156/3。现增加第五候选native-page-target：真实当前BaRenSFScene及实际原生方法完整结构同时匹配，才使用此已核实页面目标，原生将池资格仍保留。快照nativePageTarget含matched/目标/最多180字signature；只读源码，不执行匹配方法或查询。35项模拟通过，修前复现该日志状态不能开窗；修后实际开窗仍待重载验证。
