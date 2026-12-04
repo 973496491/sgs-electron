@@ -1,8 +1,10 @@
 // Browser DOM + actual archived OL methods; all game sends are intercepted.
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), vm = require('node:vm');
 const assert = require('node:assert/strict'), { execFileSync } = require('node:child_process');
-const source = fs.readFileSync(path.join(__dirname, '../resources/daxiaochao.user.js'), 'utf8').replace(/\r\n/g, '\n');
+const sourcePath = process.env.XC_XUSHAO_SCRIPT || path.join(__dirname, '../resources/daxiaochao.user.js');
+const source = fs.readFileSync(sourcePath, 'utf8').replace(/\r\n/g, '\n');
 const fixture = require('./fixtures/xushao-native-20261110.json');
+const meritFixture = require('./fixtures/xushao-merits-20261205.json');
 const start = source.indexOf('  function D() {'), end = source.indexOf('    ];', start);
 const strings = vm.runInNewContext(source.slice(source.indexOf('[', start), end + 5));
 const alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/', standard = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -13,6 +15,29 @@ assert(source.includes('xuShaoAssist.start();\n    xuShaoAssist.mount();'));
 assert(source.includes('xuShaoAssist.dispose();'));
 const manifest = require('../release-files.json');
 for (const file of ['src/adapters/xushao-client.js', 'src/features/xushao-assist.js']) assert(manifest.files.some(row => row.source === 'electron-next/' + file));
+// Execute the real decoded-config publication and host wiring, including late XC availability.
+const publishStart = source.indexOf('(Object[l(177)](w, {');
+const publishEnd = source.indexOf('              }),', publishStart);
+assert(publishStart > 0 && publishEnd > publishStart);
+const publication = source.slice(publishStart + 1, publishEnd + '              })'.length);
+const scope = { Object, l: id => id === 177 ? 'assign' : '', w: {},
+  c: { 'cha_spellextend.sgs': { XSPJ: meritFixture.entries } }, window: {}, document: {}, localStorage: {}, laya: {}, Laya: {},
+  createXuShaoAssist: options => options, createXuShaoClient: options => options };
+for (const name of ['L$1','D$1','x$1','M$1','I$1','A$1','h$1','p','j$1','U$1','S$1','b$1','Z$1','N$1','H$1','K','J$1','O','V$1']) scope[name] = {};
+scope.M$1 = Object.fromEntries(Object.entries(meritFixture.names).map(([id, name]) => [id, { name }]));
+vm.createContext(scope);
+const hostStart = source.indexOf('  const xuShaoAssist = createXuShaoAssist({');
+const hostEnd = source.indexOf('  // BEGIN GENERATED MODULE: hand-cards-client', hostStart);
+assert(hostStart > 0 && hostEnd > hostStart);
+vm.runInContext(source.slice(hostStart, hostEnd) + ';globalThis.wiring=xuShaoAssist.client;', scope);
+assert.equal(scope.wiring.getMerits(), undefined);
+vm.runInContext(publication, scope); scope.window.XC = { initMap: scope.w };
+assert.equal(scope.wiring.getMerits(), meritFixture.entries);
+assert.equal(scope.wiring.getSpellName(7017), '宴戏');
+scope.c['cha_spellextend.sgs'] = { XSPJ: [] }; vm.runInContext(publication, scope);
+assert.equal(scope.wiring.getMerits(), scope.c['cha_spellextend.sgs'].XSPJ);
+delete scope.c['cha_spellextend.sgs']; vm.runInContext(publication, scope);
+assert.equal(scope.wiring.getMerits(), undefined);
 function browserTest() {
   let count = 0;
   const check = (name, fn) => { fn(); count++; results.push(name); };
@@ -39,7 +64,8 @@ function browserTest() {
     }
     now = end;
   }
-  const entries = fixture.entries;
+  const entries = [...new Map(fixture.entries.concat(meritFixture.entries).map(row => [row.id, row])).values()];
+  let liveMerits = null, spellNames = {};
   const AW = { I: () => ({ GetGameSpellsExtendsVoByIdDif: () => ({ Str: fixture.background }),
     GetPingJianDataById: id => entries.find(row => row.id === id),
     GetPingJianDatas: () => ({ breakForEach(fn) { for (const row of entries) if (fn(0, row)) break; } }) }) };
@@ -78,7 +104,8 @@ function browserTest() {
   }
   const manager = { WindowInstanceDict: { get: () => board } };
   const laya = { get gamescene() { return scene; }, class: name => ({ WindowManager: manager, GameContext: context })[name], win: () => board };
-  const client = createClient({ getLaya: () => laya, getEngine: () => ({ Point: class { constructor(x, y) { this.x = x; this.y = y; } }, stage: { width: 1000, height: 700 } }), document });
+  const client = createClient({ getLaya: () => laya, getEngine: () => ({ Point: class { constructor(x, y) { this.x = x; this.y = y; } }, stage: { width: 1000, height: 700 } }), document,
+    getMerits: () => liveMerits, getSpellName: id => spellNames[id] });
   const saved = new Map(), storage = { getItem: key => saved.get(key) || null, setItem: (key, value) => saved.set(key, value) };
   const dragListeners = new Set();
   clock.addEventListener = (type, fn, options) => { dragListeners.add(fn); window.addEventListener(type, fn, options); };
@@ -395,6 +422,67 @@ function browserTest() {
     board.items[5] = cell(5); old.Hide = true; equal(old.topTxt.visible, false);
     client.clearEggs(); equal(board.items[5].topTxt.visible, true);
   });
+  function meritBoard(row, vertical = false) {
+    const result = makeBoard();
+    result.firstIds = [];
+    result.initDatas(123, [1, 0, (row.name.length - 1) * (vertical ? 6 : 1), row.id, 0, 0]);
+    result.items = Array.from({ length: 36 }, (_, index) => cell(index));
+    result.items[0].UpdateUI(4);
+    return result;
+  }
+  check('fallback recognizes every current official merit in native horizontal and vertical boards', () => {
+    for (const row of meritFixture.entries) for (const vertical of [false, true]) {
+      board = meritBoard(row, vertical);
+      const rows = client.combinations(client.read());
+      equal(rows.map(item => [item.arcId, item.text, item.spell, item.name, item.direction]),
+        [[row.id, row.name, row.spell, meritFixture.names[row.spell], vertical ? '纵向' : '横向']]);
+    }
+  });
+  check('live official table recognizes all current merits and honors current spell names', () => {
+    liveMerits = meritFixture.entries; spellNames = meritFixture.names;
+    for (const row of meritFixture.entries) {
+      board = meritBoard(row);
+      equal(client.combinations(client.read()).map(item => [item.arcId, item.name]), [[row.id, spellNames[row.spell]]]);
+    }
+  });
+  check('live table removals release obsolete hints and their colors', () => {
+    liveMerits = null; board = makeBoard();
+    client.highlight(client.read(), client.combinations(client.read()));
+    assert(board.items[5].topTxt.color !== '#665973');
+    liveMerits = meritFixture.entries;
+    const rows = client.combinations(client.read()); equal(rows.map(row => row.arcId), [190]);
+    client.highlight(client.read(), rows); equal(board.items[5].topTxt.color, '#665973');
+  });
+  const future = { id: 900001, name: '未来战功', spell: 950001 };
+  entries.push(future);
+  check('late official data adds a previously unknown merit without recreating the adapter', () => {
+    liveMerits = null; board = meritBoard(future); equal(client.combinations(client.read()).length, 0);
+    liveMerits = [future];
+    equal(client.combinations(client.read()).map(row => [row.arcId, row.name]), [[future.id, '技能' + future.spell]]);
+    spellNames = { [future.spell]: '未来技能' };
+    equal(client.combinations(client.read())[0].name, '未来技能');
+  });
+  check('live reload and empty tables are authoritative without stale fallback matches', () => {
+    liveMerits = []; equal(client.combinations(client.read()).length, 0);
+    liveMerits = [{ ...future, name: '替换战功' }]; equal(client.combinations(client.read()).length, 0);
+    liveMerits = [future]; equal(client.combinations(client.read()).length, 1);
+    liveMerits = [null, {}, { id: -1, name: '未来战功', spell: future.spell }]; equal(client.combinations(client.read()).length, 0);
+  });
+  check('future merits keep matching rules, completed exclusions and read-only behavior', () => {
+    liveMerits = [future]; board = meritBoard(future);
+    board.WordsStr[0] = '来'; board.WordsStr[1] = '未'; equal(client.combinations(client.read()).length, 1);
+    board.matchedIds = [0]; equal(client.combinations(client.read()).length, 0);
+    board.matchedIds = []; board.gridSkillIdArr[0] = 1; equal(client.combinations(client.read()).length, 0);
+    equal(sends.length, 0);
+  });
+  check('polling refreshes future hint text and colors and clears them when the table is removed', () => {
+    board = meritBoard(future); liveMerits = [future]; feature.start(); setToggle(true); advance(200);
+    assert(panel().textContent.includes('未来技能') && panel().textContent.includes('未来战功'));
+    equal(board.items[0].topTxt.color, client.combinations(client.read())[0].color);
+    liveMerits = []; advance(200); assert(panel().textContent.includes('当前没有可连线组合'));
+    equal(board.items[0].topTxt.color, '#60C5FF'); equal(sends.length, 0);
+    feature.dispose(); liveMerits = null; spellNames = {};
+  });
   board = makeBoard();
   check('failed storage write still permits disabling and cleanup', () => {
     feature.start(); setToggle(true); storage.setItem = () => { throw Error('disk full'); }; setToggle(false);
@@ -409,11 +497,12 @@ assert(browser);
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xc-xushao-test-')), file = path.join(dir, 'test.html');
 const html = template.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/url\([^)]*\)/g, 'none').replace(/\bsrc="https?:[^"]*"/g, '');
 const preview = process.argv.includes('--preview');
-const js = 'const preview=' + preview + ';const fixture=' + JSON.stringify(fixture) + ';const createClient=' + require('../src/adapters/xushao-client').toString() + ';const createFeature=' + require('../src/features/xushao-assist').toString() + ';' + layout + '(' + browserTest.toString() + ')();';
+const clientPath = process.env.XC_XUSHAO_CLIENT || path.join(__dirname, '../src/adapters/xushao-client');
+const js = 'const preview=' + preview + ';const fixture=' + JSON.stringify(fixture) + ';const meritFixture=' + JSON.stringify(meritFixture) + ';const createClient=' + require(clientPath).toString() + ';const createFeature=' + require('../src/features/xushao-assist').toString() + ';' + layout + '(' + browserTest.toString() + ')();';
 fs.writeFileSync(file, '<!doctype html><meta charset="utf-8"><canvas width="1000" height="700" style="position:fixed;inset:0;width:1000px;height:700px;pointer-events:none"></canvas><div id="iframe-source">' + html + '</div><pre id="xcXuShaoTestResult">PENDING</pre><script>try{' + js.replace(/<\/script/gi, '<\\/script') + '}catch(e){document.getElementById("xcXuShaoTestResult").textContent=JSON.stringify({error:e.stack})}</script>');
 const output = execFileSync(browser, ['--headless', '--disable-gpu', '--no-sandbox', '--no-first-run', '--disable-background-networking', '--virtual-time-budget=1000', '--window-size=1100,900', '--user-data-dir=' + path.join(dir, 'profile'), ...(preview ? ['--screenshot=' + path.join(dir, 'preview.png')] : []), '--dump-dom', 'file:///' + file.replace(/\\/g, '/')], { encoding: 'utf8', windowsHide: true, timeout: 30000, maxBuffer: 8e6, stdio: ['ignore', 'pipe', 'pipe'] });
 fs.writeFileSync(path.join(dir, 'dom.html'), output);
 const match = output.match(/<pre id="xcXuShaoTestResult">([^<]+)<\/pre>/); assert(match, 'result missing: ' + dir);
 const result = JSON.parse(match[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'));
 assert(result.passed, JSON.stringify(result) + ' artifacts: ' + dir);
-process.stdout.write('PASS ' + result.passed + ' Xu Shao native/browser checks\nArtifacts: ' + dir + '\n');
+process.stdout.write('PASS config publication/host wiring + ' + result.passed + ' Xu Shao native/browser checks\nArtifacts: ' + dir + '\n');

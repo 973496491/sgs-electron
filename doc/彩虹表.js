@@ -32945,6 +32945,20 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "用户反馈读秒文字太细，同一onUpdate文字链追加labelBold=true -> 原生setter写textField.bold；字号17、项目红#ff4d4f及条尾右侧6px布局沿用，无新状态/配置/任务。既有17项专项增加bold断言，语法/装配通过，字重观感待游戏页面重载验收；回退此赋值即可。检索：出牌读秒加粗、labelBold、textField.bold。"
     ]
   },
+  gameClientInitialization: {
+    title: "主面板可用但明牌框/卡牌标签共同失效：公共游戏适配初始化",
+    verifiedAt: "2026-12-03",
+    sourceFile: "electron-next/resources/daxiaochao.user.js",
+    searchKeywords: ["主面板还在", "小抄启动", "公共初始化", "gameClientInitialization", "createGameClientInitialization", "xc:client-initialization-diagnose", "coreReady", "seatsReady", "markBound", "mainRegistered", "hooks-pending", "limit290", "异步未完成", "SKILL_CHANGE", "game-client-initialization.cjs"],
+    decodedIndexes: { _0x3812: { 597: "init", 1700: "_gamescene", 1380: "limit", 801: "seatUIs", 526: "mark", 1170: "SKILL_CHANGE", 359: "SelfSeatUi", 661: "cardContainer", 281: "cardUis", 869: "buttonBar", 1212: "btns", 245: "skillItems", 1345: "spellSelector", 1523: "AddCardTag", 1621: "traceArea" } },
+    chain: [
+      "用户确认主面板和调试可操作，说明至少界面链执行；共享游戏适配可能未完成。旧laya.init先缓存_gamescene且忽略_0x1a2190异步结果，随后缓存早退；seatUIs在mark绑定前limit--，中途异常后会跳过后段。真实方法故障注入旧共同4项中3失败，不据此确认用户现场唯一断点。",
+      "createGameClientInitialization独占完成确认、当前scene/seatContainer/traceArea/控件/mark引用、hookJob代次、唯一自有SKILL_CHANGE及固定阶段/错误状态。init须异步hook完成才markCoreReady，seatUIs全部完成后markSeatsReady并limit--；失败false可重试，数组/控件/traceArea变化失效。原_0x1a2190标签包装器及顺机/弹雀/炁原调用逐字保留。",
+      "有效原生入局的seatOverlay.sync->ensure补公共适配，needsIdentity包含公共ready，复用40次250ms有界任务及自然事件，不新轮询、不全量重跑setProto/login/注入。laya.reset/Exit.dispose释放本层订阅/诊断及旧代；addFrame.mount恢复。只按caller+handler解绑，不清外部监听，不改配置/牌模型/对局标志/版本。",
+      "openDebugFromButton->xc:client-initialization-diagnose只读typed debug快照，API可关；pipeline为Init/panel/login/setProto/main固定阶段，health有mainRegistered和依赖摘要，coreReady/seatsReady/hooks/markBound/控件/lastError分辨缓存误完成/异步/控件失败。login/setProto/main错误记录，空main结果不错误注册；关闭不序列化/缓存日志。",
+      "公共真实init/seatUIs/mark18项，座位40、可见牌34、日志30、显隐10、尺寸11、心幽13、标记51、装配8/版本7及语法过；标签回归实际写入ui.AddCardTag。物理平板仍待inspect日志确认；详细职责/入口/部署/回退见架构表同名节，原生链文档见牌面标记链路。"
+    ]
+  },
   systemContextStartupCompatibility: {
     title: "小抄无法加载：SystemContext导出缺失与启动兼容",
     verifiedAt: "2026-11-18",
@@ -33014,12 +33028,14 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     ]
   },
   xuShaoPingJianBoard: {
-    title: "许劭世论 / 评鉴：6×6文字连线棋盘（仅调查）",
-    verifiedAt: "2026-11-13",
+    title: "许劭世论 / 评鉴：6×6文字连线棋盘与辅助词库",
+    verifiedAt: "2026-12-05",
     docFile: "doc/代码架构表.md；doc/sanguosha.md",
     searchKeywords: ["许劭", "世论", "评鉴", "棋盘", "濯名", "757", "3911", "3912", "ShiLun", "PingJianWindow", "XSPJ", "WordsStr", "gridSkillIdArr", "OPT_PINGJIAN_DATAS", "108016", "棋盘操作可行性", "可连技能识别", "横竖限定", "干扰鸡蛋", "eggHideSps", "eggHideEffs", "clearEggs"],
     decodedIndexes: {},
     chain: [
+      "2026-12-05新增战功同步：原79条固定lexicon漏项；最新普通Config XSPJ为62条，新增20/移除37，示例109年轻有为→872制衡、307恃才傲物→236散谣、812文明皇后→7017宴戏、95纠结之心→699仁德、1465涓流汇海→4016心幽、1033狂谋谬算→3275失路、822景献皇后→7026才媛。该数量只属本次快照。原生3911/3912配置核对，协议链沿原调查，无新增decoder索引。",
+      "当前词库链：loadConfig_w(k)在既有Object.assign(w)保留c[cha_spellextend.sgs].XSPJ为xuShaoMerits；XC.initMap.xuShaoMerits及spellDict[id].name经显式getMerits/getSpellName注入adapter。meritSource/meritIndex按表引用缓存技能ID+字符计数索引，实时数组含空表完全替换兜底，晚到/重载由原200ms启用期轮询拾取；配置缺失用旧79+新20并集99条，仍按实际棋盘过滤。无新请求/解密/技能或协议写入，初始化/清理沿旧功能。发布与宿主实际执行、56项原生/Chrome、8项装配及7项版本检查通过；修前109空候选已复现，未实战。完整62条fixture为tests/fixtures/xushao-merits-20261205.json，部署以架构表最新记录为准。",
       "最新实现为只读提示：设置许劭辅助xcXuShaoToggle仍在自动签到前，移除方式选择/等待时间/保存弹窗/齿轮，开关只显示/隐藏当前横竖组合；旧mode=auto/delay配置被忽略，不再存在自动分支。历史原生连线研究不代表运行功能仍调用提交。",
       "xushao-client导出read/combinations/bounds及视觉highlight/clearHighlights和hideEggs/clearEggs，删除connect及动作签名/校验API；xushao-assist拥有enabled/position偏好、自有DOM、200ms启用期轮询和generation，addFrame.start/mount、Exit.dispose，显式注入闭包laya/Laya及原调试桥。路径和发布映射不变。",
       "xcXuShaoDragHandle标题拖动自有提示面板，window捕获阶段pointermove/up/cancel+blur有明确清理；3px门槛/四边8px夹住，结束存position，刷新/换棋盘/重开保留。34项Chrome+真实原生棋盘/格子UI检查及零提交/旧auto偏好/拖动生命周期通过，未实战。详见架构表最新实施节。",
@@ -33741,10 +33757,13 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     decodedIndexes: {
       _0x871b: { 224: "seatUI", 264: "seatUIs", 305: "seatUISwitch", 173: "posY", 572: "posX", 628: "dxc-seat-overlay-layout" },
       _0xe558: { 483: "posX", 503: "posY", 672: "seatUIs", 780: "seatUI", 802: "actualSeatID", 818: "sor" },
-      _0x3812: { 186: "posX", 746: "posY", 770: "fromUI", 801: "seatUIs", 1665: "nativeSeatRects" },
+      _0x3812: { 186: "posX", 746: "posY", 770: "fromUI", 801: "seatUIs", 1665: "nativeSeatRects", 894: "index", 1491: "fixedViewId", 577: "isHide", 620: "Country", 1087: "figure", 1708: "playerInfo", 910: "ClientId", 896: "IsNormalRobot" },
       _0x3911: { 186: "seatUIs", 350: "update", 361: "draw", 441: "_renderZone", 517: "shoupai" }
     },
     chain: [
+      "2026-12-02卡顿恢复当前实现：readSeatOverlayEntry只读当前真实场景，须Manager/manager.IsGameOver明确false、本人index以及唯一有效index/fixedViewId；暂停任务连续两次相同签名才恢复。缺room映射经原room.fromUI/room.draw/getSeatUIs补齐，保留Card/Zone及game.started/passed，不依赖traceArea、不发请求/选牌。原生/页面事件及logic->seatOverlay.onMessage的阶段/入局/重连/移牌仅在暂停或缺身份时唤醒，预算合并/40次/超时停，后续自然事件再试；结束/未知/缺身份不强行重建，读错误安全返回。nativeEntry快照、entry:resume/room-restored/ended/error定位阶段。",
+      "卡顿恢复回归：真实room/Card/Zone+Chromium39项，修前相同38项为34过4失败；可见牌34、牌堆32、暗取14、日志29、显隐10、装配8及语法通过。已测八座位空room暂停恢复、晚到/消息重唤醒、真结束/确认间结束、本人旋转、不改牌模型及全局对局标志，物理平板仍待验收。部署和回退见架构表，不新增decoder生成表/版本/发布路径。",
+      "2026-12-02 22:20用户现场（修前核查）：卡顿入局后无框，正常加载有框。nativeCount8/TableGameScene与可见根seatUI均已就绪，但room.order[]、myID/size未输出、overlay seats[]、startedfalse/passedtrue、active true/suspended true/job null。直接阻塞为小抄身份/座位初始化未恢复且局后暂停挡住request；旧原生resize不解暂停，单解暂停也不能从空room.sequence恢复身份。真实工厂/适配器4项复现见tmp/seat-overlay-stalled-entry-20261202。本段缺入局/清理前事件及native Manager.IsGameOver，不能唯一确定最早结束消息或超时时长；后续按上条增加原生有效入局恢复。",
       "2026-12-02追加日志：用户仍反馈失效，本轮只取证。createSeatOverlayDiagnostics/readSeatOverlaySnapshot/traceSeatOverlay经原桥固定[明牌框]/false/debug，API可关；打开调试派发xc:seat-overlay-diagnose并只读inspect，标记seat-overlay-20261202-log-v1。字段含模型/主副面板key、原生座位、DOM样式/连接/归属/矩形/祖先、场景与任务身份、viewport/DPR/UA及issues；刷新/清理短栈、补画/缺目标、恢复来源/首轮/完成/超时/取消均有节点日志。",
       "只在开启调试时安装root及body/html有限节点观察器，外部删框/隐藏/换根和内容变化有dom快照，重复DOM状态去重，不轮询。关闭或Exit解绑、旧代回调拒绝，关闭不序列化/缓存/自动开窗；取证错误不阻断业务。29项明牌框（21+8诊断）、29项日志分区、33项可见牌、10项显隐通过；现场仍待平板日志，不认定再修复。操作与部署见架构表及debug窗口文档，无新增decoder索引。",
       "2026-12-02当前修复：普通getSeatUIs保留座位，不再先清空；drawSeatUIs按actualSeatID+xcSeatID核对归属，创建后restoreSeatZoneMirrors重放当前Zone的手牌5/标记4，接受有限零坐标。_renderZone缺主面板时用脱离DOM的临时容器继续同步，牌/候选模型不改写。下方2026-12-01的清空/一帧缺口是修前基线。",

@@ -1,7 +1,8 @@
 // OL PingJianWindow adapter. Reads the live window; never constructs a game window.
-module.exports = function createXuShaoClient({ getLaya, getEngine, document }) {
-  // Verified ordinary Config.sgs, 2026-11-13. Each tuple: XSPJ.id, name, spell, skill name.
-  const lexicon = [[110,"年轻的贤君",872,"制衡"],[760,"江表之力牧",921,"魄袭"],[190,"高贵的名门",102,"乱击"],[497,"街亭之殇",236,"散谣"],[284,"曹魏的谋主",423,"奇策"],[1023,"慨然永怀",3266,"观骨"],[720,"虎豹骑首",3691,"缮甲"],[682,"北地枪王",830,"雄乱"],[1014,"双剑化龙",3253,"剑合"],[1205,"乱世谋焚",3510,"焚城"],[862,"洞悉先机者",3190,"乱武"],[1192,"瀚海鲸波",3503,"平端"],[931,"勒格诗惹",3107,"蛮王"],[1382,"坚朴的忠相",3672,"募讨"],[1457,"火神的祝佑",4009,"刃掣"],[592,"螳臂当车",280,"鼓舌"],[1392,"利刃风骑",3804,"整兵"],[1375,"以时进讨",3772,"平讨"],[1364,"帷幄擎炬",3750,"迁附"],[1245,"一战天下定",3564,"西向"],[1098,"社稷之器",3352,"蓄发"],[961,"朗朗日月",3157,"清议"],[940,"鬼斧神工",11003,"神工"],[1149,"相机而动",3408,"离论"],[851,"花俏蛮娇",9010,"蛮嗣"],[1398,"天阶登志",3822,"移势"],[1468,"雅量之魁英",4025,"醉锋"],[1046,"中才之相",3328,"晏如"],[1246,"踌躇的孤雁",3566,"逐北"],[1229,"地载十六州",4023,"采风"],[1288,"万夫之勇",3622,"轮战"],[1252,"良平之奇",3574,"完策"],[1416,"伊侍佐佑",3854,"择行"],[1344,"狂才傲世",3707,"狂狷"],[620,"社稷的先驱",377,"筹策"],[90,"早终的先知",52,"遗计"],[412,"治世之能臣",717,"奸雄"],[235,"天下归心",310,"归心"],[354,"法不容情",445,"御策"],[1059,"机捷谈笑",3321,"惶汗"],[1225,"委蛇两端",3539,"恇守"],[204,"霸业继承者",106,"放逐"],[1256,"无愆垣下",3581,"临节"],[181,"驱虎吞狼",93,"节命"],[923,"慧眼识君",3098,"烈节"],[1177,"神通妙算",3492,"称象"],[557,"天资的明君",730,"恢拓"],[1378,"垂宪后叶",763,"殚心"],[1032,"魁立倾厦",3273,"谏旋"],[1233,"尔卜尔筮",3547,"蓍算"],[1156,"才惠双绝",3845,"理贤"],[783,"省身明德",946,"省身"],[1230,"红烛垂泪",3543,"思泣"],[841,"仰观太虚",988,"雅士"],[435,"恃才放旷",206,"鸡肋"],[420,"心吞三国",718,"反馈"],[1394,"环佩解君",3810,"妙心"],[120,"绝世的舞姬",67,"闭月"],[133,"固若金汤",370,"据守"],[298,"归汉的才女",265,"默识"],[296,"鬼神之勇",373,"励战"],[361,"狂直之士",453,"直言"],[674,"临难死义",818,"罪论"],[1181,"意前笔启",3483,"诫厉"],[1102,"炎志灼心",3395,"燃己"],[1332,"歧路也汤汤",3693,"苦渡"],[401,"大义不惜",472,"秘计"],[1363,"烛照官渡",3752,"焚巢"],[1477,"后后嘉荣",4039,"追忆"],[678,"扣弦的豪将",826,"镇骨"],[1325,"坚争抗壮",3684,"义叱"],[765,"小家碧玉",958,"飘零"],[1090,"遐雁归迩",3511,"联句"],[1011,"详阴阳之妙",3903,"天候"],[893,"制霸南中",3066,"再起"],[884,"武侯长史",3053,"狷狭"],[1003,"天行有常",3233,"星卜"],[965,"冠宇啸北",3165,"襄戍"],[539,"雄长百越",262,"避乱"]];
+module.exports = function createXuShaoClient({ getLaya, getEngine, document, getMerits = () => null, getSpellName = () => null }) {
+  // Ordinary Config.sgs verified 2026-12-05; current + historical fallback for unloaded config.
+  // Each tuple: XSPJ.id, name, spell, skill name. Live config replaces this entire fallback.
+  const lexicon = [[110,"年轻的贤君",872,"制衡"],[760,"江表之力牧",921,"魄袭"],[190,"高贵的名门",102,"乱击"],[497,"街亭之殇",236,"散谣"],[284,"曹魏的谋主",423,"奇策"],[1023,"慨然永怀",3266,"观骨"],[720,"虎豹骑首",3691,"缮甲"],[682,"北地枪王",830,"雄乱"],[1014,"双剑化龙",3253,"剑合"],[1205,"乱世谋焚",3510,"焚城"],[862,"洞悉先机者",3190,"乱武"],[1192,"瀚海鲸波",3503,"平端"],[931,"勒格诗惹",3107,"蛮王"],[1382,"坚朴的忠相",3672,"募讨"],[1457,"火神的祝佑",4009,"刃掣"],[592,"螳臂当车",280,"鼓舌"],[1392,"利刃风骑",3804,"整兵"],[1375,"以时进讨",3772,"平讨"],[1364,"帷幄擎炬",3750,"迁附"],[1245,"一战天下定",3564,"西向"],[1098,"社稷之器",3352,"蓄发"],[961,"朗朗日月",3157,"清议"],[940,"鬼斧神工",11003,"神工"],[1149,"相机而动",3408,"离论"],[851,"花俏蛮娇",9010,"蛮嗣"],[1398,"天阶登志",3822,"移势"],[1468,"雅量之魁英",4025,"醉锋"],[1046,"中才之相",3328,"晏如"],[1246,"踌躇的孤雁",3566,"逐北"],[1229,"地载十六州",4023,"采风"],[1288,"万夫之勇",3622,"轮战"],[1252,"良平之奇",3574,"完策"],[1416,"伊侍佐佑",3854,"择行"],[1344,"狂才傲世",3707,"狂狷"],[620,"社稷的先驱",377,"筹策"],[90,"早终的先知",52,"遗计"],[412,"治世之能臣",717,"奸雄"],[235,"天下归心",310,"归心"],[354,"法不容情",445,"御策"],[1059,"机捷谈笑",3321,"惶汗"],[1225,"委蛇两端",3539,"恇守"],[204,"霸业继承者",106,"放逐"],[1256,"无愆垣下",3581,"临节"],[181,"驱虎吞狼",93,"节命"],[923,"慧眼识君",3098,"烈节"],[1177,"神通妙算",3492,"称象"],[557,"天资的明君",730,"恢拓"],[1378,"垂宪后叶",763,"殚心"],[1032,"魁立倾厦",3273,"谏旋"],[1233,"尔卜尔筮",3547,"蓍算"],[1156,"才惠双绝",3845,"理贤"],[783,"省身明德",946,"省身"],[1230,"红烛垂泪",3543,"思泣"],[841,"仰观太虚",988,"雅士"],[435,"恃才放旷",206,"鸡肋"],[420,"心吞三国",718,"反馈"],[1394,"环佩解君",3810,"妙心"],[120,"绝世的舞姬",67,"闭月"],[133,"固若金汤",370,"据守"],[298,"归汉的才女",265,"默识"],[296,"鬼神之勇",373,"励战"],[361,"狂直之士",453,"直言"],[674,"临难死义",818,"罪论"],[1181,"意前笔启",3483,"诫厉"],[1102,"炎志灼心",3395,"燃己"],[1332,"歧路也汤汤",3693,"苦渡"],[401,"大义不惜",472,"秘计"],[1363,"烛照官渡",3752,"焚巢"],[1477,"后后嘉荣",4039,"追忆"],[678,"扣弦的豪将",826,"镇骨"],[1325,"坚争抗壮",3684,"义叱"],[765,"小家碧玉",958,"飘零"],[1090,"遐雁归迩",3511,"联句"],[1011,"详阴阳之妙",3903,"天候"],[893,"制霸南中",3066,"再起"],[884,"武侯长史",3053,"狷狭"],[1003,"天行有常",3233,"星卜"],[965,"冠宇啸北",3165,"襄戍"],[539,"雄长百越",262,"避乱"],[109,"年轻有为",872,"制衡"],[307,"恃才傲物",236,"散谣"],[1206,"坼地摧天",3510,"焚城"],[861,"帷幄之至妙",3190,"乱武"],[812,"文明皇后",7017,"宴戏"],[962,"明皎月影",3157,"清议"],[939,"百炼成钢",11003,"神工"],[95,"纠结之心",699,"仁德"],[1063,"黄鹤于飞",3328,"晏如"],[1130,"雅量弘博",4023,"采风"],[1465,"涓流汇海",4016,"心幽"],[1033,"狂谋谬算",3275,"失路"],[91,"手眼通天",718,"反馈"],[274,"金璧之才",265,"默识"],[360,"微妙玄通",453,"直言"],[675,"魂壮绵竹",818,"罪论"],[1167,"衣褐鲜食",472,"秘计"],[822,"景献皇后",7026,"才媛"],[1004,"观星知命",3233,"星卜"],[538,"龙度亭侯",262,"避乱"]];
   // Adapter owns only its visual leases, never the board selection or result arrays.
   const highlights = new Map();
   // Weak keys retain stable assignments across toggles without retaining old windows.
@@ -239,8 +240,26 @@ module.exports = function createXuShaoClient({ getLaya, getEngine, document }) {
     };
   }
   function charKey(text) { return Array.from(text).sort().join(""); }
+  // The decoded official table is authoritative, including removals and an empty table.
+  // Cache only by table identity; a late load/reload is picked up on the next read-only tick.
+  let meritSource = null, meritIndex = null;
+  function currentMerits() {
+    const live = getMerits();
+    const source = Array.isArray(live) ? live : lexicon;
+    if (source !== meritSource) {
+      meritSource = source;
+      meritIndex = new Map();
+      for (const row of source) {
+        const [id, text, spell, name] = source === lexicon ? row : [row?.id, row?.name, row?.spell];
+        if (!Number.isInteger(Number(id)) || Number(id) <= 0 || !Number.isInteger(Number(spell)) || Number(spell) <= 0 ||
+            typeof text !== "string" || Array.from(text).length < 2 || Array.from(text).length > 6) continue;
+        meritIndex.set(Number(spell) + ":" + charKey(text), [Number(id), text, Number(spell), name]);
+      }
+    }
+    return meritIndex;
+  }
   function combinations(frame) {
-    const output = [], seen = new Set(), matched = new Set(frame.matched);
+    const output = [], seen = new Set(), matched = new Set(frame.matched), merits = currentMerits();
     for (let begin = 0; begin < 36; begin++) for (const step of [1, 6]) {
       for (let length = 2; length <= 6; length++) {
         const end = begin + (length - 1) * step;
@@ -250,12 +269,13 @@ module.exports = function createXuShaoClient({ getLaya, getEngine, document }) {
         const spell = Number(frame.skills[begin]);
         if (!spell || indices.some(index => Number(frame.skills[index]) !== spell)) continue;
         const text = indices.map(index => frame.words[index]).join("");
-        const entry = lexicon.find(row => row[2] === spell && charKey(row[1]) === charKey(text));
+        const entry = merits.get(spell + ":" + charKey(text));
         if (!entry) continue;
         const key = spell + ":" + begin + ":" + end;
         if (seen.has(key)) continue;
         seen.add(key);
-        output.push({ key, arcId: entry[0], color: meritColor(frame, entry[0]), spell, name: entry[3], text: entry[1], begin, end, indices,
+        const name = getSpellName(spell) || entry[3] || lexicon.find(row => row[2] === spell)?.[3] || "技能" + spell;
+        output.push({ key, arcId: entry[0], color: meritColor(frame, entry[0]), spell, name, text: entry[1], begin, end, indices,
           direction: step === 1 ? "横向" : "纵向",
           hidden: indices.some(index => frame.hidden.includes(index)),
           helped: indices.some(index => frame.helped.includes(index)) });

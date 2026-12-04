@@ -1,6 +1,16 @@
 # debug 窗口文档
 
+## 2026-12-03：主面板还在但明牌框与标签同时失效
+
+- 本轮用户确认主面板/“打开调试”仍可操作。打开调试后新增`[小抄启动] inspect`，API打印关闭即可；失败当时重新打开调试，复制这行及附近`[小抄启动] error/hooks:ready/client:ready`和`[明牌框]`日志。快照本身只读，不初始化、不回放关闭期间日志。
+- `health.mainRegistered/panel/config/zip/crypto/dimensions`和pipeline固定阶段标志区分基础依赖、主面板、login/setProto到达以及main注册是否完成；`coreReady/seatsReady/hooks/markBound/cachedSceneMatches/traceArea/selfControls/cardLabelEnabled/phase/lastError`区分缓存不等于完成、异步挂钩等待/失败、本人控件晚到、mark未绑定与原用户标签开关。core监听未到则显示`[小抄启动] inspect:unavailable core-script-not-reached`，不能把主面板显示当作业务已初始化。
+- 公共适配恢复现在参与原生有效入局的有界任务；真实标签方法及初始化异常/旧回调18项、日志30项和相关功能验证通过，尚未物理平板实测。详细模块职责、接线/清理与回退见架构表同名节；不全量重载脚本，不改版号、牌模型或原有标签规则。
+
+检索：小抄启动、主面板还在、xc:client-initialization-diagnose、coreReady、seatsReady、markBound、mainRegistered、hooks-pending、client:ready、game-client-initialization.cjs。
+
 ## 2026-12-02：平板明牌框间歇消失诊断
+
+- **同日卡顿恢复修复**：用户22:20日志及“卡顿入局后无框”已定位到原生8座位就绪、房间身份未建立且暂停。现增加原生有效入局的两次确认恢复，快照新增`nativeEntry`（明确原生ended/ready/reason、自身与固定座位映射）；`entry:resume`表示解除暂停、`entry:room-restored`表示通过原房间接口补齐、`entry:ended/error`表示停止/读取失败。`native-entry-confirming`是首个样本等待复核。查看恢复日志后仍可按下述步骤提供现场；新桥不修改global game.started/passed或Card/Zone，详细边界与39项回归见架构表。下述“本轮仅加日志”验证描述属于前一诊断批次。
 
 - 平板替换本次`三国杀打小抄-油猴.user.js`后刷新游戏，在小抄设置开启“打开调试”，保持“接口打印”关闭即可。先看到`[明牌框] #序号 inspect`及`build:"seat-overlay-20261202-log-v1"`，再正常进入对局复现；消失/变空后先复制“调试日志”页，尽量保留失效前后的整段。若首次没开调试，失效后打开也会读取当时快照；不能回放关闭期间事件。
 - `openDebugFromButton -> xc:seat-overlay-diagnose -> seatOverlayDiagnostics`只读即时状态，不调用布局/补画/重试；核心未接通则正常日志明确`inspect:unavailable`。重新开调试也会输出新快照，构建标记不修改脚本版本号。

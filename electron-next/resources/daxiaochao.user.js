@@ -1518,6 +1518,8 @@
                 generalDict: I$1,
                 // Retain the live decoded official ratings for the selection-card prototype.
                 generalGrades: c["character.sgs"]?.WuJiangs?.CharGrade || [],
+                // Preserve the current official Xu Shao merit table for read-only board hints.
+                xuShaoMerits: c["cha_spellextend.sgs"]?.XSPJ,
                 skinSP: A$1,
                 skinDict: h$1,
                 skinMap: p,
@@ -12910,6 +12912,136 @@
   setTimeout(function () {
     scheduleEightPveFigureOut("script.bootstrap");
   }, 1000);
+  // Owns completion acknowledgements for the existing game adapter, not game state or preferences.
+  function createGameClientInitialization(options) {
+    let generation = 0, hookJob = null, coreScene = null, coreContainer = null, coreTrace = null;
+    let seatScene = null, seatContainer = null, mark = null, subscription = null, controls = [];
+    let mounted = false, phase = "created", attempts = 0, lastError = "";
+    const pipeline = {};
+    function log(event, fields) {
+      try {
+        if (options.isDebugEnabled()) options.log("[小抄启动] " + event + " " + JSON.stringify(fields || {}), false, "debug");
+      } catch (_) {}
+    }
+    function note(stage) { pipeline[stage] = true; }
+    function releaseSkills() {
+      const old = subscription; subscription = null;
+      try { if (old) old.seat.off("SKILL_CHANGE", old.caller, old.handler); }
+      catch (error) { fail("skill-cleanup-error", error); }
+    }
+    function reset() {
+      generation++; hookJob = coreScene = coreContainer = coreTrace = seatScene = seatContainer = mark = null;
+      controls = [];
+      releaseSkills(); phase = "reset"; lastError = "";
+    }
+    function fail(stage, error) {
+      phase = stage;
+      const message = String(error?.stack || error).slice(0, 1000);
+      if (message !== lastError) log("error", { stage, error: message });
+      lastError = message;
+    }
+    function coreReady(scene) {
+      return coreScene === scene && !!scene && coreContainer === scene.seatContainer &&
+        !!scene.seatContainer?.seatUIs?.length && coreTrace === scene.rightView?.traceArea && !coreTrace?.destroyed;
+    }
+    function seatsReady(scene) {
+      const adapter = options.getAdapter();
+      const self = scene?.SelfSeatUi;
+      const current = [self, self?.cardContainer?.cardUis, self?.buttonBar?.btns, self?.skillItems, self?.spellSelector];
+      return coreReady(scene) && seatScene === scene && !!scene?.SelfSeatUi?.cardContainer &&
+        seatContainer === scene.SelfSeatUi.cardContainer && adapter.mark === mark &&
+        current.every((value, index) => value === controls[index]);
+    }
+    function installHooks(scene, install) {
+      if (!mounted) return false;
+      if (hookJob?.scene === scene) {
+        if (hookJob.state === "ready") return true;
+        if (hookJob.state === "pending") return false;
+      }
+      const current = hookJob = { scene, generation, state: "pending" };
+      phase = "hooks-pending";
+      try {
+        Promise.resolve(install()).then(result => {
+          if (hookJob !== current || current.generation !== generation || options.getScene() !== scene) return;
+          current.state = result === false && scene.seatContainer?.seatUIs?.length > 1 ? "waiting" : "ready";
+          phase = "hooks-" + current.state;
+          if (current.state === "ready") log("hooks:ready");
+        }, error => {
+          if (hookJob !== current || current.generation !== generation || options.getScene() !== scene) return;
+          current.state = "failed"; fail("hooks-error", error);
+        });
+      } catch (error) { current.state = "failed"; fail("hooks-error", error); }
+      return false;
+    }
+    function inspect(event) {
+      if (event.detail) event.detail.handled = true;
+      if (!options.isDebugEnabled()) return;
+      try { log("inspect", { source: event.detail?.source || "manual", ...describe() }); }
+      catch (error) { log("inspect:error", { error: String(error) }); }
+    }
+    function describe() {
+      const adapter = options.getAdapter(), scene = options.getScene();
+      return { phase, attempts, lastError, pipeline: { ...pipeline }, coreReady: coreReady(scene),
+        hooks: hookJob?.state || "not-started", markBound: !!mark && adapter.mark === mark,
+        seatsReady: seatsReady(scene), cachedSceneMatches: !!scene && adapter._gamescene === scene,
+        nativeSeats: scene?.seatContainer?.seatUIs?.length || 0, traceArea: !!scene?.rightView?.traceArea,
+        selfControls: { cards: !!scene?.SelfSeatUi?.cardContainer?.cardUis,
+          buttons: !!scene?.SelfSeatUi?.buttonBar?.btns, skills: !!scene?.SelfSeatUi?.skillItems,
+          selector: !!scene?.SelfSeatUi?.spellSelector },
+        cardLabelEnabled: options.cardLabelEnabled(), health: options.health?.() };
+    }
+    return {
+      note, reset, fail, installHooks, coreReady, seatsReady, describe,
+      isReady: seatsReady,
+      markCoreReady(scene) {
+        coreScene = scene; coreContainer = scene.seatContainer; coreTrace = scene.rightView.traceArea; phase = "core-ready";
+      },
+      markSeatsReady(scene) {
+        seatScene = scene; seatContainer = scene.SelfSeatUi.cardContainer;
+        const self = scene.SelfSeatUi;
+        controls = [self, self.cardContainer.cardUis, self.buttonBar.btns, self.skillItems, self.spellSelector];
+        mark = options.getAdapter().mark; phase = "ready"; lastError = "";
+        log("client:ready", { seats: scene.seatContainer.seatUIs.length });
+      },
+      bindSkills(seat, caller, handler) {
+        releaseSkills(); seat.off("SKILL_CHANGE", caller, handler);
+        seat.on("SKILL_CHANGE", caller, handler); subscription = { seat, caller, handler };
+      },
+      ensure(scene) {
+        if (!mounted) return { ready: false, reason: "client-stopped" };
+        if (!scene || options.getScene() !== scene || scene.destroyed)
+          return { ready: false, reason: "client-scene-changed" };
+        if (seatsReady(scene)) return { ready: true, reason: "client-ready" };
+        attempts++;
+        try {
+          const adapter = options.getAdapter();
+          if (!adapter.init(true)) return { ready: false, reason: "client-core-not-ready" };
+          adapter.seatUIs();
+          return { ready: seatsReady(scene), reason: seatsReady(scene) ? "client-ready" : "client-seat-controls-not-ready" };
+        } catch (error) { fail("client-ensure-error", error); return { ready: false, reason: "client-initialize-error" }; }
+      },
+      mount() {
+        if (mounted) return; mounted = true;
+        options.window.addEventListener("xc:client-initialization-diagnose", inspect);
+      },
+      dispose() {
+        reset(); mounted = false;
+        options.window.removeEventListener("xc:client-initialization-diagnose", inspect);
+      },
+    };
+  }
+  const gameClientInitialization = createGameClientInitialization({ window,
+    getAdapter: () => laya, getScene: () => laya.gamescene,
+    isDebugEnabled: () => !!window.XC?.isDebug,
+    cardLabelEnabled: () => !!globalConfig.cardLabelSwitch,
+    health: () => ({ mainRegistered: Array.isArray(window.SGSMODULE) && window.SGSMODULE.includes(main),
+      panel: !!document.getElementById("createIframe"), config: !!window.XC?.allCard,
+      zip: typeof JSZipUtils !== "undefined", crypto: typeof CtrUtil !== "undefined" && !!CtrUtil?.Ctr?.Ofb_Dec,
+      dimensions: typeof SystemContext !== "undefined" }),
+    log: (text, force, channel) => appendLocalSkinDebugLine(text, force, channel),
+  });
+  gameClientInitialization.mount();
+
   const laya = {
     instance: {},
     _gamescene: null,
@@ -13598,6 +13730,7 @@
       );
     },
     reset() {
+      gameClientInitialization.reset();
       const n = _0x47c207;
       cancelEightPveFigureOut("laya.reset");
       _0x16b1bc[n(457)](),
@@ -13830,7 +13963,8 @@
     init(n) {
       var t, e, i, a, r, l;
       const o = _0x47c207;
-      if (
+      try {
+      if (gameClientInitialization.coreReady(this.gamescene) && this._gamescene === this.gamescene && (
         null ==
         (i =
           null == (e = null == (t = this[o(1700)]) ? void 0 : t[o(1021)])
@@ -13838,8 +13972,8 @@
             : e[o(801)])
           ? void 0
           : i[o(1199)]
-      )
-        return !0;
+      ))
+        return n ? !0 : this.seatUIs() !== false;
       let c = this[o(1322)];
       if (!c) return null;
       null == (a = c[o(1498)]) || a[o(255)](2);
@@ -13850,7 +13984,7 @@
         ((this[o(1380)] = 290),
         (this[o(1700)] = c),
         _0x11ab4e.v && laya[o(293)][o(772)](o(708)),
-        _0x1a2190(),
+        gameClientInitialization.installHooks(c, _0x1a2190) && (
         redefine(this[o(1322)][o(242)], o(1425), {
           value: function () {
             const n = o;
@@ -13871,15 +14005,17 @@
               Laya[t(435)][t(1448)](f, f[t(739)]))
             : console[t(345)](t(237), n);
         }),
-        n || this[o(801)](),
-        !0)
+        gameClientInitialization.markCoreReady(c),
+        n ? !0 : this[o(801)]() !== false))
       );
+      } catch (error) { gameClientInitialization.fail("client-core-error", error); return false; }
     },
     seatUIs() {
       var n, t, e, i, a;
       const r = _0x47c207;
-      if ((this[r(597)](!0), !this[r(1700)])) return null;
-      let l = 290 == this[r(1380)],
+      try {
+      if (!this[r(597)](!0) || !this[r(1700)]) return null;
+      let l = !gameClientInitialization.seatsReady(this.gamescene),
         o = null == (n = this[r(1322)][r(1021)]) ? void 0 : n[r(801)],
         c =
           null == (t = null == o ? void 0 : o[r(884)]((n) => n[r(447)]))
@@ -13938,7 +14074,6 @@
         d = f[r(1345)];
       if (!l) return !0;
       if (!(v && s && z && d)) return !1;
-      this[r(1380)]--;
       let w = this[r(1521)](
         d[r(1599)],
         r(1484),
@@ -14241,9 +14376,12 @@
               });
           })),
         this[r(648)](globalState[r(901)] || !1),
-        f[r(447)].on(r(1170), this, this[r(1091)]),
+        gameClientInitialization.bindSkills(f[r(447)], this, this[r(1091)]),
         this[r(1091)](),
-        scheduleEightPveFigureOut("seatUIs");
+        scheduleEightPveFigureOut("seatUIs"),
+        this[r(1380)]--,
+        gameClientInitialization.markSeatsReady(this.gamescene);
+      } catch (error) { gameClientInitialization.fail("client-seats-error", error); return false; }
     },
     skills() {
       var n, t, e, i, a, r, l, o, c;
@@ -19166,6 +19304,7 @@
   })();
 
   async function setProto() {
+    gameClientInitialization.note("setProto:entered");
     eightPlayerGeneralPool.start();
     selectionRatings.start();
     const n = _0x47c207;
@@ -21258,6 +21397,7 @@
       })();
   }
   async function login() {
+    gameClientInitialization.note("login:entered");
     var n;
     const t = _0x47c207;
     try {
@@ -21326,7 +21466,7 @@
           (window[t(728)] = e),
           clearLastScriptError();
       }
-      setProto(),
+      setProto().catch(error => gameClientInitialization.fail("setProto-error", error)),
         timer[t(1138)](
           t(1280),
           () => refreshTavernTaskStatus(globalState, timer, t(790)),
@@ -21387,6 +21527,7 @@
           : (gameRecordAll[_0x11ab4e[t(718)]] = gameRecord),
         getseven(_0x11ab4e[t(718)]);
     } catch (e) {
+      gameClientInitialization.fail("login-error", e);
       console[t(345)](e);
     }
   }
@@ -22095,9 +22236,10 @@
 
   // BEGIN GENERATED MODULE: xushao-client
   // Source: src/adapters/xushao-client.js; run npm run build:userscript. Do not edit this block.
-  const createXuShaoClient = function createXuShaoClient({ getLaya, getEngine, document }) {
-    // Verified ordinary Config.sgs, 2026-11-13. Each tuple: XSPJ.id, name, spell, skill name.
-    const lexicon = [[110,"年轻的贤君",872,"制衡"],[760,"江表之力牧",921,"魄袭"],[190,"高贵的名门",102,"乱击"],[497,"街亭之殇",236,"散谣"],[284,"曹魏的谋主",423,"奇策"],[1023,"慨然永怀",3266,"观骨"],[720,"虎豹骑首",3691,"缮甲"],[682,"北地枪王",830,"雄乱"],[1014,"双剑化龙",3253,"剑合"],[1205,"乱世谋焚",3510,"焚城"],[862,"洞悉先机者",3190,"乱武"],[1192,"瀚海鲸波",3503,"平端"],[931,"勒格诗惹",3107,"蛮王"],[1382,"坚朴的忠相",3672,"募讨"],[1457,"火神的祝佑",4009,"刃掣"],[592,"螳臂当车",280,"鼓舌"],[1392,"利刃风骑",3804,"整兵"],[1375,"以时进讨",3772,"平讨"],[1364,"帷幄擎炬",3750,"迁附"],[1245,"一战天下定",3564,"西向"],[1098,"社稷之器",3352,"蓄发"],[961,"朗朗日月",3157,"清议"],[940,"鬼斧神工",11003,"神工"],[1149,"相机而动",3408,"离论"],[851,"花俏蛮娇",9010,"蛮嗣"],[1398,"天阶登志",3822,"移势"],[1468,"雅量之魁英",4025,"醉锋"],[1046,"中才之相",3328,"晏如"],[1246,"踌躇的孤雁",3566,"逐北"],[1229,"地载十六州",4023,"采风"],[1288,"万夫之勇",3622,"轮战"],[1252,"良平之奇",3574,"完策"],[1416,"伊侍佐佑",3854,"择行"],[1344,"狂才傲世",3707,"狂狷"],[620,"社稷的先驱",377,"筹策"],[90,"早终的先知",52,"遗计"],[412,"治世之能臣",717,"奸雄"],[235,"天下归心",310,"归心"],[354,"法不容情",445,"御策"],[1059,"机捷谈笑",3321,"惶汗"],[1225,"委蛇两端",3539,"恇守"],[204,"霸业继承者",106,"放逐"],[1256,"无愆垣下",3581,"临节"],[181,"驱虎吞狼",93,"节命"],[923,"慧眼识君",3098,"烈节"],[1177,"神通妙算",3492,"称象"],[557,"天资的明君",730,"恢拓"],[1378,"垂宪后叶",763,"殚心"],[1032,"魁立倾厦",3273,"谏旋"],[1233,"尔卜尔筮",3547,"蓍算"],[1156,"才惠双绝",3845,"理贤"],[783,"省身明德",946,"省身"],[1230,"红烛垂泪",3543,"思泣"],[841,"仰观太虚",988,"雅士"],[435,"恃才放旷",206,"鸡肋"],[420,"心吞三国",718,"反馈"],[1394,"环佩解君",3810,"妙心"],[120,"绝世的舞姬",67,"闭月"],[133,"固若金汤",370,"据守"],[298,"归汉的才女",265,"默识"],[296,"鬼神之勇",373,"励战"],[361,"狂直之士",453,"直言"],[674,"临难死义",818,"罪论"],[1181,"意前笔启",3483,"诫厉"],[1102,"炎志灼心",3395,"燃己"],[1332,"歧路也汤汤",3693,"苦渡"],[401,"大义不惜",472,"秘计"],[1363,"烛照官渡",3752,"焚巢"],[1477,"后后嘉荣",4039,"追忆"],[678,"扣弦的豪将",826,"镇骨"],[1325,"坚争抗壮",3684,"义叱"],[765,"小家碧玉",958,"飘零"],[1090,"遐雁归迩",3511,"联句"],[1011,"详阴阳之妙",3903,"天候"],[893,"制霸南中",3066,"再起"],[884,"武侯长史",3053,"狷狭"],[1003,"天行有常",3233,"星卜"],[965,"冠宇啸北",3165,"襄戍"],[539,"雄长百越",262,"避乱"]];
+  const createXuShaoClient = function createXuShaoClient({ getLaya, getEngine, document, getMerits = () => null, getSpellName = () => null }) {
+    // Ordinary Config.sgs verified 2026-12-05; current + historical fallback for unloaded config.
+    // Each tuple: XSPJ.id, name, spell, skill name. Live config replaces this entire fallback.
+    const lexicon = [[110,"年轻的贤君",872,"制衡"],[760,"江表之力牧",921,"魄袭"],[190,"高贵的名门",102,"乱击"],[497,"街亭之殇",236,"散谣"],[284,"曹魏的谋主",423,"奇策"],[1023,"慨然永怀",3266,"观骨"],[720,"虎豹骑首",3691,"缮甲"],[682,"北地枪王",830,"雄乱"],[1014,"双剑化龙",3253,"剑合"],[1205,"乱世谋焚",3510,"焚城"],[862,"洞悉先机者",3190,"乱武"],[1192,"瀚海鲸波",3503,"平端"],[931,"勒格诗惹",3107,"蛮王"],[1382,"坚朴的忠相",3672,"募讨"],[1457,"火神的祝佑",4009,"刃掣"],[592,"螳臂当车",280,"鼓舌"],[1392,"利刃风骑",3804,"整兵"],[1375,"以时进讨",3772,"平讨"],[1364,"帷幄擎炬",3750,"迁附"],[1245,"一战天下定",3564,"西向"],[1098,"社稷之器",3352,"蓄发"],[961,"朗朗日月",3157,"清议"],[940,"鬼斧神工",11003,"神工"],[1149,"相机而动",3408,"离论"],[851,"花俏蛮娇",9010,"蛮嗣"],[1398,"天阶登志",3822,"移势"],[1468,"雅量之魁英",4025,"醉锋"],[1046,"中才之相",3328,"晏如"],[1246,"踌躇的孤雁",3566,"逐北"],[1229,"地载十六州",4023,"采风"],[1288,"万夫之勇",3622,"轮战"],[1252,"良平之奇",3574,"完策"],[1416,"伊侍佐佑",3854,"择行"],[1344,"狂才傲世",3707,"狂狷"],[620,"社稷的先驱",377,"筹策"],[90,"早终的先知",52,"遗计"],[412,"治世之能臣",717,"奸雄"],[235,"天下归心",310,"归心"],[354,"法不容情",445,"御策"],[1059,"机捷谈笑",3321,"惶汗"],[1225,"委蛇两端",3539,"恇守"],[204,"霸业继承者",106,"放逐"],[1256,"无愆垣下",3581,"临节"],[181,"驱虎吞狼",93,"节命"],[923,"慧眼识君",3098,"烈节"],[1177,"神通妙算",3492,"称象"],[557,"天资的明君",730,"恢拓"],[1378,"垂宪后叶",763,"殚心"],[1032,"魁立倾厦",3273,"谏旋"],[1233,"尔卜尔筮",3547,"蓍算"],[1156,"才惠双绝",3845,"理贤"],[783,"省身明德",946,"省身"],[1230,"红烛垂泪",3543,"思泣"],[841,"仰观太虚",988,"雅士"],[435,"恃才放旷",206,"鸡肋"],[420,"心吞三国",718,"反馈"],[1394,"环佩解君",3810,"妙心"],[120,"绝世的舞姬",67,"闭月"],[133,"固若金汤",370,"据守"],[298,"归汉的才女",265,"默识"],[296,"鬼神之勇",373,"励战"],[361,"狂直之士",453,"直言"],[674,"临难死义",818,"罪论"],[1181,"意前笔启",3483,"诫厉"],[1102,"炎志灼心",3395,"燃己"],[1332,"歧路也汤汤",3693,"苦渡"],[401,"大义不惜",472,"秘计"],[1363,"烛照官渡",3752,"焚巢"],[1477,"后后嘉荣",4039,"追忆"],[678,"扣弦的豪将",826,"镇骨"],[1325,"坚争抗壮",3684,"义叱"],[765,"小家碧玉",958,"飘零"],[1090,"遐雁归迩",3511,"联句"],[1011,"详阴阳之妙",3903,"天候"],[893,"制霸南中",3066,"再起"],[884,"武侯长史",3053,"狷狭"],[1003,"天行有常",3233,"星卜"],[965,"冠宇啸北",3165,"襄戍"],[539,"雄长百越",262,"避乱"],[109,"年轻有为",872,"制衡"],[307,"恃才傲物",236,"散谣"],[1206,"坼地摧天",3510,"焚城"],[861,"帷幄之至妙",3190,"乱武"],[812,"文明皇后",7017,"宴戏"],[962,"明皎月影",3157,"清议"],[939,"百炼成钢",11003,"神工"],[95,"纠结之心",699,"仁德"],[1063,"黄鹤于飞",3328,"晏如"],[1130,"雅量弘博",4023,"采风"],[1465,"涓流汇海",4016,"心幽"],[1033,"狂谋谬算",3275,"失路"],[91,"手眼通天",718,"反馈"],[274,"金璧之才",265,"默识"],[360,"微妙玄通",453,"直言"],[675,"魂壮绵竹",818,"罪论"],[1167,"衣褐鲜食",472,"秘计"],[822,"景献皇后",7026,"才媛"],[1004,"观星知命",3233,"星卜"],[538,"龙度亭侯",262,"避乱"]];
     // Adapter owns only its visual leases, never the board selection or result arrays.
     const highlights = new Map();
     // Weak keys retain stable assignments across toggles without retaining old windows.
@@ -22335,8 +22477,26 @@
       };
     }
     function charKey(text) { return Array.from(text).sort().join(""); }
+    // The decoded official table is authoritative, including removals and an empty table.
+    // Cache only by table identity; a late load/reload is picked up on the next read-only tick.
+    let meritSource = null, meritIndex = null;
+    function currentMerits() {
+      const live = getMerits();
+      const source = Array.isArray(live) ? live : lexicon;
+      if (source !== meritSource) {
+        meritSource = source;
+        meritIndex = new Map();
+        for (const row of source) {
+          const [id, text, spell, name] = source === lexicon ? row : [row?.id, row?.name, row?.spell];
+          if (!Number.isInteger(Number(id)) || Number(id) <= 0 || !Number.isInteger(Number(spell)) || Number(spell) <= 0 ||
+              typeof text !== "string" || Array.from(text).length < 2 || Array.from(text).length > 6) continue;
+          meritIndex.set(Number(spell) + ":" + charKey(text), [Number(id), text, Number(spell), name]);
+        }
+      }
+      return meritIndex;
+    }
     function combinations(frame) {
-      const output = [], seen = new Set(), matched = new Set(frame.matched);
+      const output = [], seen = new Set(), matched = new Set(frame.matched), merits = currentMerits();
       for (let begin = 0; begin < 36; begin++) for (const step of [1, 6]) {
         for (let length = 2; length <= 6; length++) {
           const end = begin + (length - 1) * step;
@@ -22346,12 +22506,13 @@
           const spell = Number(frame.skills[begin]);
           if (!spell || indices.some(index => Number(frame.skills[index]) !== spell)) continue;
           const text = indices.map(index => frame.words[index]).join("");
-          const entry = lexicon.find(row => row[2] === spell && charKey(row[1]) === charKey(text));
+          const entry = merits.get(spell + ":" + charKey(text));
           if (!entry) continue;
           const key = spell + ":" + begin + ":" + end;
           if (seen.has(key)) continue;
           seen.add(key);
-          output.push({ key, arcId: entry[0], color: meritColor(frame, entry[0]), spell, name: entry[3], text: entry[1], begin, end, indices,
+          const name = getSpellName(spell) || entry[3] || lexicon.find(row => row[2] === spell)?.[3] || "技能" + spell;
+          output.push({ key, arcId: entry[0], color: meritColor(frame, entry[0]), spell, name, text: entry[1], begin, end, indices,
             direction: step === 1 ? "横向" : "纵向",
             hidden: indices.some(index => frame.hidden.includes(index)),
             helped: indices.some(index => frame.helped.includes(index)) });
@@ -22544,7 +22705,9 @@
   // END GENERATED MODULE: xushao-assist
   const xuShaoAssist = createXuShaoAssist({
     window, document, storage: localStorage,
-    client: createXuShaoClient({ getLaya: () => laya, getEngine: () => Laya, document }),
+    client: createXuShaoClient({ getLaya: () => laya, getEngine: () => Laya, document,
+      getMerits: () => window.XC?.initMap?.xuShaoMerits,
+      getSpellName: id => window.XC?.initMap?.spellDict?.[id]?.name }),
     placeControl: control => settingsLayout.place(control),
     refreshLayout: () => _0x3f649d(),
     log: (event, data) => {
@@ -29054,6 +29217,16 @@
     function trace(event, fields, snapshot = false) {
       try { options.trace?.(event, fields, snapshot); } catch (_) {}
     }
+    function readEntry(scene) {
+      try { return options.readEntry?.(scene); }
+      catch (error) {
+        if (!job?.entryError) {
+          if (job) job.entryError = true;
+          trace("entry:error", { error: String(error).slice(0, 400) });
+        }
+        return { ready: false, reason: "native-entry-read-error" };
+      }
+    }
     function cancel() {
       const previous = job;
       job = null;
@@ -29090,7 +29263,7 @@
     function run(current) {
       if (job !== current) return;
       current.frame = current.timer = null;
-      if (!active || suspended || doc.hidden || !options.isEnabled() ||
+      if (!active || (suspended && !options.readEntry) || doc.hidden || !options.isEnabled() ||
           options.getScene() !== current.scene ||
           (current.root && options.getRoot() !== current.root)) {
         trace("job:cancel", () => ({ job: current.id, attempts: current.attempts, hidden: doc.hidden, suspended,
@@ -29101,7 +29274,26 @@
       current.root ||= options.getRoot();
       attach(current.scene);
       let result;
-      try { result = options.sync(current.scene); }
+      try {
+        const entry = readEntry(current.scene);
+        if (entry?.ended) {
+          trace("entry:ended", { job: current.id, reason: entry.reason });
+          cancel(); return;
+        }
+        if (suspended) {
+          if (entry?.ready) {
+            current.entryStable = current.entryKey === entry.key ? (current.entryStable || 0) + 1 : 1;
+            current.entryKey = entry.key;
+            if (current.entryStable >= 2) {
+              suspended = false;
+              trace("entry:resume", { job: current.id, selfID: entry.selfID, seats: entry.records.length }, true);
+            }
+          } else { current.entryStable = 0; current.entryKey = null; }
+          result = { ready: false, changed: false,
+            reason: entry?.ready ? "native-entry-confirming" : entry?.reason || "entry-unavailable" };
+        }
+        if (!suspended) result = options.sync(current.scene, entry);
+      }
       catch (error) {
         if (!current.reported) { current.reported = true; options.log("恢复失败：" + String(error)); }
       }
@@ -29126,9 +29318,10 @@
       const source = typeof event === "string" ? event : event?.type || "native-or-start";
       trace("recover:request", () => ({ source, persisted: event?.persisted, active, suspended,
         hidden: doc.hidden, enabled: options.isEnabled(), pending: !!job }));
-      if (!active || suspended || doc.hidden || !options.isEnabled()) { cancel(); return; }
+      if (!active || (suspended && !options.readEntry) || doc.hidden || !options.isEnabled()) { cancel(); return; }
       const scene = options.getScene(), root = options.getRoot();
       if (!scene) { cancel(); return; }
+      if (readEntry(scene)?.ended) { cancel(); return; }
       attach(scene);
       if (job?.scene === scene && (!job.root || job.root === root)) return;
       cancel();
@@ -29144,9 +29337,15 @@
     }
     return {
       request, attach,
+      onMessage(name) {
+        if (active && (suspended || options.needsIdentity?.()) &&
+            ["MsgGamePlayCardNtf", "MsgGameRoundNtf", "GsCGamephaseNtf", "MsgEnterGameStageNtf",
+              "MsgReconnectGame", "PubGsCMoveCard", "TurnNtf"].includes(name)) request("message:" + name);
+      },
       describe(identity = () => null) {
         return { active, suspended, job: job ? { id: job.id, source: job.source, attempts: job.attempts,
           stable: job.stable, frame: job.frame !== null, timer: job.timer !== null,
+          entryStable: job.entryStable || 0,
           scene: identity(job.scene), root: identity(job.root) } : null,
           hooks: hooks.map(record => ({ target: identity(record.target), method: record.name,
             enabled: record.enabled, owned: record.target[record.name] === record.wrapper })) };
@@ -29320,7 +29519,10 @@
     const ancestors = [];
     for (let parent = root?.parentElement; parent && ancestors.length < 4; parent = parent.parentElement)
       ancestors.push(nodeState(parent));
+    const nativeEntry = readSeatOverlayEntry(scene);
     return { issues, switch: !!globalConfig.seatUISwitch, initialized: !isNaN(Card.key),
+      nativeEntry: { ready: nativeEntry.ready, ended: nativeEntry.ended, reason: nativeEntry.reason,
+        selfID: nativeEntry.selfID, seats: nativeEntry.records?.map(record => [record.seatID, record.order]) },
       page: { hidden: document.hidden, visibility: document.visibilityState, viewport: [window.innerWidth, window.innerHeight],
         dpr: window.devicePixelRatio, visualViewport: window.visualViewport ? { width: window.visualViewport.width,
           height: window.visualViewport.height, scale: window.visualViewport.scale,
@@ -29331,7 +29533,7 @@
       game: { started: game.isGameStart, passed: game.isPassed, turn: game.turn, round: game.round, phase: game.phase },
       scale: { ui: UI.scale, width: UI.width, height: UI.height,
         system: typeof SystemContext === "undefined" ? null : [SystemContext.gameWidth, SystemContext.gameHeight, SystemContext.gameScale] },
-      lifecycle: seatOverlay.describe(identity), root: rootState, ancestors, seats };
+      lifecycle: seatOverlay.describe(identity), clientInitialization: gameClientInitialization.describe(), root: rootState, ancestors, seats };
   }
   const seatOverlayDiagnostics = createSeatOverlayDiagnostics({ window, document,
     isEnabled: () => !!window.XC?.isDebug,
@@ -29343,7 +29545,43 @@
     try { seatOverlayDiagnostics.report(event, fields, snapshot, dedupeKey); } catch (_) {}
   }
 
-  function syncNativeSeatOverlay(scene) {
+  // Native readiness is independent of the recorder's stale started/passed flags.
+  function readSeatOverlayEntry(scene) {
+    if (!scene || scene.destroyed || scene !== laya.gamescene)
+      return { ready: false, reason: "not-current-game-scene" };
+    const manager = scene.Manager || scene.manager;
+    if (manager?.IsGameOver === true) return { ready: false, ended: true, reason: "native-game-over" };
+    if (manager?.IsGameOver !== false) return { ready: false, reason: "native-game-state-unavailable" };
+    const native = scene.seatContainer?.seatUIs;
+    const self = scene.SelfSeatUi?.seat;
+    const selfID = self?.index ?? self?.Index;
+    if (!Array.isArray(native) || !native.length || !Number.isInteger(selfID) || self.IsSelf === false)
+      return { ready: false, reason: "native-self-or-seats-unavailable" };
+    const seats = native.filter(ui => ui && !ui.destroyed && ui.seat && !ui.seat.isHide).map(ui => ui.seat);
+    if (!seats.length || seats.some(seat => !Number.isInteger(seat.index) || seat.index < 0 || seat.index >= 255 ||
+        !Number.isInteger(seat.fixedViewId) || seat.fixedViewId <= 0) ||
+        new Set(seats.map(seat => seat.index)).size !== seats.length ||
+        new Set(seats.map(seat => seat.fixedViewId)).size !== seats.length)
+      return { ready: false, reason: "native-seat-identities-incomplete" };
+    const pivot = seats.findIndex(seat => seat.index === selfID);
+    if (pivot < 0) return { ready: false, reason: "native-self-not-in-seats" };
+    const ordered = seats.slice(pivot).concat(seats.slice(0, pivot));
+    const records = ordered.map(seat => ({ seat, seatID: seat.index, order: seat.fixedViewId - 1,
+      figure: room.isGuoZhan ? seat.Country == self.Country || -!!seat.Country : seat.figure == self.figure,
+      ai: seat.playerInfo?.ClientId < 4e9 ? 0 : seat.playerInfo?.IsNormalRobot ? 2 : 1 }));
+    return { ready: true, ended: false, reason: "native-entry-ready", selfID, records,
+      key: selfID + ":" + records.map(record => record.seatID + "/" + record.order).join(",") };
+  }
+  function syncNativeSeatOverlay(scene, entry) {
+    entry ||= readSeatOverlayEntry(scene);
+    const client = entry.ready ? gameClientInitialization.ensure(scene) : { ready: true };
+    if (!document.getElementById("seatUI")) return { ready: false, changed: false, reason: "root-missing" };
+    if (!room.sequence(room.myID).length) {
+      entry ||= readSeatOverlayEntry(scene);
+      if (!entry.ready) return { ready: false, changed: false, reason: entry.reason };
+      room.fromUI(entry.records);
+      traceSeatOverlay("entry:room-restored", { selfID: entry.selfID, seats: entry.records.length }, true);
+    }
     if (!UI.seatUIs.length && room.sequence(room.myID).length) getSeatUIs();
     const nativeSeats = scene?.seatContainer?.seatUIs;
     if (!UI.seatUIs.length || !document.getElementById("seatUI"))
@@ -29384,14 +29622,17 @@
     }
     // Also repair missing DOM when native geometry has not changed.
     drawSeatUIs();
-    return { ready: found === expected, changed: changed || roundChanged, expected, found,
-      reason: found === expected ? "ready" : "native-seat-or-size-unavailable" };
+    return { ready: found === expected && client.ready, changed: changed || roundChanged, expected, found, client,
+      reason: !client.ready ? client.reason : found === expected ? "ready" : "native-seat-or-size-unavailable" };
   }
   const seatOverlay = createSeatOverlayLifecycle({
     window, document,
     getScene: () => laya.gamescene,
     getRoot: () => document.getElementById("seatUI"),
     isEnabled: () => !!globalConfig.seatUISwitch,
+    readEntry: readSeatOverlayEntry,
+    needsIdentity: () => !UI.seatUIs.length || !room.sequence(room.myID).length ||
+      !gameClientInitialization.isReady(laya.gamescene),
     sync: syncNativeSeatOverlay, diagnostics: seatOverlayDiagnostics, trace: traceSeatOverlay,
     log: text => appendLocalSkinDebugLine("[明牌框] " + text, false, "debug"),
   });
@@ -31964,7 +32205,7 @@
     _0x46e1d4 = C3rHCNrFDgLTzq();
   let _0x2cfc9b = null;
   const _0x378fb5 =
-      "1: 添加出杀次数提示"
+      "1: 优化自动领取逻辑"
         [_0x41a3d0(555)](/；/g, _0x41a3d0(526))
         [_0x41a3d0(555)](/;/g, _0x41a3d0(526));
   // Owns only the fallback dimensions, resize listener and polling lifecycle.
@@ -32078,6 +32319,7 @@
   }
   const systemContextCompatibility = createSystemContextCompatibility();
   function Init() {
+    gameClientInitialization.note("Init:entered");
     const n = _0x41a3d0;
     systemContextCompatibility.start();
     return (
@@ -32112,6 +32354,7 @@
   }
   function Exit() {
     systemContextCompatibility.stop();
+    gameClientInitialization.dispose();
     seatOverlay.dispose();
     mainPanelDragBinding?.dispose();
     mainPanelDragBinding = null;
@@ -33494,6 +33737,8 @@
     installSkinEffectBlocker();
     if (typeof window.__xcInstallSkinEffectButton === "function")
       window.__xcInstallSkinEffectButton();
+    gameClientInitialization.mount();
+    gameClientInitialization.note("panel:ready");
     seatOverlay.start();
     deckVisibilityPanel.mountControls();
     quanYuDisplay.mountControls();
@@ -36858,6 +37103,7 @@
         (rn || (rn = n[J(583)] || n[J(417)]()),
         aliveCountrySummary.onMessage(rn, ln),
         shaCountDisplay.onMessage(rn),
+        seatOverlay.onMessage(rn),
         logLightRoomDispatchProbe(n, an, rn),
         logLightRoomDispatch(n, an, rn),
         n[J(633)] &&
@@ -38315,6 +38561,7 @@
           ? Exit()
           : logic(t[t[n(358)] - 1]);
     } catch (e) {
+      gameClientInitialization.fail("main-sync-error", e);
       console[n(369)](e[n(389)]),
         console[n(369)](e[n(366)]),
         notifyScriptError(e, n(367) + (t[0] || n(363)));
@@ -38473,10 +38720,11 @@
     get: () => _0x4f530b,
     set() {},
   }),
-    main(_0x5dac22(470))[_0x5dac22(466)]((n) => {
+    Promise.resolve(main(_0x5dac22(470)))[_0x5dac22(466)]((n) => {
       const t = _0x5dac22;
-      n && window[t(500)][t(472)](main);
-    });
+      n && (window[t(500)][t(472)](main), gameClientInitialization.note("main:registered"));
+      if (!n) gameClientInitialization.note("main:unavailable");
+    }).catch(error => gameClientInitialization.fail("main-init-error", error));
 })();
 
 (function () {
@@ -40872,6 +41120,10 @@
       window.dispatchEvent(new CustomEvent("xc:eight-player-general-pool-diagnose", { detail: poolRequest }));
       if (!poolRequest.handled)
         appendLocalSkinDebugLine("[八人将池] inspect:unavailable core-diagnostics-not-started", false, "debug");
+      const clientRequest = { source: "debug-open", handled: false };
+      window.dispatchEvent(new CustomEvent("xc:client-initialization-diagnose", { detail: clientRequest }));
+      if (!clientRequest.handled)
+        appendLocalSkinDebugLine("[小抄启动] inspect:unavailable core-script-not-reached", false, "debug");
       const seatOverlayRequest = { source: "debug-open", handled: false };
       window.dispatchEvent(new CustomEvent("xc:seat-overlay-diagnose", { detail: seatOverlayRequest }));
       if (!seatOverlayRequest.handled)

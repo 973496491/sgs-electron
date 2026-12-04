@@ -175,6 +175,10 @@
 
 ## 许劭世论 / 评鉴棋盘定向核查（2026-11-13，仅调查）
 
+**2026-12-05新增战功定向核验/修复**：普通官方[Config.sgs](https://web.sanguosha.com/220/h5_2/res/config/Config.sgs)于UTC`2026-12-04T17:04:37.359868+00:00`获取，4,589,869字节、ZIP SHA256`9c498bff505c5ef53f623d53e38382fc1f6621f1fcc9075836cd39cbd0d7caa4`。只保留`cha_spellextend/cha_spell`密文及按既有普通AES-CFB/gzip方法解出的JSON，均解析通过；产物和source.json已核实在`tmp/xushao-merits-20261205/`。两JSON SHA256分别`d88581e2bc97e97dd5a884837379b47b5eb9985798a35202413ece5bf835c00d`、`b8f6d97d81fecdc0c2b663c7da6951ef8a451d0880394466f724f5a4c147ee62`，密文哈希见source.json及测试fixture。当前XSPJ共62条，相比旧79条新增20/移除37；新增文明皇后812→宴戏7017、景献皇后822→才媛7026等，部分同技能换战功词条。`cha_spell`3911仍为世论/ShiLun、3912仍为濯名/ZhuoMing；未重新下载主程序或核验新协议布局。完整62条及技能名保存`electron-next/tests/fixtures/xushao-merits-20261205.json`，仍复用既有归档原生棋盘/格子方法构造验证。
+
+运行修复现在从小抄既有`loadConfig_w`已解码数据导出`XC.initMap.xuShaoMerits`，与`spellDict`技能名显式注入adapter；实时数组为权威表，空表/移除/晚到可刷新，缺表使用99条新旧并集兜底。此运行入口沿已有CtrUtil，不是把本文普通AES参数套到`_w`；本轮新下载只涉及普通配置，未调查WASM、未发账号请求。真实配置发布/宿主桥接及56项隔离原生/浏览器检查通过，未当前账号实测；职责、回归/回退和部署见架构表“新增战功同步修复”。下方79条及手动维护描述为11月13日历史状态。
+
 后续已实现“许劭辅助”，用户最新要求改为只读连线提示、允许拖动，自动提交链路和方式/延时设置已移除。当前行为与34项浏览器/显示验证见架构表“许劭辅助：只读连线提示与可拖动面板”；下文“未改代码”仅描述最初调查。运行时通过WindowInstanceDict或laya.win只读定位已有窗口，不能使用可能构造弹窗的GetWindowByName；官方快照约5136890处明确暴露Laya.Browser.window.GameContext。79项XSPJ+技能名内嵌adapter，今后增删需更新；归档原生源码保存在tests/fixtures/xushao-native-20261110.json作为构造数据与不调用原生操作的验证依据。
 
 - 2026-11-14闪动修复：原UpdateUI(4)辅助高亮与native type5来回切换会重复启动playInEff；已改为静态字色，不改ui.type。鸡蛋分支通过仅对齐preHideIds渲染缓存跳过新建/播放，窗口playEggEff/onEggEffStoped有效期内不再排Tween/计时器。帮助格playGrayEff和仅帮助来源的playMultiGridEff被拦截，保留changeData/帮助结果/选中完成显示/真实获得技能的播放，不屏蔽协议；旧alpha隐藏作为接管前回调的兜底。34项真实原生摘录/浏览器检查含连续100次刷新、零新Tween和延迟任务通过；未游戏内验证卡顿已完全消失。详见架构表“静态高亮与闪动修复/鸡蛋与帮助表现拦截”。

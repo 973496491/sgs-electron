@@ -1,0 +1,528 @@
+{
+  "source": {
+    "url": "https://web.sanguosha.com/220/h5_2/res/config/Config.sgs",
+    "utc": "2026-12-04T17:04:37.359868+00:00",
+    "bytes": 4589869,
+    "sha256": "9c498bff505c5ef53f623d53e38382fc1f6621f1fcc9075836cd39cbd0d7caa4",
+    "entries": [
+      {
+        "file": "cha_spellextend.sgs",
+        "sha256": "f440062f908ef109be9d1fcb9d125b7de8b026fdc63b97c6ab2d5e18428d4878"
+      },
+      {
+        "file": "cha_spell.sgs",
+        "sha256": "4af267943299bc458c53be8a73e17cb7dc2dba8e57f41a2217d5acf41d81a1d0"
+      }
+    ],
+    "decoded": [
+      {
+        "file": "cha_spellextend.json",
+        "sha256": "d88581e2bc97e97dd5a884837379b47b5eb9985798a35202413ece5bf835c00d"
+      },
+      {
+        "file": "cha_spell.json",
+        "sha256": "b8f6d97d81fecdc0c2b663c7da6951ef8a451d0880394466f724f5a4c147ee62"
+      }
+    ]
+  },
+  "entries": [
+    {
+      "id": 109,
+      "name": "年轻有为",
+      "unmber": 4,
+      "spell": 872,
+      "triggerID": 1
+    },
+    {
+      "id": 190,
+      "name": "高贵的名门",
+      "unmber": 5,
+      "spell": 102,
+      "triggerID": 1
+    },
+    {
+      "id": 307,
+      "name": "恃才傲物",
+      "unmber": 4,
+      "spell": 236,
+      "triggerID": 1
+    },
+    {
+      "id": 284,
+      "name": "曹魏的谋主",
+      "unmber": 5,
+      "spell": 423,
+      "triggerID": 1
+    },
+    {
+      "id": 1023,
+      "name": "慨然永怀",
+      "unmber": 4,
+      "spell": 3266,
+      "triggerID": 1
+    },
+    {
+      "id": 720,
+      "name": "虎豹骑首",
+      "unmber": 4,
+      "spell": 3691,
+      "triggerID": 1
+    },
+    {
+      "id": 682,
+      "name": "北地枪王",
+      "unmber": 4,
+      "spell": 830,
+      "triggerID": 1
+    },
+    {
+      "id": 1014,
+      "name": "双剑化龙",
+      "unmber": 4,
+      "spell": 3253,
+      "triggerID": 1
+    },
+    {
+      "id": 1206,
+      "name": "坼地摧天",
+      "unmber": 4,
+      "spell": 3510,
+      "triggerID": 1
+    },
+    {
+      "id": 861,
+      "name": "帷幄之至妙",
+      "unmber": 5,
+      "spell": 3190,
+      "triggerID": 1
+    },
+    {
+      "id": 1192,
+      "name": "瀚海鲸波",
+      "unmber": 4,
+      "spell": 3503,
+      "triggerID": 1
+    },
+    {
+      "id": 931,
+      "name": "勒格诗惹",
+      "unmber": 4,
+      "spell": 3107,
+      "triggerID": 1
+    },
+    {
+      "id": 1382,
+      "name": "坚朴的忠相",
+      "unmber": 5,
+      "spell": 3672,
+      "triggerID": 1
+    },
+    {
+      "id": 1457,
+      "name": "火神的祝佑",
+      "unmber": 5,
+      "spell": 4009,
+      "triggerID": 1
+    },
+    {
+      "id": 592,
+      "name": "螳臂当车",
+      "unmber": 4,
+      "spell": 280,
+      "triggerID": 1
+    },
+    {
+      "id": 1392,
+      "name": "利刃风骑",
+      "unmber": 4,
+      "spell": 3804,
+      "triggerID": 1
+    },
+    {
+      "id": 812,
+      "name": "文明皇后",
+      "unmber": 4,
+      "spell": 7017,
+      "triggerID": 1
+    },
+    {
+      "id": 1364,
+      "name": "帷幄擎炬",
+      "unmber": 4,
+      "spell": 3750,
+      "triggerID": 1
+    },
+    {
+      "id": 1245,
+      "name": "一战天下定",
+      "unmber": 5,
+      "spell": 3564,
+      "triggerID": 1
+    },
+    {
+      "id": 962,
+      "name": "明皎月影",
+      "unmber": 4,
+      "spell": 3157,
+      "triggerID": 1
+    },
+    {
+      "id": 939,
+      "name": "百炼成钢",
+      "unmber": 4,
+      "spell": 11003,
+      "triggerID": 1
+    },
+    {
+      "id": 851,
+      "name": "花俏蛮娇",
+      "unmber": 4,
+      "spell": 9010,
+      "triggerID": 1
+    },
+    {
+      "id": 95,
+      "name": "纠结之心",
+      "unmber": 4,
+      "spell": 699,
+      "triggerID": 1
+    },
+    {
+      "id": 1468,
+      "name": "雅量之魁英",
+      "unmber": 5,
+      "spell": 4025,
+      "triggerID": 1
+    },
+    {
+      "id": 1063,
+      "name": "黄鹤于飞",
+      "unmber": 4,
+      "spell": 3328,
+      "triggerID": 1
+    },
+    {
+      "id": 1246,
+      "name": "踌躇的孤雁",
+      "unmber": 5,
+      "spell": 3566,
+      "triggerID": 1
+    },
+    {
+      "id": 1130,
+      "name": "雅量弘博",
+      "unmber": 4,
+      "spell": 4023,
+      "triggerID": 1
+    },
+    {
+      "id": 1465,
+      "name": "涓流汇海",
+      "unmber": 4,
+      "spell": 4016,
+      "triggerID": 1
+    },
+    {
+      "id": 1344,
+      "name": "狂才傲世",
+      "unmber": 4,
+      "spell": 3707,
+      "triggerID": 1
+    },
+    {
+      "id": 412,
+      "name": "治世之能臣",
+      "unmber": 5,
+      "spell": 717,
+      "triggerID": 2
+    },
+    {
+      "id": 1033,
+      "name": "狂谋谬算",
+      "unmber": 4,
+      "spell": 3275,
+      "triggerID": 2
+    },
+    {
+      "id": 1059,
+      "name": "机捷谈笑",
+      "unmber": 4,
+      "spell": 3321,
+      "triggerID": 2
+    },
+    {
+      "id": 1225,
+      "name": "委蛇两端",
+      "unmber": 4,
+      "spell": 3539,
+      "triggerID": 2
+    },
+    {
+      "id": 204,
+      "name": "霸业继承者",
+      "unmber": 5,
+      "spell": 106,
+      "triggerID": 2
+    },
+    {
+      "id": 181,
+      "name": "驱虎吞狼",
+      "unmber": 4,
+      "spell": 93,
+      "triggerID": 2
+    },
+    {
+      "id": 923,
+      "name": "慧眼识君",
+      "unmber": 4,
+      "spell": 3098,
+      "triggerID": 2
+    },
+    {
+      "id": 1177,
+      "name": "神通妙算",
+      "unmber": 4,
+      "spell": 3492,
+      "triggerID": 2
+    },
+    {
+      "id": 557,
+      "name": "天资的明君",
+      "unmber": 5,
+      "spell": 730,
+      "triggerID": 2
+    },
+    {
+      "id": 1032,
+      "name": "魁立倾厦",
+      "unmber": 4,
+      "spell": 3273,
+      "triggerID": 2
+    },
+    {
+      "id": 1233,
+      "name": "尔卜尔筮",
+      "unmber": 4,
+      "spell": 3547,
+      "triggerID": 2
+    },
+    {
+      "id": 1156,
+      "name": "才惠双绝",
+      "unmber": 4,
+      "spell": 3845,
+      "triggerID": 2
+    },
+    {
+      "id": 1230,
+      "name": "红烛垂泪",
+      "unmber": 4,
+      "spell": 3543,
+      "triggerID": 2
+    },
+    {
+      "id": 841,
+      "name": "仰观太虚",
+      "unmber": 4,
+      "spell": 988,
+      "triggerID": 2
+    },
+    {
+      "id": 435,
+      "name": "恃才放旷",
+      "unmber": 4,
+      "spell": 206,
+      "triggerID": 2
+    },
+    {
+      "id": 91,
+      "name": "手眼通天",
+      "unmber": 4,
+      "spell": 718,
+      "triggerID": 2
+    },
+    {
+      "id": 120,
+      "name": "绝世的舞姬",
+      "unmber": 5,
+      "spell": 67,
+      "triggerID": 3
+    },
+    {
+      "id": 133,
+      "name": "固若金汤",
+      "unmber": 4,
+      "spell": 370,
+      "triggerID": 3
+    },
+    {
+      "id": 274,
+      "name": "金璧之才",
+      "unmber": 4,
+      "spell": 265,
+      "triggerID": 3
+    },
+    {
+      "id": 360,
+      "name": "微妙玄通",
+      "unmber": 4,
+      "spell": 453,
+      "triggerID": 3
+    },
+    {
+      "id": 675,
+      "name": "魂壮绵竹",
+      "unmber": 4,
+      "spell": 818,
+      "triggerID": 3
+    },
+    {
+      "id": 1102,
+      "name": "炎志灼心",
+      "unmber": 4,
+      "spell": 3395,
+      "triggerID": 3
+    },
+    {
+      "id": 1332,
+      "name": "歧路也汤汤",
+      "unmber": 5,
+      "spell": 3693,
+      "triggerID": 3
+    },
+    {
+      "id": 1167,
+      "name": "衣褐鲜食",
+      "unmber": 4,
+      "spell": 472,
+      "triggerID": 3
+    },
+    {
+      "id": 1363,
+      "name": "烛照官渡",
+      "unmber": 4,
+      "spell": 3752,
+      "triggerID": 3
+    },
+    {
+      "id": 1477,
+      "name": "后后嘉荣",
+      "unmber": 4,
+      "spell": 4039,
+      "triggerID": 3
+    },
+    {
+      "id": 678,
+      "name": "扣弦的豪将",
+      "unmber": 5,
+      "spell": 826,
+      "triggerID": 3
+    },
+    {
+      "id": 1325,
+      "name": "坚争抗壮",
+      "unmber": 4,
+      "spell": 3684,
+      "triggerID": 3
+    },
+    {
+      "id": 1090,
+      "name": "遐雁归迩",
+      "unmber": 4,
+      "spell": 3511,
+      "triggerID": 3
+    },
+    {
+      "id": 822,
+      "name": "景献皇后",
+      "unmber": 4,
+      "spell": 7026,
+      "triggerID": 3
+    },
+    {
+      "id": 1004,
+      "name": "观星知命",
+      "unmber": 4,
+      "spell": 3233,
+      "triggerID": 3
+    },
+    {
+      "id": 965,
+      "name": "冠宇啸北",
+      "unmber": 4,
+      "spell": 3165,
+      "triggerID": 3
+    },
+    {
+      "id": 538,
+      "name": "龙度亭侯",
+      "unmber": 4,
+      "spell": 262,
+      "triggerID": 3
+    }
+  ],
+  "names": {
+    "67": "闭月",
+    "93": "节命",
+    "102": "乱击",
+    "106": "放逐",
+    "206": "鸡肋",
+    "236": "散谣",
+    "262": "避乱",
+    "265": "默识",
+    "280": "鼓舌",
+    "370": "据守",
+    "423": "奇策",
+    "453": "直言",
+    "472": "秘计",
+    "699": "仁德",
+    "717": "奸雄",
+    "718": "反馈",
+    "730": "恢拓",
+    "818": "罪论",
+    "826": "镇骨",
+    "830": "雄乱",
+    "872": "制衡",
+    "988": "雅士",
+    "3098": "烈节",
+    "3107": "蛮王",
+    "3157": "清议",
+    "3165": "襄戍",
+    "3190": "乱武",
+    "3233": "星卜",
+    "3253": "剑合",
+    "3266": "观骨",
+    "3273": "谏旋",
+    "3275": "失路",
+    "3321": "惶汗",
+    "3328": "晏如",
+    "3395": "燃己",
+    "3492": "称象",
+    "3503": "平端",
+    "3510": "焚城",
+    "3511": "联句",
+    "3539": "恇守",
+    "3543": "思泣",
+    "3547": "蓍算",
+    "3564": "西向",
+    "3566": "逐北",
+    "3672": "募讨",
+    "3684": "义叱",
+    "3691": "缮甲",
+    "3693": "苦渡",
+    "3707": "狂狷",
+    "3750": "迁附",
+    "3752": "焚巢",
+    "3804": "整兵",
+    "3845": "理贤",
+    "4009": "刃掣",
+    "4016": "心幽",
+    "4023": "采风",
+    "4025": "醉锋",
+    "4039": "追忆",
+    "7017": "宴戏",
+    "7026": "才媛",
+    "9010": "蛮嗣",
+    "11003": "神工"
+  }
+}
