@@ -1,0 +1,14 @@
+{
+  "source": "tmp/moonbox-audit-20261205/main.js",
+  "sourceSHA256": "3f500f1a21c4f7c91a16ff550f05cd141bf800076fdc16b3337e49dde73b1ce9",
+  "dispatcherClass": "dt",
+  "methods": {
+    "A": "A(t,...i){if(!t)return;if(nB.I().IsFuncCloseByName(t))return void console.warn(\"[WINDOW_BLOCKED]\",t);aai.IsMatchServer&&\"GeneralBigWindow\"==t&&(t=\"MatchServerGeneralBigWindow\"),this.windowNameList.unshift(t),this.windowNameList.length>3&&this.windowNameList.pop();let s=new BOt;s.WindowName=t,s.Data=i,this.event(BOt.OPEN_WINDOW,s)}",
+    "ShowWindowAfterCloseOther": "ShowWindowAfterCloseOther(t,i,...s){if(!t)return;const e=this.A.bind(this,t,...s);if(!i)return void e();let h={windowName:i,callback:e,handled:!1};this.event(dt.WINDOW_ADD_CLOSE_CALLBACK,h),h.handled||e()}",
+    "ShowGiftWindow": "ShowGiftWindow(t,...i){\"SumOnSaleGiftWindow\"==t&&nB.I().IsHideOnSaleBtn&&(t=\"SumRecommendGiftWindow\"),this.A(t,i)}",
+    "CloseWindow": "CloseWindow(t){let i=new BOt;i.WindowName=t,this.event(BOt.CLOSE_WINDOW,i)}",
+    "HideWindow": "HideWindow(t){let i=new BOt;i.WindowName=t,this.event(BOt.HIDE_WINDOW,i)}",
+    "ReshowWindow": "ReshowWindow(t){let i=new BOt;i.WindowName=t,this.event(BOt.RESHOW_WINDOW,i)}",
+    "UpdateWindow": "UpdateWindow(t,i){let s=new BOt;s.WindowName=t,s.Data=i,dt.I().event(BOt.UPDATE_WINDOW,s)}"
+  }
+}

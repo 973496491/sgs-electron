@@ -1,0 +1,16 @@
+{
+  "FX_MatchGame_peixiu_ren.sk": {
+    "url": "https://web.sanguosha.com/220/h5_2/res/assets/animate/game/skill/jinlan2025/new/FX_MatchGame_peixiu_ren.sk",
+    "utc": "2026-12-05T11:38:52.513460+00:00",
+    "bytes": 24646,
+    "sha256": "c08cd40f5dc372b2c2027f207f721462874406eb1028d6a20c64becbd1986745",
+    "contentType": "application/octet-stream"
+  },
+  "FX_MatchGame_peixiu_ren.png": {
+    "url": "https://web.sanguosha.com/220/h5_2/res/assets/animate/game/skill/jinlan2025/new/FX_MatchGame_peixiu_ren.png",
+    "utc": "2026-12-05T11:39:31.104161+00:00",
+    "bytes": 112173,
+    "sha256": "3e8d709af62fd0a046c95efac54a63837138a737c5fcbf7257eaa51901935e4e",
+    "contentType": "image/png"
+  }
+}

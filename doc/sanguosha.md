@@ -23,6 +23,28 @@
 
 本文只针对 **OL**。
 
+## 月光宝盒 / 超链接与购买渠道定向核查（2026-12-05，仅调查）
+
+- 北京时间19:25重新获取普通ES6 `https://web.sanguosha.com/220/h5_2/sgsGame_a.sgs`（ZIP 5,664,731字节，SHA256 `45aa91dbc1dcb74567ddf423077ce6f8c753288f9ac2e91645007e9ad6d81982`，同名ZIP明文SHA256 `3f500f1a21c4f7c91a16ff550f05cd141bf800076fdc16b3337e49dde73b1ce9`）、普通`res/config/Config.sgs`（4,589,878字节，SHA256 `d47b8c821ea7f2c951855913779bb3e6737bfc4a50808831ab7ba15a1f63113e`）及普通`res/config/h5_global_conf.sgs`（96,339字节，SHA256 `c88db3f8e4155ce5a618b50c123c82dfcd895e8a6e4ae8c595466b8994beda1d`）。Config外层ZIP，145个内部配置使用本文现有AES-128-CFB参数重置IV后gzip/JSON全通过，global为直接AES/gzip；未调查或扩大`_w`完成范围。
+- 已核实证据目录`tmp/moonbox-audit-20261205/`存在：三份原包、`sources.json`抓取UTC/响应日期/哈希、`main.js`、145份解码JSON及global、`decode-results.json`、原生类摘录、`moonbox-goods.json/references.json`和9项隔离核验`verify.cjs/verification.json`。当前原生符号/字符偏移仅属本快照：`rd@989826`、`kN@1736186`、`TMt@6139195`、`M2i@18658185`、`xss@20675947`；按方法/注册重找，不当成固定运行时类名。
+- 稳定结论：聊天`@<ID>/@[ID]`商品链接解析仍在，但M2i.ShowToolTip明确隐藏前往购买按钮；普通商城与9个盒子商品时间均停2022年末。390107/390108/390105/450101仍标shopvisual=1，通用Buy和NormalShopBuyWindow未复查IsInSellTime，保留20802/20803购买候选链。其它旧礼包/任务/说明残留与服务端资格不能混为现售渠道。具体ID、价格、两层时间、入口/责任和验证边界维护于[架构表“月光宝盒购买链路调查”](代码架构表.md)。仅分析与离线模拟，未发真实购买、领取、使用请求，未改脚本、同步环境、升版或生成asar。
+
+检索：月光宝盒、超链接购买、390107、450101、M2i、gotoBtn.visible、145配置、普通AES-CFB、20802、20803。
+
+同日现场反馈补记：用户逐项确认390107/390108/390105/450101四个入口有效（旧9项列表0基item=2/4/5/6），当前源码只保留并显示`月光宝盒(7天)`、`月光宝盒(31天)`、`月光宝盒(372天)`、`月光宝盒(单次)`。这补充此前仅静态候选的证据级别；没有新增官方下载/解包或自行发送真实购买请求，按钮入口/生命周期/15项离线验证及历史部署见架构表同名节。用户后续明确由另一进程同步，本次仅落盘源码和文档，不再次同步游戏脚本。
+
+## 裴秀辅助 / 地图与城市效果定向核查（2026-12-05，仅分析）
+
+- 本次获取普通ES6 `https://web.sanguosha.com/220/h5_2/sgsGame_a.sgs`，按ZIP读取同名明文，未使用AES或WASM；UTC解包记录`2026-12-05T09:35:40.119742+00:00`，压缩包SHA256 `45aa91dbc1dcb74567ddf423077ce6f8c753288f9ac2e91645007e9ad6d81982`，明文SHA256 `3f500f1a21c4f7c91a16ff550f05cd141bf800076fdc16b3337e49dde73b1ce9`，24,200,388字节。当前地图类`gD extends _D`仍有`mapState/boardEffectRoot/getMarkerPos/renderMapState`，但没有`getBoardPixelSize`，已分为宽、高方法；符号与结论均限本快照。
+- 同时获取普通H5 `res/config/Config.sgs`，4,589,878字节、SHA256 `d47b8c821ea7f2c951855913779bb3e6737bfc4a50808831ab7ba15a1f63113e`，定向提取`cha_spellextend/cha_spell/character`，按现有AES-128-CFB参数及gzip解码。`PXcell`16州、`PXreward`80条；与裴秀网页内置地图、网页在线U3D配置的地图表，以及两端在线奖励表逐项一致。网页引用的`/220/u3d/AppCfgData/cha_spellextend.sgs`为直接包含`cha_spellextend.json`的ZIP，39,544字节、SHA256 `255604d151bef5a7dff9d2dea65b985ae4f5efd74e4ba13dba0ea4614a3d8fbe`，不可误套H5内部文件AES流程。未扩大普通全量归档或`_w`完成范围。
+- 原生`4021/MaoZhu2026`与`4022/JinLan2026`接收`GsCUpdateRoleDataExNtf(108018)`并将当前位置、已绘制格、地图配置同步共享背景，城市与整图效果由`RewardCells -> PXreward`关联，完成奖励键为26。现有路线能力检查不兼容、旧算法与网页的经过移动格差别、宁州部分收集反例、三项设置和动态重算的拟议职责/生命周期及验证边界，集中维护于[架构表“裴秀辅助”](代码架构表.md)。证据目录`C:/Users/97349/AppData/Local/Temp/xc-peixiu-audit-20261205/`中的`native-source.json/sources.json`、原包、明文、配置与离线报告本次已核实存在；未修改运行代码、同步部署或游戏内实测。
+
+检索：裴秀辅助、PXcell、PXreward、地图效果、城市技能、实时路线、宁州、getBoardPixelSize、普通ES6、U3D明文ZIP。
+
+同日实施补记：三个基础提示已接入，沿用本节同份官方配置与普通ES6原生证据，未新增下载、解包方法或扩大`_w`范围；固定样本在`electron-next/tests/fixtures/peixiu-20261205.json`。当前入口、剩余路线更新、待实战核实的特殊格规则与部署结果见[架构表“裴秀辅助实施记录”](代码架构表.md#裴秀辅助实施记录2026-12-05)，任务逐项验收见[开发任务列表](裴秀辅助开发任务列表.md)。
+
+裴秀首方向遮挡补核（2026-12-05）：沿本节同份普通ES6明文核实boardEffectLayer/selfLayer/foregroundLayer顺序与真实人物资源路径，定向下载公开`res/assets/animate/game/skill/jinlan2025/new/FX_MatchGame_peixiu_ren.sk`（24,646字节，SHA256 `c08cd40f5dc372b2c2027f207f721462874406eb1028d6a20c64becbd1986745`）及同名PNG（112,173字节，SHA256 `3e8d709af62fd0a046c95efac54a63837138a737c5fcbf7257eaa51901935e4e`），素材、UTC/URL/字节数/哈希在`electron-next/tests/fixtures/peixiu-human-20261205/`。原生层级下真实SK+官方Laya像素复现并/凉/冀/荆/扬五州起点向上箭头被遮挡，修前15/48场景失败，修后48场景通过；详见架构表同名修复。此为普通公开SK/PNG定向素材核验，没有新配置AES解密或扩展_w范围，没有当前账号热注入。
+
 ## 出杀次数 / 局内额度与本局累计定向核查（2026-11-30，含常驻验证版）
 
 - **当前改为本人提示/他人当前出牌角色**：按用户新要求移除本人常驻，只在选杀原生目标文案后追加已用/上限；点击/换目标/取消不预支或清零次数。其余仅RoundState4且当前行动座位显示。复用同哈希明文补原生点击杀、OperateMessage setter、RoundState/主动状态getter及阶段处理至既有fixture；41项原生方法/控制器及3场景官方Laya实绘通过（self/other/end，`tmp/sha-count-turn-hint-20261130/`），未当前账号实测。没有新下载/解密/_w，版本不改；职责/生命期/验收见架构表当前小节，下方本人头像常驻等为历史方案。
@@ -160,6 +182,8 @@
 同日稳定性复核：复用同哈希明文，11项原生/当前链桩检查复现仅改动态标记回发旧默认、共享回复state污染eri.SetDefaultSkin、yP同ID SetSkin不重建/不清动画，以及SetGeneralSkin→SetSkinInfo公共动态标志会放行原生攻击动效；loadSkinComplete方法边界也不能替代新功能的代次/失败清理。出处偏移、方法摘录、局限与临时结果见互通链路2.10“稳定性复核”，未做引擎资源/真实账号验证。暂不修改主链路，只记录风险及独立头像显示层的建议边界，无新下载/解包/运行代码或部署变化。
 
 ## 本地壁纸 / SgsFlatImage纹理加载核查（2026-11-16）
+
+2026-12-05皮肤展示页按钮消失补核：用户确认壁纸开关已打开。复用且已核实存在`tmp/moonbox-audit-20261205/main.js`（普通ES6，SHA256 `3f500f1a21c4f7c91a16ff550f05cd141bf800076fdc16b3337e49dde73b1ce9`），原生`dt.A`警告已从小抄定位所依赖的“弹窗被功能关闭拦截”改成`[WINDOW_BLOCKED]`，但`WindowName/Data -> this.event(BOt.OPEN_WINDOW,s)`结构仍在。修复为结构唯一匹配，真实摘录存`tests/fixtures/skin-wallpaper-open-native-20261205.json`；旧定位失败、新定位与完整按钮安装/点击等12项隔离检查通过。没有新下载、配置解密或`_w`进度变化，也未当前账号热注入/游戏内验收；职责/部署及回归见架构表“皮肤展示页按钮消失修复”和`manualLookupNotes.wallpaperLocalImage`。
 
 2026-11-17用户在最终普通Graphics绘图版本同步后确认“有了”，已确认本地壁纸可见。下文关于“当前游戏空白/未验收”的叙述保留为当时排查记录；本次未证明特定GPU或滤镜内部根因，最终实现和验收见架构表“游戏内验收”。
 

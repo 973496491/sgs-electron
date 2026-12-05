@@ -3,6 +3,21 @@
   "files": [
     {
       "sourceRoot": "repo",
+      "source": "electron-next/src/features/peixiu-assist.js",
+      "target": "modules/features/peixiu-assist.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/features/peixiu-solver.js",
+      "target": "modules/features/peixiu-solver.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/adapters/peixiu-client.js",
+      "target": "modules/adapters/peixiu-client.js"
+    },
+    {
+      "sourceRoot": "repo",
       "source": "electron-next/src/electron/login-cleanup.js",
       "target": "modules/runtime/login-cleanup.js"
     },

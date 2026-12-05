@@ -1,0 +1,931 @@
+{
+  "maps": [
+    {
+      "cellID": "1",
+      "name": "司州",
+      "cell": "7,9,10,12,13,14,16,17,18,21,22,23",
+      "precell": "13",
+      "spcell": "17,1,1|23,3,1,1|7,3,4,1|10,1,2",
+      "color": 4,
+      "reward": "26,4|7,2|10,19|17,3|23,1",
+      "bigMapPos": "14,10"
+    },
+    {
+      "cellID": "2",
+      "name": "兖州",
+      "cell": "9,12,13,14,16,17,18,19,21,22,23,24",
+      "precell": "18",
+      "spcell": "12,1,2|23,2,1|21,3,3,1|9,3,4,3",
+      "color": 4,
+      "reward": "26,12|9,5|12,7|21,6|23,47",
+      "bigMapPos": "17,11"
+    },
+    {
+      "cellID": "3",
+      "name": "青州",
+      "cell": "4,6,7,9,10,11,12,13,14,17,18,22",
+      "precell": "17",
+      "spcell": "18,3,2,1|6,1,2|12,1,1|9,1,2",
+      "color": 4,
+      "weightup": "2,3;3,2|5",
+      "reward": "26,14|6,76|9,36|12,11|18,10",
+      "bigMapPos": "17,7"
+    },
+    {
+      "cellID": "4",
+      "name": "冀州",
+      "cell": "7,8,9,11,12,13,14,17,18,19,20,23",
+      "precell": "13",
+      "spcell": "17,3,2,1|11,1,1|19,2,1|9,1,2",
+      "color": 4,
+      "reward": "26,18|9,16|11,48|17,17|19,15",
+      "bigMapPos": "21,10"
+    },
+    {
+      "cellID": "5",
+      "name": "豫州",
+      "cell": "6,7,8,9,11,12,13,14,15,17,18,22",
+      "precell": "13",
+      "spcell": "17,3,2,3|6,3,3,1|8,1,1|14,1,2",
+      "color": 3,
+      "reward": "26,23|6,20|8,77|14,78|17,79",
+      "bigMapPos": "15,14"
+    },
+    {
+      "cellID": "6",
+      "name": "徐州",
+      "cell": "3,8,11,12,13,17,18,19,22,23,24,25",
+      "precell": "13",
+      "spcell": "23,3,3,1|19,2,1|11,1,2|8,1,1",
+      "color": 3,
+      "reward": "26,26|8,27|11,24|19,25|23,21",
+      "bigMapPos": "19,13"
+    },
+    {
+      "cellID": "7",
+      "name": "荆州",
+      "cell": "6,7,8,9,11,12,13,14,17,18,19,20",
+      "precell": "13",
+      "spcell": "17,3,2,1|20,1,1|9,2,1|11,1,2",
+      "color": 3,
+      "reward": "26,33|9,29|11,32|17,30|20,31",
+      "bigMapPos": "11,14"
+    },
+    {
+      "cellID": "8",
+      "name": "扬州",
+      "cell": "8,9,12,13,14,15,17,18,19,20,22,23",
+      "precell": "14",
+      "spcell": "8,2,1|18,1,4|22,3,2,1|20,3,1,1",
+      "color": 3,
+      "reward": "26,28|8,34|18,13|20,40|22,35",
+      "bigMapPos": "17,16"
+    },
+    {
+      "cellID": "9",
+      "name": "秦州",
+      "cell": "2,7,8,12,13,14,15,18,19,20,22,23",
+      "precell": "13",
+      "spcell": "12,3,3,1|14,1,1|20,2,1|22,1,2",
+      "color": 2,
+      "weightup": "2,4;4,3|10",
+      "reward": "26,38|12,37|14,39|22,41|20,80",
+      "bigMapPos": "7,10"
+    },
+    {
+      "cellID": "10",
+      "name": "益州",
+      "cell": "3,8,12,13,14,17,18,19,20,23,24,25",
+      "precell": "14",
+      "spcell": "8,3,4,2|17,2,2|20,1,1|23,1,1",
+      "color": 2,
+      "reward": "26,44|8,9|17,59|20,50|23,49",
+      "bigMapPos": "6,16"
+    },
+    {
+      "cellID": "11",
+      "name": "梁州",
+      "cell": "3,4,7,8,9,12,13,14,18,19,20,24",
+      "precell": "13",
+      "spcell": "4,3,4,3|12,2,1|8,1,1|20,1,2",
+      "color": 2,
+      "weightup": "1,2;2,2|5",
+      "reward": "26,43|4,42|8,22|12,45|20,46",
+      "bigMapPos": "8,14"
+    },
+    {
+      "cellID": "12",
+      "name": "雍州",
+      "cell": "1,6,7,12,14,15,17,18,19,22,23,24",
+      "precell": "18",
+      "spcell": "24,3,1,2|15,1,2|17,1,1|7,2,1",
+      "color": 2,
+      "reward": "26,73|7,54|15,52|17,53|24,51",
+      "bigMapPos": "10,10"
+    },
+    {
+      "cellID": "13",
+      "name": "幽州",
+      "cell": "4,9,12,13,14,16,17,19,20,21,22,25",
+      "precell": "21",
+      "spcell": "22,1,1|12,1,1|4,1,1|25,1,2",
+      "color": 1,
+      "weightup": "3,2;4,2|10",
+      "reward": "26,74|4,57|12,56|22,55|25,58",
+      "bigMapPos": "19,3"
+    },
+    {
+      "cellID": "14",
+      "name": "并州",
+      "cell": "4,8,9,10,12,13,14,17,18,19,20,24",
+      "precell": "24",
+      "spcell": "4,3,4,2|13,1,1|17,1,1|20,1,1",
+      "color": 1,
+      "weightup": "1,3|10",
+      "reward": "26,71|4,61|13,62|17,60|20,63",
+      "bigMapPos": "14,7"
+    },
+    {
+      "cellID": "15",
+      "name": "凉州",
+      "cell": "1,2,3,6,7,12,13,14,17,19,20,22,25",
+      "precell": "25",
+      "spcell": "6,1,3|14,1,2|12,3,2,2|3,3,1,1",
+      "color": 1,
+      "weightup": "1,2;2,3|10",
+      "reward": "26,75|3,66|6,67|12,64|14,65",
+      "bigMapPos": "5,7"
+    },
+    {
+      "cellID": "16",
+      "name": "宁州",
+      "cell": "6,11,12,13,16,17,18,19,20,22,23,24",
+      "precell": "6",
+      "spcell": "19,3,1,2|13,2,1|22,2,1|16,1,3",
+      "color": 1,
+      "weightup": "3,3|10",
+      "reward": "26,68|13,70|16,69|19,8|22,72",
+      "bigMapPos": "4,18"
+    }
+  ],
+  "rewards": [
+    {
+      "ID": 1,
+      "name": "温县",
+      "desc": "你加1点体力上限并回复1点体力，然后获得一张【虚妄之冕】。",
+      "text": "泉流常温，士忻浴德，民利灌溉",
+      "picture": "01WenXian.png"
+    },
+    {
+      "ID": 2,
+      "name": "闻喜",
+      "desc": "你每回合首次使用一个花色的牌后，你摸一张牌。",
+      "text": "萃峨崤香山诸胜，士大夫之林薮",
+      "picture": "02WenXi.png"
+    },
+    {
+      "ID": 3,
+      "name": "弘农",
+      "desc": "你可以重铸任意张装备牌并回复1点体力。",
+      "spelltip": "请选择任意张装备牌重铸，并回复1点体力",
+      "text": "太华高五千仞，削成而四方",
+      "picture": "03HongNong.png"
+    },
+    {
+      "ID": 4,
+      "name": "司州",
+      "desc": "你可以获得一名角色一张手牌。",
+      "spelltip": "请选择一名角色获得其一张手牌",
+      "text": "省司隶置司州，首出庶物，万国咸宁",
+      "picture": "04SiZhou.png"
+    },
+    {
+      "ID": 5,
+      "name": "泰山",
+      "desc": "将一张【螭纹玉佩】置入手牌。",
+      "text": "岱宗也，王者封禅于其山，示增高也",
+      "picture": "05TaiShan.png"
+    },
+    {
+      "ID": 6,
+      "name": "陈留",
+      "desc": "你跳过弃牌阶段。",
+      "text": "正朔、郊祀、礼乐制度皆如旧",
+      "picture": "06ChenLiu.png"
+    },
+    {
+      "ID": 7,
+      "name": "鄄城",
+      "desc": "你判定，若为黑色，你获得判定牌并重复此流程。",
+      "text": "揽騑辔以抗策，怅盘桓而不能去",
+      "picture": "07JuanCheng.png"
+    },
+    {
+      "ID": 8,
+      "name": "句町",
+      "desc": "你可以失去1点体力，然后摸三张牌。",
+      "spelltip": "是否失去1点体力，然后摸三张牌",
+      "text": "故句町王国，其置自濮王",
+      "picture": "08GouTing.png"
+    },
+    {
+      "ID": 9,
+      "name": "成都",
+      "desc": "你对自己使用牌后，你摸一张牌（每回合限一次）。",
+      "text": "一年所居成聚，二年成邑，三年成都",
+      "picture": "09ChengDu.png"
+    },
+    {
+      "ID": 10,
+      "name": "北海",
+      "desc": "你将手牌摸至体力上限。",
+      "text": "井蛙不可以语于海，夏虫不可以语于冰",
+      "picture": "10BeiHai.png"
+    },
+    {
+      "ID": 11,
+      "name": "临淄",
+      "desc": "你获得弃牌堆中三张随机的梅花牌。",
+      "text": "高树多悲风，海水扬其波",
+      "picture": "11LinZi.png"
+    },
+    {
+      "ID": 12,
+      "name": "兖州",
+      "desc": "你回复体力后，你摸一张牌（每回合限一次）。",
+      "text": "五星流为兖州，取兖水以名焉",
+      "picture": "12YanZhou.png"
+    },
+    {
+      "ID": 13,
+      "name": "合肥",
+      "desc": "你可以弃置至多两张牌，然后摸等量的牌。",
+      "spelltip": "请选择至多两张牌弃置，然后摸等量的牌",
+      "text": "夏水暴长，施合于肥，故曰合肥也",
+      "picture": "13HeFei.png"
+    },
+    {
+      "ID": 14,
+      "name": "青州",
+      "desc": "你可以弃置所有手牌，然后摸等量的牌。",
+      "spelltip": "是否弃置所有手牌，然后摸等量的牌",
+      "text": "虚危流为青州，取土色为青以名也",
+      "picture": "14QingZhou.png"
+    },
+    {
+      "ID": 15,
+      "name": "平原",
+      "desc": "你失去最后的手牌后，你摸一张牌（每回合限一次）。",
+      "text": "本有原山，无木石，与地自然",
+      "picture": "15PingYuan.png"
+    },
+    {
+      "ID": 16,
+      "name": "渤海",
+      "desc": "你可以弃置一张武器牌，然后摸两张牌。",
+      "spelltip": "请弃置一张武器牌，然后摸两张牌",
+      "text": "在渤海之滨，风俗鸷戾，高气力，轻奸凶",
+      "picture": "16BoHai.png"
+    },
+    {
+      "ID": 17,
+      "name": "巨鹿",
+      "desc": "你失去黑桃2~9的牌后，你摸一张牌（每回合限一次）。",
+      "text": "济水出共山南东丘，绝巨鹿泽",
+      "picture": "17JuLu.png"
+    },
+    {
+      "ID": 18,
+      "name": "冀州",
+      "desc": "你从牌堆获得一张【万箭齐发】。",
+      "text": "昴毕散为冀州，取帝王所冀以名",
+      "picture": "18JiZhou.png"
+    },
+    {
+      "ID": 19,
+      "name": "邯郸",
+      "desc": "你使用一张非伤害普通锦囊牌后，你令一名角色获得此牌（每回合限一次）。",
+      "spelltip": "请选择一名角色获得锦囊牌",
+      "text": "邯郸山在东城下，城郭从邑，故加邑云",
+      "picture": "19HanDan.png"
+    },
+    {
+      "ID": 20,
+      "name": "许昌",
+      "desc": "你可令一名其他角色攻击范围增加至与你相同。",
+      "spelltip": "请选择一名角色，使其攻击范围增加至与你相同",
+      "text": "故许男国，天子见许男于洧上者也",
+      "picture": "20XuChang.png"
+    },
+    {
+      "ID": 21,
+      "name": "广陵",
+      "desc": "你可以将两张牌当一张【五谷丰登】使用。",
+      "spelltip": "请选择两张牌当作一张五谷丰登使用",
+      "text": "吴王濞所都，城周十四里半",
+      "picture": "21GuangLing.png"
+    },
+    {
+      "ID": 22,
+      "name": "巴西",
+      "desc": "你可以指定一名其他角色，其当前手牌无次数限制。",
+      "spelltip": "请选择一名其他角色，使其当前手牌无次数限制",
+      "text": "刘璋分巴为三于江州，此其一焉",
+      "picture": "22BaXi.png"
+    },
+    {
+      "ID": 23,
+      "name": "豫州",
+      "desc": "你可以进入连环状态，令一名体力值小于你的角色回复1点体力。",
+      "spelltip": "是否进入连环状态，选择一名体力值小于你的角色，其回复1点体力",
+      "text": "钩钤星别为豫州，禀中和之气，性理安舒也",
+      "picture": "23YuZhou.png"
+    },
+    {
+      "ID": 24,
+      "name": "彭城",
+      "desc": "你可以令一名其他角色交给你一张牌，然后其回复1点体力。",
+      "spelltip": "请选择一名其他角色交给你一张牌，其回复1点体力|请选择一张牌交出",
+      "text": "彭城为西楚，项羽都焉",
+      "picture": "24PengCheng.png"
+    },
+    {
+      "ID": 25,
+      "name": "东海",
+      "desc": "你令一名角色下个摸牌阶段多摸一张牌。",
+      "spelltip": "请选择一名角色，其下个摸牌阶段多摸一张牌",
+      "text": "浅不足与测深，愚不足与谋知",
+      "picture": "25DongHai.png"
+    },
+    {
+      "ID": 26,
+      "name": "徐州",
+      "desc": "你可以指定一名其他角色，其于其的回合外使用牌后摸一张牌。",
+      "spelltip": "请选择一名其他角色",
+      "text": "天氐流为徐州，取舒缓之义，或以徐丘立名",
+      "picture": "26XuZhou.png"
+    },
+    {
+      "ID": 27,
+      "name": "琅琊",
+      "desc": "你观看牌堆顶的五张牌，然后以任意顺序置于牌堆顶或牌堆底。",
+      "text": "始皇灭齐，遂登琅琊山，筑层台于上",
+      "picture": "27LangYa.png"
+    },
+    {
+      "ID": 28,
+      "name": "扬州",
+      "desc": "你可以令一名其他角色回复1点体力。",
+      "spelltip": "请选择一名其他角色，令其回复1点体力",
+      "text": "牵牛流为扬州，州界多水，水波扬也",
+      "picture": "28YangZhou.png"
+    },
+    {
+      "ID": 29,
+      "name": "南阳",
+      "desc": "你可以重铸一张锦囊牌，与一名角色各回复1点体力。",
+      "spelltip": "请选择一张锦囊牌重铸，并选择一名角色",
+      "text": "在国之南而地阳也，奇峰列笋，横溪带襟",
+      "picture": "29NanYang.png"
+    },
+    {
+      "ID": 30,
+      "name": "襄阳",
+      "desc": "你可以移动场上一张牌。",
+      "spelltip": "请选择两名角色，移动一张牌",
+      "text": "城在襄水之阳，檀溪带其西，岘山亘其南",
+      "picture": "30XiangYang.png"
+    },
+    {
+      "ID": 31,
+      "name": "江夏",
+      "desc": "你可以令一名其他角色摸两张牌，然后交给你一张牌。",
+      "spelltip": "请选择一名角色，使其摸两张牌，然后交给你一张牌 | 请选择一张牌交出",
+      "text": "夏水过郡入江，临江有黄鹤矶，鹦鹉洲",
+      "picture": "31JiangXia.png"
+    },
+    {
+      "ID": 32,
+      "name": "上庸",
+      "desc": "你可以与一名其他角色各摸一张牌。",
+      "spelltip": "请选择一名其他角色，你与其各摸一张牌",
+      "text": "本春秋庸国，当秦楚之噤喉，踞房麋之逼侧",
+      "picture": "32ShangYong.png"
+    },
+    {
+      "ID": 33,
+      "name": "荆州",
+      "desc": "你可以交给一名角色任意张手牌。",
+      "spelltip": "请选择任意张手牌交给一名角色",
+      "text": "轸星散为荆州，荆，强也，亦曰警也",
+      "picture": "33JingZhou.png"
+    },
+    {
+      "ID": 34,
+      "name": "寿春",
+      "desc": "你可令一名角色加1点体力上限。",
+      "spelltip": "请选择一名角色使其体力上限+1",
+      "text": "禹会诸侯于涂山，执玉帛者万国",
+      "picture": "34ShouChun.png"
+    },
+    {
+      "ID": 35,
+      "name": "庐江",
+      "desc": "你可以拼点，赢的角色摸两张牌。",
+      "spelltip": "请选择一名角色与你拼点，赢的角色摸两张牌",
+      "text": "庐江，水出三天子都；庐山，九江之镇也",
+      "picture": "35LuJiang.png"
+    },
+    {
+      "ID": 36,
+      "name": "东莱",
+      "desc": "你可令一名角色使用的下一张牌无次数和距离限制。",
+      "spelltip": "请选择一名角色，其下张牌无次数和距离限制",
+      "text": "在齐国之东，东莱山有神人，欲见天子",
+      "picture": "36DongLai.png"
+    },
+    {
+      "ID": 37,
+      "name": "陇西",
+      "desc": "你从牌堆中获得一张防御坐骑牌。",
+      "text": "汉阳有陇山，其山堆旁崩，声闻数百里",
+      "picture": "37LongXi.png"
+    },
+    {
+      "ID": 38,
+      "name": "秦州",
+      "desc": "你可选择一名其他角色，其使用的下一张牌对你无效。",
+      "spelltip": "请选择一名角色，其下张牌对你无效",
+      "text": "古西戎地，秦始封之邑",
+      "picture": "38QinZhou.png"
+    },
+    {
+      "ID": 39,
+      "name": "天水",
+      "desc": "你可以弃置一名角色一张手牌，若不为【杀】，你摸两张牌。",
+      "spelltip": "请选择一名角色，弃置其一张手牌",
+      "text": "上邽城前有湖中，冬夏中停无增减",
+      "picture": "39TianShui.png"
+    },
+    {
+      "ID": 40,
+      "name": "居巢",
+      "desc": "你可以弃置你与一名角色各一张牌。",
+      "spelltip": "请选择一张牌弃置，并选择一名角色",
+      "text": "古巢国也。汤伐桀，桀奔南巢，即巢泽也",
+      "picture": "40JuChao.png"
+    },
+    {
+      "ID": 41,
+      "name": "阴平",
+      "desc": "其他角色计算与你的距离+1。",
+      "text": "汉武时，开西南夷，置阴平道以统其众",
+      "picture": "41YinPing.png"
+    },
+    {
+      "ID": 42,
+      "name": "汉中",
+      "desc": "你可以与一名其他角色交换手牌。",
+      "spelltip": "请选择一名其他角色，与其交换手牌",
+      "text": "漾水东流为沔，至汉中为汉水，因水名也",
+      "picture": "42HanZhong.png"
+    },
+    {
+      "ID": 43,
+      "name": "梁州",
+      "desc": "你成为【杀】的目标后，使用者弃置一张牌。",
+      "spelltip": "请弃置一张牌",
+      "text": "华阳黑水之地，言西方金刚之气强梁",
+      "picture": "43LiangZhou.png"
+    },
+    {
+      "ID": 44,
+      "name": "益州",
+      "desc": "你不能成为延时锦囊牌的目标。",
+      "text": "参伐流为益州，言其所在之地险阨也",
+      "picture": "44YiZhou.png"
+    },
+    {
+      "ID": 45,
+      "name": "绵竹",
+      "desc": "结束阶段，你观看牌堆顶三张牌，然后可以获得其中类型不同的牌各一张。",
+      "text": "刘焉初所治，以儒学教，号侔洙泗，有多士",
+      "picture": "45MianZhu.png"
+    },
+    {
+      "ID": 46,
+      "name": "涪陵",
+      "desc": "你的装备牌不能被其他角色弃置。",
+      "text": "涪陵水，延江之枝津，分水北注",
+      "picture": "46FuLing.png"
+    },
+    {
+      "ID": 47,
+      "name": "任城",
+      "desc": "你每有一张【杀】，手牌上限便+1。",
+      "text": "夏后氏之任国也，光武破庞萌于桃乡",
+      "picture": "47RenCheng.png"
+    },
+    {
+      "ID": 48,
+      "name": "常山",
+      "desc": "你从牌堆中获得两张【闪】。",
+      "text": "太行恒山，至于碣石，有恒水出焉",
+      "picture": "48ChangShan.png"
+    },
+    {
+      "ID": 49,
+      "name": "朱提",
+      "desc": "你受到属性伤害改为回复等量体力（每回合限一次）。",
+      "text": "山名，在县西南。其民好学，多士人",
+      "picture": "49ZhuShi.png"
+    },
+    {
+      "ID": 50,
+      "name": "牂牁",
+      "desc": "你受到伤害后，你可以弃置你与伤害来源各一张牌。",
+      "spelltip": "请弃置一张牌 | 请弃置伤害来源一张牌",
+      "text": "南海有浮石之山，牂牁有沉羽之流",
+      "picture": "50ZangKe.png"
+    },
+    {
+      "ID": 51,
+      "name": "京兆",
+      "desc": "若有角色本回合对你使用过：【杀】/伤害锦囊牌，伤害锦囊牌/【杀】对你无效。",
+      "text": "项籍灭秦，分其地为三，谓之三秦",
+      "picture": "51JingZhao.png"
+    },
+    {
+      "ID": 52,
+      "name": "冯翊",
+      "desc": "你可以回复1点体力。",
+      "spelltip": "是否回复1点体力",
+      "text": "项籍灭秦，分其地为三，谓之三秦",
+      "picture": "52PingYi.png"
+    },
+    {
+      "ID": 53,
+      "name": "扶风",
+      "desc": "你从牌堆获得一张你手牌中未拥有类型的牌。",
+      "text": "项籍灭秦，分其地为三，谓之三秦",
+      "picture": "53FuFeng.png"
+    },
+    {
+      "ID": 54,
+      "name": "安定",
+      "desc": "防止你因传导受到的属性伤害。",
+      "text": "处山谷之间，修习武备，人皆以驰射为事",
+      "picture": "54AnDing.png"
+    },
+    {
+      "ID": 55,
+      "name": "范阳",
+      "desc": "你可以对攻击范围内的一名角色造成1点伤害。",
+      "spelltip": "请选择一名角色，对其造成1点伤害",
+      "text": "春秋燕地，有涿水出上谷涿鹿县",
+      "picture": "55FanYang.png"
+    },
+    {
+      "ID": 56,
+      "name": "北平",
+      "desc": "你从牌堆中获得两张【杀】。",
+      "text": "泃河水出右北平西山白杨谷，流迳平谷县",
+      "picture": "56BeiPing.png"
+    },
+    {
+      "ID": 57,
+      "name": "玄菟",
+      "desc": "有角色进入濒死状态时，你获得使其进入此濒死状态的牌（每回合限一次）。",
+      "text": "玄菟北有山，山有花，人取，纺绩葛布",
+      "picture": "57XuanTu.png"
+    },
+    {
+      "ID": 58,
+      "name": "带方",
+      "desc": "你的属性【杀】不能被响应。",
+      "text": "公孙康以南荒地为带方郡，旧人稍出",
+      "picture": "58DaiFang.png"
+    },
+    {
+      "ID": 59,
+      "name": "临邛",
+      "desc": "你可以令任意名角色同时弃置一张牌。",
+      "spelltip": "请选择任意名角色，使其弃置一张牌 | 请选择一张牌弃置",
+      "text": "临邛有火井，昏夜之时，光兴上照",
+      "picture": "59LinQiong.png"
+    },
+    {
+      "ID": 60,
+      "name": "祁县",
+      "desc": "你可以重铸一张装备牌，视为使用一张【杀】或【过河拆桥】（每回合限一次）。",
+      "spelltip": "请选择一张装备牌进行重铸 | 请选择一项效果",
+      "text": "延袤百余里，度分西宿",
+      "picture": "60QiXian.png"
+    },
+    {
+      "ID": 61,
+      "name": "雁门",
+      "desc": "你从牌堆中获得一张武器牌和一张进攻坐骑牌。",
+      "text": "东临汾水，西倚高山",
+      "picture": "61YanMen.png"
+    },
+    {
+      "ID": 62,
+      "name": "九原",
+      "desc": "你使用【杀】可以额外指定任意名目标。",
+      "spelltip": "为杀指定任意名额外目标",
+      "text": "死者若可作也，吾谁与归",
+      "picture": "62JiuYuan.png"
+    },
+    {
+      "ID": 63,
+      "name": "武乡",
+      "desc": "你从牌堆中获得一张【火攻】。",
+      "text": "秦厉恭公伐大荔，取其王城",
+      "picture": "63WuXiang.png"
+    },
+    {
+      "ID": 64,
+      "name": "玉门",
+      "desc": "已连环的角色不能响应你的牌。",
+      "text": "不敢望到酒泉郡，但愿生入玉门关",
+      "picture": "64YuMen.png"
+    },
+    {
+      "ID": 65,
+      "name": "武威",
+      "desc": "你使用伤害牌可以额外指定一个目标（每回合限一次）。",
+      "spelltip": "为伤害牌指定一名额外目标",
+      "text": "匈奴浑邪王杀休屠王，以其众置武威县",
+      "picture": "65WuWei.png"
+    },
+    {
+      "ID": 66,
+      "name": "居延",
+      "desc": "你从牌堆中获得三张攻击范围各不相同的武器牌。",
+      "text": "居延泽，形如月生五日也，弱水入流沙",
+      "picture": "66JuYan.png"
+    },
+    {
+      "ID": 67,
+      "name": "敦煌",
+      "desc": "你的【杀】被抵消后，你摸一张牌。",
+      "text": "出美瓜，水有县泉之神，山有鸣沙之异",
+      "picture": "67DunHuang.png"
+    },
+    {
+      "ID": 68,
+      "name": "宁州",
+      "desc": "你使用的【杀】不能被抵消，且造成的伤害均视为体力流失。",
+      "text": "七郡斗绝，土人屈塞，复宁州以相镇慰",
+      "picture": "68NingZhou.png"
+    },
+    {
+      "ID": 69,
+      "name": "哀牢",
+      "desc": "你可以令一名角色选择：其弃置两张牌，或其失去1点体力。",
+      "spelltip": "请选择一名角色，其弃置两张牌或失去体力 | 请弃置两张牌，否则失去1点体力",
+      "text": "汉德广，开不宾。渡兰沧，为他人",
+      "picture": "69AiLao.png"
+    },
+    {
+      "ID": 70,
+      "name": "滇池",
+      "desc": "一名角色受到火焰伤害后，你可以令其失去1点体力（每回合限一次）。",
+      "spelltip": "是否发动滇池，使其失去1点体力",
+      "text": "故滇国，有泽下流浅狭如倒流，池中有神马",
+      "picture": "70DianChi.png"
+    },
+    {
+      "ID": 71,
+      "name": "并州",
+      "desc": "你可以视为使用一张【决斗】。",
+      "spelltip": "可视为使用一张决斗",
+      "text": "营室流为并州，以其在两谷之间为名",
+      "picture": "71BingZhou.png"
+    },
+    {
+      "ID": 72,
+      "name": "南涪",
+      "desc": "你可以失去1点体力，视为使用一张【杀】。",
+      "spelltip": "是否失去体力，视为对一名角色使用杀",
+      "text": "孔翠群翔，犀象竞驰。白雉朝雊，猩猩夜啼",
+      "picture": "72NanFu.png"
+    },
+    {
+      "ID": 73,
+      "name": "雍州",
+      "desc": "你可以摸两张牌，然后将手牌弃至手牌上限。",
+      "spelltip": "是否摸两张牌|请弃置手牌至手牌上限",
+      "text": "阴阳气雍阏，以其四山之地，故以雍名焉",
+      "picture": "73YongZhou.png"
+    },
+    {
+      "ID": 74,
+      "name": "幽州",
+      "desc": "你加1点体力上限。",
+      "text": "箕星散为幽州，北方太阴，故以幽冥为号",
+      "picture": "74YouZhou.png"
+    },
+    {
+      "ID": 75,
+      "name": "凉州",
+      "desc": "你可以将一张黑色牌当【杀】使用。",
+      "spelltip": "请选择一张黑色牌",
+      "text": "南隔西羌，西通西域，其金行土地寒凉",
+      "picture": "75LiangZhou.png"
+    },
+    {
+      "ID": 76,
+      "name": "乐安",
+      "desc": "你从牌堆获得一张属性【杀】和一张【铁索连环】。",
+      "text": "有千乘城，齐景公有马千驷，畋于青田",
+      "picture": "76LeAn.png"
+    },
+    {
+      "ID": 77,
+      "name": "沛县",
+      "desc": "你的普通锦囊牌不能被响应。",
+      "text": "昔许由隐于沛泽，即是县也，县取泽为名",
+      "picture": "77PeiXian.png"
+    },
+    {
+      "ID": 78,
+      "name": "谯县",
+      "desc": "你受到伤害后，可以摸一张牌。",
+      "spelltip": "是否摸一张牌",
+      "text": "魏氏先人本国，有魏五都其一",
+      "picture": "78QiaoXian.png"
+    },
+    {
+      "ID": 79,
+      "name": "汝南",
+      "desc": "你可以令一名角色摸等同于你手牌上限的牌。",
+      "spelltip": "请选择一名角色，令其摸牌",
+      "text": "城之西北，汝水枝别左出，形若垂瓠",
+      "picture": "79RuNan.png"
+    },
+    {
+      "ID": 80,
+      "name": "武都",
+      "desc": "你使用牌无次数限制。",
+      "text": "土地崄岨，有麻田。其人多勇戆",
+      "picture": "80WuDu.png"
+    }
+  ],
+  "source": {
+    "index.html": {
+      "url": "https://peixiu.hmty.top/",
+      "bytes": 53516,
+      "sha256": "5fccb1184a8c5118440dbfbc8c3cdb789395fb79af0ac580346dfcc9b1d721d2",
+      "savedAtUTC": "2026-12-05T09:34:49.219264+00:00"
+    },
+    "Config.sgs": {
+      "url": "https://web.sanguosha.com/220/h5_2/res/config/Config.sgs",
+      "bytes": 4589878,
+      "sha256": "d47b8c821ea7f2c951855913779bb3e6737bfc4a50808831ab7ba15a1f63113e",
+      "savedAtUTC": "2026-12-05T09:36:04.198998+00:00"
+    },
+    "web-cha_spellextend.sgs": {
+      "url": "https://web.sanguosha.com/220/u3d/AppCfgData/cha_spellextend.sgs",
+      "bytes": 39544,
+      "sha256": "255604d151bef5a7dff9d2dea65b985ae4f5efd74e4ba13dba0ea4614a3d8fbe",
+      "savedAtUTC": "2026-12-05T09:36:03.852678+00:00"
+    }
+  },
+  "nativeSource": {
+    "url": "https://web.sanguosha.com/220/h5_2/sgsGame_a.sgs",
+    "utc": "2026-12-05T09:35:40.119742+00:00",
+    "zipSha256": "45aa91dbc1dcb74567ddf423077ce6f8c753288f9ac2e91645007e9ad6d81982",
+    "mainSha256": "3f500f1a21c4f7c91a16ff550f05cd141bf800076fdc16b3337e49dde73b1ce9",
+    "bytes": 24200388
+  },
+  "methods": {
+    "applyBoardSkew": "applyBoardSkew(){this.boardLayer.skewX=gD.BOARD_SKEW_X,this.boardEffectLayer.skewX=0,this.selfLayer.skewX=0}",
+    "ConvertParam": "ConvertParam(t){const i=t&&t[0];i&&(this.pendingMapState=this.cloneMapState(i),this.visible&&this.resolvePendingMapState())}",
+    "ShowOnScene": "ShowOnScene(t=0){this.loading||(this.mapAtlasRecoveryAttempted=!1),this.isScrollDisappearPlaying&&(this.stopScrollEffectListeners(),this.clearContentFadeTweens()),super.ShowOnScene(t)}",
+    "updateContent": "updateContent(t){if(!this.ensureMapAtlasReady())return;this.ensureBoardResourceSlots();const i=this.isScrollDisappearPlaying;if(i&&(this.isScrollDisappearPlaying=!1,this.stopScrollEffectListeners(),this.clearContentFadeTweens()),this.resetContentFadeState(),!t||i)return this.playScrollAppearEffect(),void this.startEntranceReveal();this.renderMapState(),this.resolvePendingMapState()}",
+    "OnStageResize": "OnStageResize(){super.OnStageResize(),this.visible?(this.renderMapState(),this.syncUnitDropMarker()):this.layoutLayerRoots()}",
+    "Destroy": "Destroy(){mX.I().off(AX.PRESELECT_CARD,this,this.onPeiXiuPreselectCard),this.stopMoveAnimation(),this.stopEntranceAnimation(),this.stopCloudAnimation(),this.stopScrollEffectListeners(),this.stopHumanEffectListeners(),this.stopCellEffectAnimations(),super.destroy(!0)}",
+    "HideOnScene": "HideOnScene(){this.isShowWait=!1,this.visible?this.isScrollDisappearPlaying||(this.stopMoveAnimation(),this.stopEntranceAnimation(),this.stopCloudAnimation(),this.stopCellEffectAnimations(),this.isScrollDisappearPlaying=!0,this.fadeMapContentBeforeScrollClose()):super.HideOnScene()}",
+    "PlayHumanMoveDirection": "PlayHumanMoveDirection(t){const i=this.getHumanDirectionAnimation(t);i&&this.playHumanLoop(i)}",
+    "onPeiXiuPreselectCard": "onPeiXiuPreselectCard(t){this.visible&&t&&this.PlayHumanMoveDirection(this.getDirectionByCardFlower(t.FlowerOnSeat))}",
+    "getDirectionByCardFlower": "getDirectionByCardFlower(t){switch(t){case ZF.Heart:return pD.Left;case ZF.Diamond:return pD.Up;case ZF.Spade:return pD.Right;case ZF.Club:return pD.Down;default:return 0}}",
+    "createBoardResourceSlots": "createBoardResourceSlots(){const t=gD.CELL_WIDTH,i=gD.CELL_SIZE;for(let s=0;s<gD.CELL_COUNT;s++){const e=s+1,h=this.getCellTopLeft(e),r=this.getCellOverlayTopLeft(e),n=new q_;n.name=`boardCellSlots_${e}`,n.size(t,i),n.pos(h.x,h.y),this.boardRoot.addChild(n),this.boardCellSlots.push(n);const a=new Z_;a.name=`boardCellTextures_${e}`,a.texture=rMt.GetRes(\"peixiu_grid\"),a.size(t,i),a.posInteger(0,0),n.addDrawChild(a),this.boardCellTextures.push(a);const l=new q_;l.name=`specialMarkers_${e}`,l.visible=!1,n.addChild(l),this.specialMarkers.push(l);const o=new q_;o.name=`startMarkers_${e}`,o.visible=!1,n.addChild(o),this.startMarkers.push(o);const u=Akt.Create(n,\"\",14,\"#5C4731\",t,i,Hkt.SIMSUN,!1,1,\"#F6EDD8\");u.name=`cellLabels_${e}`,u.align=\"center\",u.valign=\"middle\",u.posInteger(0,0),u.visible=!1,this.cellLabels.push(u);const c=Akt.Create(this.boardEffectRoot,\"\",11,\"#6B4D2C\",i,18,Hkt.SIMSUN,!1,1,\"#F8F0DD\");c.name=`cellEffectTexts_${e}`,c.align=\"center\",c.valign=\"middle\",c.posInteger(r.x,r.y+22),c.visible=!1,this.cellEffectTexts.push(c);const _=new q_;_.name=`cellEffectSlots_${e}`,_.size(i,i),_.pos(r.x,r.y),_.visible=!1,this.boardEffectRoot.addChild(_),this.cellEffectSlots.push(_);const d=new Z_;d.name=`cellEffectTextures_${e}`,d.size(i,i),d.posInteger(0,0),_.addDrawChild(d),this.cellEffectTextures.push(d);const f=new Z_;f.name=`cellEffectNumberBgs_${e}`,f.texture=rMt.GetRes(\"peixiu_numberBg\"),f.size(18,18),f.posInteger(i-20,i-20),_.addDrawChild(f),this.cellEffectNumberBgs.push(f);const g=Akt.Create(_,\"\",12,\"#f8e7b9\",18,18,Hkt.SIMSUN,!1,1,\"#4D2C17\");g.name=`cellEffectNumberTexts_${e}`,g.align=\"center\",g.valign=\"middle\",g.posInteger(i-20,i-20),this.cellEffectNumberTexts.push(g)}}",
+    "ensureBoardResourceSlots": "ensureBoardResourceSlots(){this.boardCellSlots.length>0||this.createBoardResourceSlots()}",
+    "ensureMapAtlasReady": "ensureMapAtlasReady(){for(let t=0;t<gD.REQUIRED_ATLAS_TEXTURES.length;t++)if(!this.isAtlasTextureReady(rMt.GetRes(gD.REQUIRED_ATLAS_TEXTURES[t])))return this.reloadMapAtlasAfterTextureLost(),!1;return!0}",
+    "isAtlasTextureReady": "isAtlasTextureReady(t){if(!t||t===Z_.EmptyTexture)return!1;return(t.url||t._url||\"\").indexOf(\"EmptyImg\")<0}",
+    "reloadMapAtlasAfterTextureLost": "reloadMapAtlasAfterTextureLost(){if(this.isShowWait=!0,this.visible=!1,this.loading)return;if(this.mapAtlasRecoveryAttempted)return this.isShowWait=!1,void console.warn(`[裴秀地图]图集恢复后仍缺图，停止本次重试：${this.resName}`);this.mapAtlasRecoveryAttempted=!0;const t=rMt.GetGroupByName(this.resName)||[];for(const i of t)\"atlas\"===i.type&&(jU.OnReuse(i.url),rMt.ClearRes(i.url,!0));this.LoadRes()}",
+    "redrawFlatTexture": "redrawFlatTexture(t,i){if(!t||!i)return;const s=i.Cmds,e=t.graphics&&t.graphics.cmds,h=t.graphics?t.graphics._one:null;s&&s.length>0&&(e&&s.every((t=>e.indexOf(t)>=0))||!e&&h&&s.indexOf(h)>=0)||(i.Cmds=null),i.draw(t)}",
+    "getBigMapMaskRect": "getBigMapMaskRect(){const t=this.getTableViewportWidth();return new Laya.Rectangle(Math.floor(.5*(t-gD.BIG_MAP_MASK_WIDTH)),Math.floor(.5*(this.height-gD.BIG_MAP_MASK_HEIGHT)),gD.BIG_MAP_MASK_WIDTH,gD.BIG_MAP_MASK_HEIGHT)}",
+    "getBigMapRect": "getBigMapRect(){const t=this.getBigMapMaskRect(),i=rMt.GetRes(gD.BIG_MAP_RES_KEY),s=i?i.width:t.width,e=i?i.height:t.height;return new Laya.Rectangle(Math.floor(t.x+.5*(t.width-s)),Math.floor(t.y+.5*(t.height-e)),s,e)}",
+    "getBigMapFocusPoint": "getBigMapFocusPoint(){const t=this.mapState.mapConfig,i=this.getBigMapRect(),s=t?t.BigMapPos:null;if(!s)return new Laya.Point(.5*i.width,.5*i.height);const e=i.width/gD.BIG_MAP_GRID_COUNT,h=i.height/gD.BIG_MAP_GRID_COUNT,r=Math.max(1,Math.min(gD.BIG_MAP_GRID_COUNT,s.x)),n=Math.max(1,Math.min(gD.BIG_MAP_GRID_COUNT,s.y));return new Laya.Point((r-.5)*e,(n-.5)*h)}",
+    "refreshBigMapLayer": "refreshBigMapLayer(){const t=this.getBigMapRect(),i=this.getBigMapMaskRect(),s=rMt.GetRes(gD.BIG_MAP_RES_KEY);this.bigMapRoot.size(this.width,this.height),this.bigMapImageSlot.size(t.width,t.height),this.bigMapImageSlot.graphics.clear(),this.bigMapImageSlot.texture=s||null,this.bigMapImageSlot.visible=!!s,this.hasBigMapTextureAppeared=this.hasBigMapTextureAppeared||!!s,this.bigMapMaskSlot.graphics.clear(),this.bigMapMaskSlot.graphics.drawRect(i.x,i.y,i.width,i.height,\"#ffffff\"),this.tryConfirmBigMapDisplayed(),this.syncBigMapCameraPose()}",
+    "syncBigMapCameraPose": "syncBigMapCameraPose(){if(!this.hasBigMapTextureAppeared){const t=rMt.GetRes(gD.BIG_MAP_RES_KEY);t&&(this.bigMapImageSlot.texture=t,this.bigMapImageSlot.visible=!0,this.hasBigMapTextureAppeared=!0)}this.tryConfirmBigMapDisplayed();const t=this.getBigMapRect(),i=this.getBigMapFocusPoint(),s=gD.BIG_MAP_CENTER_HOLD_DURATION/gD.BIG_MAP_FOCUS_DURATION,e=(gD.BIG_MAP_CENTER_HOLD_DURATION+gD.BIG_MAP_MOVE_DURATION)/gD.BIG_MAP_FOCUS_DURATION,h=this.bigMapFocusProgress<=s?0:this.bigMapFocusProgress>=e?1:(this.bigMapFocusProgress-s)/(e-s),r=1-Math.pow(1-h,3),n=this.getBigMapFadeRate(),a=1+(gD.BIG_MAP_FOCUS_SCALE-1)*r,l=t.x,o=t.y,u=t.x+.5*t.width-i.x*gD.BIG_MAP_FOCUS_SCALE,c=t.y+.5*t.height-i.y*gD.BIG_MAP_FOCUS_SCALE;this.bigMapCameraRoot.pos(l+(u-l)*r,o+(c-o)*r),this.bigMapCameraRoot.scale(a,a),this.bigMapRoot.alpha=1-n,this.bigMapMaskSlot.alpha=1-n,this.syncPresentationVisibility()}",
+    "syncPresentationVisibility": "syncPresentationVisibility(){this.bigMapRoot.visible=this.isShowingBigMap;const t=this.canRenderSmallMap(),i=this.getSmallMapRevealAlpha();this.boardLayer.visible=t,this.boardLayer.alpha=i,this.boardEffectLayer.visible=t,this.boardEffectLayer.alpha=i,this.selfLayer.visible=t&&this.canShowSelfLayer(),this.selfLayer.alpha=i}",
+    "renderMapState": "renderMapState(){if(!this.ensureMapAtlasReady())return;const t=this.canRenderSmallMap();this.layoutLayerRoots(),this.refreshBackgroundLayer(),t&&(this.refreshBoardLayer(),this.refreshSelfLayer(),this.refreshBoardEffectLayer()),this.refreshForegroundLayer(),this.refreshBigMapLayer(),this.syncPresentationVisibility(),this.refreshCityNameLayer()}",
+    "layoutLayerRoots": "layoutLayerRoots(){const t=this.getPanelWidth(),i=this.getPanelHeight(),s=this.getTableViewportWidth()-t>>1,e=20+(this.height-i>>1),h=s+gD.PANEL_PADDING_X+this.getDisplayedBoardSkewOffsetX(),r=e+gD.PANEL_PADDING_TOP+gD.BOARD_OFFSET_Y_ADJUST,n=this.getBoardPixelWidth(),a=this.getBoardPixelHeight(),l=this.getBoardContentScale(),o=this.getDisplayedCellHeight();this.panel.pos(s,e),this.panel.size(t,i),this.screenMaskSlot.pos(0,0),this.screenMaskSlot.size(this.width,this.height),this.panelBackgroundSlot.pos(s,e),this.panelBackgroundSlot.size(t,i),this.scrollEffect.pos(s+(t>>1)+gD.SCROLL_EFFECT_OFFSET_X,e+(i>>1)),this.scrollEffect.scale(this.getScrollEffectScale(),this.getScrollEffectScale()),this.boardLayer.pos(h,r),this.boardRoot.pos(0,0),this.boardRoot.size(n,a),this.boardRoot.scale(l,l),this.cityNameRoot.pos(-gD.CITY_NAME_WIDTH-gD.CITY_NAME_GAP_TO_BOARD,Math.floor(.5*(o-gD.CITY_NAME_HEIGHT))),this.selfLayer.pos(h,r),this.selfRoot.pos(0,0),this.selfRoot.size(n,a),this.selfRoot.scale(l,l),this.boardEffectLayer.pos(h,r),this.boardEffectRoot.pos(0,0),this.boardEffectRoot.size(n,a),this.boardEffectRoot.scale(l,l),this.bigMapRoot.pos(0,0),this.bigMapRoot.size(this.width,this.height),this.bigMapMaskSlot.pos(0,0),this.bigMapMaskSlot.size(this.width,this.height),this.foregroundRoot.pos(s,e),this.foregroundRoot.size(t,i),this.cloudEffect.pos(t>>1,i>>1),this.isShowingBigMap&&this.syncBigMapCameraPose()}",
+    "refreshBackgroundLayer": "refreshBackgroundLayer(){this.getTheme(),this.getPanelWidth(),this.getPanelHeight(),this.getDisplayedBoardVisualWidth(),this.getDisplayedBoardPixelHeight(),this.screenMaskSlot.graphics.clear(),this.panelBackgroundSlot.graphics.clear(),this.canRenderSmallMap()}",
+    "refreshBoardLayer": "refreshBoardLayer(){const t=this.getTheme(),i=this.mapState.mapConfig,s=new Set(i&&i.Cells.length>0?i.Cells:this.getDefaultCellList()),e=this.displayCurrentPos>0?this.displayCurrentPos:this.mapState.currentPos>0?this.mapState.currentPos:0,h=e>0?0:i?i.PreCell:0;for(let r=1;r<=gD.CELL_COUNT;r++){const n=s.has(r),a=e>0&&r===e,l=i?i.GetSpecialCellData(r):null,o=h>0&&h===r;this.refreshBoardCellSlot(r,n,a,l,o,t)}}",
+    "refreshBoardCellSlot": "refreshBoardCellSlot(t,i,s,e,h,r){const n=this.boardCellSlots[t-1],a=this.boardCellTextures[t-1],l=this.cellLabels[t-1],o=this.cellEffectTexts[t-1],u=this.specialMarkers[t-1],c=this.startMarkers[t-1],_=gD.CELL_SIZE,d=rMt.GetRes(\"peixiu_grid\");n.visible=i,a.texture=d||null,a.visible=i&&!!d,i&&d&&this.redrawFlatTexture(n,a),l.visible=!1,o.visible=!1,u.visible=!1,u.graphics.clear(),c.visible=i&&h,c.graphics.clear(),c.visible&&c.graphics.drawCircle(10,_-10,5,r.startMarker)}",
+    "refreshSelfLayer": "refreshSelfLayer(){this.updateMarkerVisual()}",
+    "refreshBoardEffectLayer": "refreshBoardEffectLayer(){const t=this.mapState.mapConfig,i=new Set(t&&t.Cells.length>0?t.Cells:this.getDefaultCellList()),s=new Set(this.mapState.drawnCells||[]);for(let e=1;e<=gD.CELL_COUNT;e++){const h=this.cellEffectSlots[e-1],r=this.cellEffectTextures[e-1],n=this.cellEffectNumberBgs[e-1],a=this.cellEffectNumberTexts[e-1],l=this.getCellOverlayTopLeft(e),o=t?t.GetSpecialCellData(e):null,u=o?this.getCellEffectTextureKey(o):\"\",c=o?this.getCellEffectCount(o):0,_=u?rMt.GetRes(u):null,d=i.has(e)&&!!o&&!!_,f=this.getCellEffectKey(e),g=s.has(e);r.visible=d,r.texture=_||null,n.visible=d&&c>0,a.visible=d&&c>0,d&&this.redrawFlatTexture(h,r),d?(n.texture=rMt.GetRes(\"peixiu_numberBg\"),c>0&&this.redrawFlatTexture(h,n),a.text=c.toString(),g?this.hiddenCellEffectKeys.has(f)?h.visible=!1:this.fadingCellEffectKeys.has(f)||this.playCellEffectFadeOut(h,l,f):(this.hiddenCellEffectKeys.delete(f),this.resetCellEffectSlot(h,l),h.visible=!0)):(h.visible=!1,this.resetCellEffectSlot(h,l))}}",
+    "refreshForegroundLayer": "refreshForegroundLayer(){this.foregroundEffectSlot.graphics.clear(),this.foregroundEffectSlot.alpha=0}",
+    "updateMoveAnimation": "updateMoveAnimation(t,i,s,e=!0){if(t!=this.mapState.mapId||!this.isNormalCellPos(i)||!this.isNormalCellPos(s)||i==s)return this.stopMoveAnimation(),void(this.displayCurrentPos=s);const h=this.buildMovePath(i,s);if(h.length<=1)return this.stopMoveAnimation(),void(this.displayCurrentPos=s);this.movePath=h.slice(1),this.displayCurrentPos=i,this.stopMoveAnimation(!1),e&&this.canPlayMoveAnimation()&&this.playNextMoveStep()}",
+    "playNextMoveStep": "playNextMoveStep(){if(!this.movePath||this.movePath.length<=0)return this.stopMoveAnimation(),this.displayCurrentPos=this.mapState.currentPos||0,void(this.visible&&this.renderMapState());const t=this.movePath.shift();if(!this.isNormalCellPos(t))return this.stopMoveAnimation(),this.displayCurrentPos=this.mapState.currentPos||0,void(this.visible&&this.renderMapState());this.isPlayingMoveTween=!0,this.playHumanOnce(\"ren_jump\"),this.playPeiXiuEffectSound(gD.SOUND_UNIT_MOVE),this.currentMarker.scale(.9,1.08);const i=this.getMarkerPos(t);Laya.Tween.clearAll(this.currentMarker),console.log(`[JinLan移动]开始移动到${t}格\\t${Date.now()}`),Laya.Tween.to(this.currentMarker,{x:i.x,y:i.y},this.moveAnimDuration,Laya.Ease.cubicOut,Laya.Handler.create(this,(()=>{this.displayCurrentPos=t,this.visible&&this.renderMapState(),this.isPlayingMoveTween=!1,this.playNextMoveStep()})))}",
+    "stopMoveAnimation": "stopMoveAnimation(t=!0){t&&(this.movePath.length=0),this.isPlayingMoveTween=!1,Laya.timer.clear(this,this.playNextMoveStep),Laya.Tween.clearAll(this.currentMarker),this.currentMarker.scale(1,1)}",
+    "buildMovePath": "buildMovePath(t,i){const s=[t];if(t==i)return s;let e=0;if(Math.floor((t-1)/gD.GRID_SIZE)==Math.floor((i-1)/gD.GRID_SIZE))e=t<i?1:-1;else{if((t-1)%gD.GRID_SIZE!=(i-1)%gD.GRID_SIZE)return s.push(i),s;e=t<i?gD.GRID_SIZE:-gD.GRID_SIZE}let h=t;for(;h!=i;)h+=e,this.mapState.mapConfig&&!this.mapState.mapConfig.HasCell(h)||s.push(h);return s[s.length-1]!=i&&s.push(i),s}",
+    "isNormalCellPos": "isNormalCellPos(t){return t>0&&t<=gD.CELL_COUNT}",
+    "cloneMapState": "cloneMapState(t){return t?{mapId:t.mapId||0,currentPos:t.currentPos||0,drawnCells:Array.isArray(t.drawnCells)?t.drawnCells.concat():[],useCount:t.useCount||0,mapConfig:t.mapConfig}:{mapId:0,currentPos:0,drawnCells:[],useCount:0}}",
+    "getDisplayedCurrentPos": "getDisplayedCurrentPos(){return this.displayCurrentPos>0?this.displayCurrentPos:this.mapState.currentPos||0}",
+    "canPlayMoveAnimation": "canPlayMoveAnimation(){return this.visible&&this.cloudState==dD.Opened&&this.entranceState==fD.Idle}",
+    "startEntranceReveal": "startEntranceReveal(){this.stopMoveAnimation(),this.stopEntranceAnimation(),this.stopCloudAnimation(),this.stopCellEffectAnimations();const t=this.pendingMapState?this.cloneMapState(this.pendingMapState):this.cloneMapState(this.mapState);this.pendingMapState=null,this.beginEntranceSequence(t)}",
+    "resolvePendingMapState": "resolvePendingMapState(){if(!this.pendingMapState||!this.visible)return;const t=this.cloneMapState(this.pendingMapState),i=this.mapState.mapId,s=this.getDisplayedCurrentPos();if(this.entranceState==fD.Idle){if(this.cloudState!=dD.Closing){if(this.cloudState==dD.Opened&&i!=t.mapId)return this.stopMoveAnimation(),void this.startCloudClosing();this.applyMapState(t,i,s,this.canPlayMoveAnimation()),this.pendingMapState=null}}else i>0&&i!=t.mapId&&this.interruptEntranceForMapSwitch()}",
+    "applyMapState": "applyMapState(t,i,s,e){this.mapState=this.cloneMapState(t),this.updateMoveAnimation(i,s,this.mapState.currentPos||0,e),this.visible&&this.renderMapState()}",
+    "applyMapSwitchState": "applyMapSwitchState(t){this.stopMoveAnimation(),this.manualMarkerPos=null,this.mapState=this.cloneMapState(t),this.displayCurrentPos=this.getEntranceStartCell(this.mapState),this.visible&&this.renderMapState()}",
+    "playPendingMoveAnimation": "playPendingMoveAnimation(){!this.canPlayMoveAnimation()||this.isPlayingMoveTween||!this.movePath||this.movePath.length<=0||this.playNextMoveStep()}",
+    "getEntranceStartCell": "getEntranceStartCell(t){const i=t&&t.mapConfig?t.mapConfig.PreCell:0;return this.isNormalCellPos(i)?i:this.isNormalCellPos(t.currentPos)?t.currentPos:0}",
+    "beginEntranceSequence": "beginEntranceSequence(t){if(this.mapState=this.cloneMapState(t),this.entranceStartPos=this.getEntranceStartCell(this.mapState),this.displayCurrentPos=this.entranceStartPos,this.movePath.length=0,this.manualMarkerPos=null,this.hasBigMapTextureAppeared=!1,this.hasBigMapTextureDisplayed=!1,this.isWaitingBigMapDisplayFrame=!1,this.bigMapFocusProgress=0,this.unitDropProgress=0,this.entranceState=fD.BigMapFocus,this.isShowingBigMap=!0,this.setCloudPoseOpenedTransparent(),this.visible&&this.renderMapState(),!this.isNormalCellPos(this.entranceStartPos))return this.entranceState=fD.Idle,this.isShowingBigMap=!1,void(this.visible&&this.renderMapState());this.tryStartBigMapFocus()}",
+    "interruptEntranceForMapSwitch": "interruptEntranceForMapSwitch(){this.stopEntranceAnimation(),this.isShowingBigMap=!1,this.entranceState=fD.Idle,this.manualMarkerPos=null,this.stopMoveAnimation(),this.visible&&this.renderMapState(),this.startCloudClosing()}",
+    "startBigMapFocus": "startBigMapFocus(){this.stopEntranceAnimation(),this.bigMapFocusProgress=0,this.entranceState=fD.BigMapFocus;Laya.Tween.to(this,{bigMapFocusProgress:1},gD.BIG_MAP_FOCUS_DURATION,Laya.Ease.sineInOut,Laya.Handler.create(this,this.onBigMapFocusComplete)).update=Laya.Handler.create(this,this.syncBigMapCameraPose,null,!1)}",
+    "onBigMapFocusComplete": "onBigMapFocusComplete(){this.stopEntranceAnimation(),this.pendingMapState&&this.pendingMapState.mapId!=this.mapState.mapId?this.interruptEntranceForMapSwitch():(this.isShowingBigMap=!1,this.entranceState=fD.UnitDrop,this.manualMarkerPos=this.getUnitDropPoint(),this.playHumanOnce(\"ren_chuxian\",\"ren_huxi\"),this.visible&&this.renderMapState(),this.startUnitDrop())}",
+    "startUnitDrop": "startUnitDrop(){this.stopEntranceAnimation(),this.unitDropProgress=0,this.entranceState=fD.UnitDrop,this.playPeiXiuEffectSound(gD.SOUND_UNIT_MOVE);Laya.Tween.to(this,{unitDropProgress:1},gD.ENTRANCE_DROP_DURATION,Laya.Ease.sineInOut,Laya.Handler.create(this,this.onUnitDropComplete)).update=Laya.Handler.create(this,this.syncUnitDropMarker,null,!1)}",
+    "syncUnitDropMarker": "syncUnitDropMarker(){if(this.entranceState!=fD.UnitDrop||!this.manualMarkerPos)return;const t=this.getMarkerPos(this.entranceStartPos),i=this.getBoardPixelWidth(),s=t.x<i>>1?i+gD.ENTRANCE_DROP_OFFSET:-gD.ENTRANCE_DROP_OFFSET,e=-gD.ENTRANCE_DROP_OFFSET,h=.5*(s+t.x),r=Math.min(e,t.y)-gD.ENTRANCE_DROP_ARC_HEIGHT,n=this.unitDropProgress,a=1-n,l=a*a*s+2*a*n*h+n*n*t.x,o=a*a*e+2*a*n*r+n*n*t.y;this.manualMarkerPos=new Laya.Point(l,o),this.currentMarker.scale(1+.25*a,1+.12*a),this.currentMarker.pos(l,o),this.syncPresentationVisibility()}",
+    "onUnitDropComplete": "onUnitDropComplete(){this.stopEntranceAnimation();const t=this.pendingMapState&&this.pendingMapState.mapId==this.mapState.mapId?this.cloneMapState(this.pendingMapState):null;t&&(this.mapState=t,this.pendingMapState=null),this.manualMarkerPos=null,this.displayCurrentPos=this.entranceStartPos,this.entranceState=fD.Idle,this.visible&&this.renderMapState();const i=this.mapState.currentPos||0;this.isNormalCellPos(this.entranceStartPos)&&i!=this.entranceStartPos&&(this.updateMoveAnimation(this.mapState.mapId,this.entranceStartPos,i,!0),this.visible&&this.renderMapState()),this.pendingMapState&&this.resolvePendingMapState()}",
+    "stopEntranceAnimation": "stopEntranceAnimation(){Laya.timer.clear(this,this.onBigMapDisplayFrame),this.isWaitingBigMapDisplayFrame=!1,Laya.Tween.clearAll(this)}",
+    "canRenderSmallMap": "canRenderSmallMap(){return this.hasBigMapTextureDisplayed}",
+    "getBigMapFadeRate": "getBigMapFadeRate(){const t=(gD.BIG_MAP_CENTER_HOLD_DURATION+gD.BIG_MAP_MOVE_DURATION+gD.BIG_MAP_TARGET_HOLD_DURATION)/gD.BIG_MAP_FOCUS_DURATION;return this.bigMapFocusProgress<=t?0:Math.min(1,(this.bigMapFocusProgress-t)/(1-t))}",
+    "getSmallMapRevealAlpha": "getSmallMapRevealAlpha(){return this.entranceState==fD.BigMapFocus&&this.isShowingBigMap?this.getBigMapFadeRate():1}",
+    "canShowSelfLayer": "canShowSelfLayer(){return this.entranceState!=fD.BigMapFocus&&(this.entranceState!=fD.UnitDrop||this.unitDropProgress>0)}",
+    "tryStartBigMapFocus": "tryStartBigMapFocus(){this.entranceState!=fD.BigMapFocus||this.bigMapFocusProgress>0||(this.hasBigMapTextureDisplayed?this.startBigMapFocus():this.tryConfirmBigMapDisplayed())}",
+    "tryConfirmBigMapDisplayed": "tryConfirmBigMapDisplayed(){!this.hasBigMapTextureDisplayed&&!this.isWaitingBigMapDisplayFrame&&this.visible&&this.isShowingBigMap&&this.hasBigMapTextureAppeared&&this.bigMapImageSlot.texture&&this.bigMapImageSlot.visible&&(this.isWaitingBigMapDisplayFrame=!0,Laya.timer.frameOnce(1,this,this.onBigMapDisplayFrame))}",
+    "onBigMapDisplayFrame": "onBigMapDisplayFrame(){this.isWaitingBigMapDisplayFrame=!1,this.visible&&this.isShowingBigMap&&this.bigMapImageSlot.texture&&this.bigMapImageSlot.visible&&(this.hasBigMapTextureDisplayed=!0,this.visible&&this.renderMapState(),this.tryStartBigMapFocus())}",
+    "getUnitDropPoint": "getUnitDropPoint(){const t=this.getBoardPixelWidth(),i=this.getMarkerPos(this.entranceStartPos).x<t>>1?t+gD.ENTRANCE_DROP_OFFSET:-gD.ENTRANCE_DROP_OFFSET;return new Laya.Point(i,-gD.ENTRANCE_DROP_OFFSET)}",
+    "setCloudPoseOpenedTransparent": "setCloudPoseOpenedTransparent(){this.cloudState=dD.Opened,this.cloudEffect.visible=!1}",
+    "createCloudEffect": "createCloudEffect(){const t=new Gei;return t.name=\"cloudEffect\",t.InitEffect(gD.CLOUD_EFFECT_URL,\"play\",!1,!1),t.visible=!1,this.foregroundRoot.addChild(t),t}",
+    "recreateCloudEffect": "recreateCloudEffect(){this.cloudEffect&&!this.cloudEffect.destroyed&&(this.cloudEffect.off(Laya.Event.STOPPED,this,this.onCloudMaskComplete),this.cloudEffect.removeSelf(),this.cloudEffect.destroy()),this.cloudEffect=this.createCloudEffect()}",
+    "stopCloudAnimation": "stopCloudAnimation(){Laya.timer.clear(this,this.onCloudSwitchFrame),this.cloudEffect&&(this.cloudEffect.off(Laya.Event.STOPPED,this,this.onCloudMaskComplete),this.cloudEffect.visible=!1)}",
+    "startCloudClosing": "startCloudClosing(){this.stopCloudAnimation(),this.recreateCloudEffect(),this.cloudState=dD.Closing,this.hasCloudSwitchApplied=!1,this.cloudEffect.visible=!0,this.cloudEffect.once(Laya.Event.STOPPED,this,this.onCloudMaskComplete),this.playPeiXiuEffectSound(gD.SOUND_CLOUD_SWITCH),this.playCloudEffectFromStart(),Laya.timer.once(this.getCloudSwitchDelay(),this,this.onCloudSwitchFrame)}",
+    "playCloudEffectFromStart": "playCloudEffectFromStart(){this.playEffect(this.cloudEffect,gD.CLOUD_EFFECT_URL,\"play\",!1)}",
+    "onCloudOpeningComplete": "onCloudOpeningComplete(){if(this.cloudState=dD.Opened,this.pendingMapState){if(this.pendingMapState.mapId!=this.mapState.mapId)return void this.startCloudClosing();const t=this.cloneMapState(this.pendingMapState),i=this.mapState.mapId,s=this.getDisplayedCurrentPos();return this.pendingMapState=null,void this.applyMapState(t,i,s,!0)}this.playPendingMoveAnimation()}",
+    "onCloudSwitchFrame": "onCloudSwitchFrame(){if(this.cloudState!=dD.Closing)return;this.hasCloudSwitchApplied=!0;const t=this.pendingMapState?this.cloneMapState(this.pendingMapState):this.cloneMapState(this.mapState);this.pendingMapState=null,this.applyMapSwitchState(t)}",
+    "onCloudMaskComplete": "onCloudMaskComplete(){this.hasCloudSwitchApplied||this.onCloudSwitchFrame(),this.cloudEffect.visible=!1,this.onCloudOpeningComplete()}",
+    "updateMarkerVisual": "updateMarkerVisual(){const t=this.displayCurrentPos>0?this.displayCurrentPos:this.mapState.currentPos;if(this.manualMarkerPos||this.isNormalCellPos(t)){if(this.currentMarker.visible=!0,this.currentMarker.graphics.clear(),this.ensureHumanIdleEffect(),this.manualMarkerPos)this.currentMarker.pos(this.manualMarkerPos.x,this.manualMarkerPos.y);else if(!this.isPlayingMoveTween){const i=this.getMarkerPos(t);this.currentMarker.pos(i.x,i.y),this.currentMarker.scale(1,1)}}else this.currentMarker.visible=!1}",
+    "getMarkerPos": "getMarkerPos(t){const i=Ty(t),s=gD.CELL_WIDTH,e=gD.CELL_SIZE,h=new Laya.Point(i.col*s+.5*s,i.row*e+.5*e);return this.transformBoardPointToOverlay(h)}",
+    "getCellOverlayTopLeft": "getCellOverlayTopLeft(t){const i=this.getMarkerPos(t),s=.5*gD.CELL_SIZE;return new Laya.Point(i.x-s,i.y-s)}",
+    "getCellTopLeft": "getCellTopLeft(t){const i=Ty(t),s=gD.CELL_WIDTH,e=gD.CELL_SIZE;return new Laya.Point(i.col*s,i.row*e)}",
+    "transformBoardPointToOverlay": "transformBoardPointToOverlay(t){return new Laya.Point(t.x+this.getBoardSkewFactor()*t.y,t.y)}",
+    "getBoardSkewFactor": "getBoardSkewFactor(){return Math.tan(gD.BOARD_SKEW_X*Math.PI/180)}",
+    "getCellEffectTextureKey": "getCellEffectTextureKey(t){if(!t)return\"\";switch(t.EffectID){case ED.Draw:return\"peixiu_drawCard\";case ED.Recover:return\"peixiu_hp\";case ED.Move:switch(t.Param1){case pD.Left:return\"peixiu_left\";case pD.Up:return\"peixiu_up\";case pD.Right:return\"peixiu_right\";case pD.Down:return\"peixiu_down\";default:return\"\"}default:return\"\"}}",
+    "getCellEffectCount": "getCellEffectCount(t){return t?t.EffectID==ED.Move?t.Param2||0:t.Param1||0:0}",
+    "getCellEffectKey": "getCellEffectKey(t){return`${this.mapState.mapId||0}_${t}`}",
+    "resetCellEffectSlot": "resetCellEffectSlot(t,i){t&&(Laya.Tween.clearAll(t),t.pos(i.x,i.y),t.alpha=1)}",
+    "playCellEffectFadeOut": "playCellEffectFadeOut(t,i,s){t&&(this.fadingCellEffectKeys.add(s),t.visible=!0,t.pos(i.x,i.y),t.alpha=1,Laya.Tween.clearAll(t),Laya.Tween.to(t,{y:i.y-28,alpha:0},460,Laya.Ease.sineOut,Laya.Handler.create(this,(()=>{this.fadingCellEffectKeys.delete(s),this.hiddenCellEffectKeys.add(s),t.visible=!1,t.pos(i.x,i.y),t.alpha=1}))))}",
+    "stopCellEffectAnimations": "stopCellEffectAnimations(){for(let t=0;t<this.cellEffectSlots.length;t++)Laya.Tween.clearAll(this.cellEffectSlots[t]);this.fadingCellEffectKeys.clear(),this.hiddenCellEffectKeys.clear()}",
+    "getHumanDirectionAnimation": "getHumanDirectionAnimation(t){switch(t){case pD.Right:return\"jiantou1\";case pD.Left:return\"jiantou2\";case pD.Up:return\"jiantou3\";case pD.Down:return\"jiantou4\";default:return\"\"}}",
+    "playEffect": "playEffect(t,i,s,e){t&&!t.destroyed&&(t.InitEffect(i,s,e,!1),t.playEffect())}",
+    "playPeiXiuEffectSound": "playPeiXiuEffectSound(t){t&&sN.PlayEffectSound(zF.I().GetNormalSkillEffectSound(t))}",
+    "playScrollAppearEffect": "playScrollAppearEffect(){this.isScrollDisappearPlaying=!1,this.stopScrollEffectListeners(),this.scrollEffect.visible=!0,this.playPeiXiuEffectSound(gD.SOUND_SCROLL_OPEN),this.playEffect(this.scrollEffect,gD.SCROLL_EFFECT_URL,\"chuxian\",!1),this.scrollEffect.once(Laya.Event.STOPPED,this,this.playScrollIdleEffect)}",
+    "fadeMapContentBeforeScrollClose": "fadeMapContentBeforeScrollClose(){this.clearContentFadeTweens();const t=this.getMapContentFadeTargets();if(t.length<=0)return void this.playScrollDisappearEffect();let i=0;for(let s=0;s<t.length;s++){const e=t[s];Laya.Tween.to(e,{alpha:0},gD.CONTENT_FADE_OUT_DURATION,Laya.Ease.sineOut,Laya.Handler.create(this,(()=>{i++,i>=t.length&&this.playScrollDisappearEffect()})))}}",
+    "playScrollDisappearEffect": "playScrollDisappearEffect(){this.visible&&this.isScrollDisappearPlaying&&(this.stopScrollEffectListeners(),this.scrollEffect.visible=!0,this.playPeiXiuEffectSound(gD.SOUND_SCROLL_CLOSE),this.playEffect(this.scrollEffect,gD.SCROLL_EFFECT_URL,\"xiaoshi\",!1),this.scrollEffect.once(Laya.Event.STOPPED,this,this.onScrollDisappearComplete))}",
+    "playScrollIdleEffect": "playScrollIdleEffect(){this.visible&&!this.isScrollDisappearPlaying&&this.playEffect(this.scrollEffect,gD.SCROLL_EFFECT_URL,\"jingzhi\",!0)}",
+    "onScrollDisappearComplete": "onScrollDisappearComplete(){this.isScrollDisappearPlaying&&!this.isShowWait&&(this.isScrollDisappearPlaying=!1,this.clearContentFadeTweens(),super.HideOnScene())}",
+    "stopScrollEffectListeners": "stopScrollEffectListeners(){this.scrollEffect&&(this.scrollEffect.off(Laya.Event.STOPPED,this,this.playScrollIdleEffect),this.scrollEffect.off(Laya.Event.STOPPED,this,this.onScrollDisappearComplete))}",
+    "getMapContentFadeTargets": "getMapContentFadeTargets(){const t=[this.screenMaskSlot,this.panelBackgroundSlot,this.boardLayer,this.boardEffectLayer,this.selfLayer,this.foregroundLayer,this.panel];return this.bigMapRoot&&t.indexOf(this.bigMapRoot)<0&&t.push(this.bigMapRoot),t.filter((t=>!!t&&!t.destroyed))}",
+    "resetContentFadeState": "resetContentFadeState(){const t=this.getMapContentFadeTargets();for(let i=0;i<t.length;i++)t[i].alpha=1}",
+    "clearContentFadeTweens": "clearContentFadeTweens(){const t=this.getMapContentFadeTargets();for(let i=0;i<t.length;i++)Laya.Tween.clearAll(t[i])}",
+    "ensureHumanIdleEffect": "ensureHumanIdleEffect(){this.humanEffect||(this.humanEffect=new Gei,this.humanEffect.name=\"humanEffect\",this.humanEffect.pos(0,0),this.currentMarker.addChild(this.humanEffect)),this.humanEffect.visible||(this.humanEffect.visible=!0),this.isHumanOneShotPlaying||\"ren_huxi\"==this.humanEffect.getCrtNameOrIndex()||this.playEffect(this.humanEffect,gD.HUMAN_EFFECT_URL,\"ren_huxi\",!0)}",
+    "playHumanOnce": "playHumanOnce(t,i=\"ren_huxi\"){this.ensureHumanIdleEffect(),this.stopHumanEffectListeners(),this.isHumanOneShotPlaying=!0,this.playEffect(this.humanEffect,gD.HUMAN_EFFECT_URL,t,!1),i&&this.humanEffect.once(Laya.Event.STOPPED,this,this.playHumanIdleEffect)}",
+    "playHumanLoop": "playHumanLoop(t){this.ensureHumanIdleEffect(),this.stopHumanEffectListeners(),this.isHumanOneShotPlaying=!1,this.playEffect(this.humanEffect,gD.HUMAN_EFFECT_URL,t,!0)}",
+    "playHumanIdleEffect": "playHumanIdleEffect(){this.isHumanOneShotPlaying=!1,this.playEffect(this.humanEffect,gD.HUMAN_EFFECT_URL,\"ren_huxi\",!0)}",
+    "stopHumanEffectListeners": "stopHumanEffectListeners(){this.humanEffect&&this.humanEffect.off(Laya.Event.STOPPED,this,this.playHumanIdleEffect),this.isHumanOneShotPlaying=!1}",
+    "getCloudSwitchDelay": "getCloudSwitchDelay(){return Math.round(gD.CLOUD_SWITCH_DESIGN_FRAME/gD.CLOUD_EFFECT_FPS*1e3)}",
+    "refreshCityNameLayer": "refreshCityNameLayer(){const t=this.getCityDisplayName(),i=rMt.GetRes(\"peixiu_cityName\");this.cityNameRoot.visible=!!t&&!!i,this.cityNameTexture.texture=i||null,i&&this.redrawFlatTexture(this.cityNameRoot,this.cityNameTexture),this.cityNameTxt.fontSize=22,this.cityNameTxt.text=this.formatCityNameVertical(t)}",
+    "getCityDisplayName": "getCityDisplayName(){const t=this.mapState.mapConfig;return t&&t.name?t.name:this.mapState.mapId>0?`${this.mapState.mapId}`:\"\"}",
+    "formatCityNameVertical": "formatCityNameVertical(t){return t?t.split(\"\").join(\"\\n \\n\"):\"\"}",
+    "getDefaultCellList": "getDefaultCellList(){const t=[];for(let i=1;i<=gD.CELL_COUNT;i++)t.push(i);return t}",
+    "getBoardPixelWidth": "getBoardPixelWidth(){return gD.GRID_SIZE*gD.CELL_WIDTH}",
+    "getBoardPixelHeight": "getBoardPixelHeight(){return gD.GRID_SIZE*gD.CELL_SIZE}",
+    "getDisplayedCellHeight": "getDisplayedCellHeight(){return gD.CELL_SIZE*this.getBoardContentScale()}",
+    "getDisplayedBoardPixelWidth": "getDisplayedBoardPixelWidth(){return this.getBoardPixelWidth()*this.getBoardContentScale()}",
+    "getDisplayedBoardSkewOffsetX": "getDisplayedBoardSkewOffsetX(){const t=this.getBoardSkewFactor()*this.getBoardPixelHeight()*this.getBoardContentScale();return Math.max(0,-t)}",
+    "getDisplayedBoardVisualWidth": "getDisplayedBoardVisualWidth(){return this.getDisplayedBoardPixelWidth()+Math.abs(this.getBoardSkewFactor()*this.getBoardPixelHeight()*this.getBoardContentScale())}",
+    "getDisplayedBoardPixelHeight": "getDisplayedBoardPixelHeight(){return this.getBoardPixelHeight()*this.getBoardContentScale()}",
+    "getBoardContentScale": "getBoardContentScale(){return gD.BOARD_CONTENT_SCALE}",
+    "getScrollEffectScale": "getScrollEffectScale(){const t=Math.max(this.getTableViewportWidth(),this.width||0,Lkt.gameWidth||0),i=Math.max(this.height||0,Lkt.gameHeight||0),s=2*Math.abs(gD.SCROLL_EFFECT_OFFSET_X);return Math.max(1,(t+s)/gD.SCROLL_EFFECT_DESIGN_WIDTH,i/gD.SCROLL_EFFECT_DESIGN_HEIGHT)}",
+    "getPanelWidth": "getPanelWidth(){return this.getDisplayedBoardVisualWidth()+80}",
+    "getPanelHeight": "getPanelHeight(){return this.getDisplayedBoardPixelHeight()+130}",
+    "getTableViewportWidth": "getTableViewportWidth(){return aai.IsInGame&&aai.SceneRightWidth>0?Lkt.gameWidth-aai.SceneRightWidth:this.width}",
+    "getTheme": "getTheme(){const t=this.mapState.mapConfig?this.mapState.mapConfig.color:0;return this.getThemeByColor(t)}",
+    "getThemeByColor": "getThemeByColor(t){switch(t){case 1:return{panelStroke:\"#B8805A\",panelFill:\"#36251F\",innerFill:\"#F4E3D1\",activeFill:\"#F9EFE3\",drawnFill:\"#D9B89C\",currentFill:\"#A85C43\",inactiveFill:\"#B9A28F\",stroke:\"#7E5C4A\",currentStroke:\"#5A2419\",titleColor:\"#F8D8C1\",descColor:\"#8A5E46\",labelColor:\"#694734\",inactiveLabelColor:\"#9A8574\",specialMarker:\"#B14C3B\",startMarker:\"#D88B5B\"};case 2:return{panelStroke:\"#9A9258\",panelFill:\"#2E3021\",innerFill:\"#ECE7C8\",activeFill:\"#F4F0D9\",drawnFill:\"#CFC689\",currentFill:\"#7D8745\",inactiveFill:\"#AAA58B\",stroke:\"#77724A\",currentStroke:\"#364019\",titleColor:\"#EAE1A2\",descColor:\"#696439\",labelColor:\"#58542F\",inactiveLabelColor:\"#848066\",specialMarker:\"#758038\",startMarker:\"#A89B55\"};case 3:return{panelStroke:\"#4F8A76\",panelFill:\"#1D3130\",innerFill:\"#DCEEE8\",activeFill:\"#E7F4F0\",drawnFill:\"#98CCB6\",currentFill:\"#4D8D73\",inactiveFill:\"#9AB5AC\",stroke:\"#53786C\",currentStroke:\"#244D3A\",titleColor:\"#D5F1E4\",descColor:\"#41705D\",labelColor:\"#34584C\",inactiveLabelColor:\"#6D8A82\",specialMarker:\"#2C6A56\",startMarker:\"#6CB59A\"};case 4:return{panelStroke:\"#6683B6\",panelFill:\"#202B42\",innerFill:\"#DDE6F6\",activeFill:\"#EAF0FB\",drawnFill:\"#ABC0EB\",currentFill:\"#5A78B1\",inactiveFill:\"#A6B1C7\",stroke:\"#62749B\",currentStroke:\"#253D6A\",titleColor:\"#DAE6FF\",descColor:\"#4A618C\",labelColor:\"#3D5073\",inactiveLabelColor:\"#73809A\",specialMarker:\"#4C63A0\",startMarker:\"#7E9EE1\"};default:return{panelStroke:\"#C9AE7C\",panelFill:\"#2B221A\",innerFill:\"#E8D9BE\",activeFill:\"#F3EADB\",drawnFill:\"#D9BD8A\",currentFill:\"#7FA388\",inactiveFill:\"#C5B39A\",stroke:\"#8B7355\",currentStroke:\"#3E6147\",titleColor:\"#F8E5B6\",descColor:\"#7A6144\",labelColor:\"#5C4731\",inactiveLabelColor:\"#94806A\",specialMarker:\"#7B5E2F\",startMarker:\"#A67C52\"}}}",
+    "if": "if(t>25){const i=Ey(t);if(i>0)return i}"
+  },
+  "nativeConfig": "class SJ{constructor(t){this.CellID=Number(t?.cellID)||0,this.name=t?.name||\"\",this.color=Number(t?.color)||0,this.weightUp=t?.weightup||\"\",this.Cells=pJ(t?.cell).sort(((t,i)=>t-i)),this.PreCell=Number(t?.precell)||0,this.BigMapPos=function i(t){if(!t)return null;const i=t.split(\",\").map((t=>Number(t)));return i.length<2||isNaN(i[0])||isNaN(i[1])||i[0]<=0||i[1]<=0?null:new Laya.Point(i[0],i[1])}(t?.bigMapPos||t?.bigmappos),this.SpecialCells=function s(t){return t?t.split(\"|\").map((t=>pJ(t))).filter((t=>t.length>=2)).map((t=>({CellID:t[0],EffectID:t[1],Param1:t[2]||0,Param2:t[3]||0}))):[]}(t?.spcell),this.RewardCells=function e(t){return t?t.split(\"|\").map((t=>pJ(t))).filter((t=>t.length>=2)).map((t=>({CellID:t[0],RewardID:t[1]}))):[]}(t?.reward),this.cellMap={},this.specialCellMap={},this.specialCellDataMap={},this.rewardCellMap={},this.Cells.forEach((t=>{this.cellMap[t]=!0})),this.SpecialCells.forEach((t=>{this.specialCellMap[t.CellID]=!0,this.specialCellDataMap[t.CellID]=t})),this.RewardCells.forEach((t=>{this.rewardCellMap[t.CellID]=!0}))}HasCell(t){return!!this.cellMap[t]}IsSpecialCell(t){return!!this.specialCellMap[t]}GetSpecialCellData(t){return this.specialCellDataMap[t]||null}IsRewardCell(t){return!!this.rewardCellMap[t]}}",
+  "stateSample": {
+    "mapId": 16,
+    "currentPos": 6,
+    "drawnCells": [],
+    "useCount": 0,
+    "evidence": "离线状态输入样本，非账号实战抓包；mapConfig 按 maps[15] 构造"
+  }
+}

@@ -32724,6 +32724,27 @@ function daxiaochaoRainbowLookup(decoder, index) {
 // Manual lookup notes. Keep these small and searchable; the generated table above
 // remains the source of truth for decoder/index mappings.
 DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
+  moonboxPurchaseChain: {
+    title: "月光宝盒：保留用户验证有效的7天/31天/372天/单次4项，统一简洁规格名",
+    verifiedAt: "2026-12-05",
+    sourceFile: "tmp/moonbox-audit-20261205/main.js",
+    docFile: "doc/代码架构表.md",
+    searchKeywords: ["用户验证有效4项", "item=2/4/5/6", "月光宝盒(7天)", "月光宝盒(31天)", "月光宝盒(372天)", "月光宝盒(单次)", "仅源码落盘", "不同步脚本", "全部月光宝盒", "9项", "moonboxPurchaseItems", "xcMoonboxPurchaseChoices", "mountMoonboxPurchaseChoices", "toggleMoonboxPurchaseChoices", "配置未上架", "价格未配置", "购买月光宝盒", "快捷操作", "item=3", "buyMoonbox", "openMoonboxPurchaseWindow", "_0x408e48.basic", "月光宝盒", "新月光宝盒", "超链接购买", "ATtextBagProp", "gotoBtn.visible", "390107", "390108", "390105", "450101", "NormalShopBuyWindow", "20802", "20803", "SellTime", "shopvisual"],
+    decodedIndexes: { _0x3812: { 671: "class", 1666: "NormalShopBuyWindow", 1689: "GameShopManager" }, _0x871b: { 236: "onmousedown", 467: "button", 558: "basic" } },
+    chain: [
+      "当前用户已逐项反馈旧9项0基item=2/4/5/6有效，并澄清item仅定位、名称按实际规格。目录仅保留390107=月光宝盒(7天)、390108=月光宝盒(31天)、390105=月光宝盒(372天)、450101=月光宝盒(单次)。前三项按period/86400=7/31/372，单次为延时10秒道具；按钮仅规格名，不显示价格/ID/测试状态，删除其它5项及其白名单资格。原生Buy(id,2)及选择后保持展开不变。",
+      "当前15项Chromium隔离验证通过，覆盖4项精确名称/真实时长/正确原生窗口及已删5ID拒绝，发送器0；语法/工程装配通过，版本1.0.21。用户明确另一个进程同步，后续做完不需要同步脚本；本轮只落盘源码与文档，未再次部署/热注入/重启。先前9项19:53已同步为停止指令前历史，备份与证据见架构表。",
+      "历史9项试验：buyMoonbox仍在第3项，basic动作改toggleMoonboxPurchaseChoices，展开/收起xcMoonboxPurchaseChoices；addFrame在basic绑定后mountMoonboxPurchaseChoices，冻结目录moonboxPurchaseItems完整含390101/390103/390107/390197/390108/390105/450101/450131/1410501。显示版本、ID、配置价格，2项缺价不标免费，5项配置未上架仍可点但保留原生拒绝；选择后保持展开。每次仅openMoonboxPurchaseWindow(id)->原生Buy(id,2)，不自动逐项执行/下单，不改shopvisual/原生确认。",
+      "列表DOM拥有临时展开状态/onclick属性监听；重复mount复用/覆盖，重建补装，hidden/display/ARIA同步，仅更新已展开layaDiv高度。回调检查hidden/isConnected及当前列表/按钮身份，旧/隐藏/移除DOM失效；Exit随主面板释放，无全局可变状态/计时器/观察器。目录外ID拒绝写[月光宝盒] open:invalid debug。真实模板与原生Buy的Chromium15项确认9次逐点得到4开窗/5原生提示，发送器计数0；相邻秒杀12项、语法/工程装配通过，版本1.0.21，实际部署/成交边界见架构表。",
+      "历史首版：D模板layaDiv的第三个非br子项为buyMoonbox，位于task、加入互助之后与guanxing之前；_0x408e48.basic -> _0x13a41d/onmousedown -> openMoonboxPurchaseWindow -> laya.class(GameShopManager,true).Buy(390107,2)。addFrame补装basic绑定，登录/每日initAllButtons复用赋值幂等；无VIP限制、初始化不执行、无持久状态/异步任务/新增挂钩，DOM重建重新绑定。",
+      "新按钮只请求7天版原生NormalShopBuyWindow，不调用确认/20802/使用道具；原生窗口负责最终确认与下单。未就绪/异常给用户提示并经appendLocalSkinDebugLine记录[月光宝盒]合规debug，open-request不视作成交。真实模板/绑定/handler+原生Buy的Chromium7项及相邻秒杀12项、语法/装配通过；版本保留1.0.21，实际游戏与成交待用户验证，部署见架构表。以下未改运行文件为初始调查记录。",
+      "普通OL公开包2026-12-05 19:25重新获取；来源/哈希及145配置解码见sanguosha.md，证据tmp/moonbox-audit-20261205。符号只属该快照，不硬编码为运行时类名。",
+      "kN.filterAtWord/filterWordDeal仍识别@<390107>/@[450101]，href=ATtextBagProp+分隔符*&.!**.%#+ID；tii.linkHandler -> propTipHandler -> M2i.ShowToolTip无条件gotoBtn.visible=false。initChilds仍保留GetGoodByName/N -> TMt.Buy回调，但普通详情点击不能访问隐藏按钮。",
+      "基础表a=ID,b=name,e=TypeID,f=shopvisual,g=period,j=yuanbao,x=SellTime；rd.InitData缺省shopvisual=2。9条盒子SellTime均截止20221219T235959，普通商城390107/450101展示time2截止20221231T235959；列表同时核验两层时间。",
+      "390107(7天/500)、390108(31天/2000)、390105(372天/16800)、450101(单次延长10秒/50)仍shopvisual=1，其余5条为2。TMt.Buy拒绝2但不查IsInSellTime -> NormalShopBuyWindow(xss) -> confirmBuy/getBuyMsg -> TMt.GetBuyMsg -> 20802 ClientBuyShopgoodsReq；20803 DbsCBuyShopogoodsRep仍处理结果。仅客户端开窗候选，不证明可成交。",
+      "其它6个旧武将包returngoods含390107而无当前商城列表引用；回归/新手任务、礼包说明与模式使用白名单均不能代替当前服务端购买/奖励资格。9项真实原生方法/类隔离核验通过，无真实购买/领取/使用、脚本改动或部署。"
+    ]
+  },
   panelDockTouch: {
     title: "主面板右侧吸附 / 平板触摸松手修复",
     verifiedAt: "2026-12-01",
@@ -33319,6 +33340,34 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "本次内存 VM 抽取实际 decoder/rotation/string array，189 个 _0x50b5 条目与生成表一致。无 DOM/游戏依赖下通过无奖励、一步可达、不可达、已收集、特殊格强制移动五场景，并核对输入不变和线段/摘要输出；未证明全地图正确性，未实施模块迁移或游戏内验收。"
     ]
   },
+  peiXiuAssist: {
+    title: "裴秀辅助 / 三项提示与剩余路线更新",
+    verifiedAt: "2026-12-05",
+    sourceFile: "electron-next/resources/daxiaochao.user.js",
+    searchKeywords: ["裴秀辅助", "PXcell", "PXreward", "RewardCells", "CellID=26", "xcPeiXiuAssist", "xc-peixiu-config-ready", "初始路线", "规则推演", "宁州", "益州", "getBoardPixelWidth", "getBoardPixelHeight", "createPeiXiuAssist", "T08已纳入", "走过路线隐藏", "剩余路线", "resolvePendingMapState", "currentPos", "drawnCells", "展开城市常驻显示", "cityPinned", "cityView", "SVG引线"],
+    decodedIndexes: {
+      _0x3812: { "201": "SpecialBackground", "587": "onGetSpBg", "1458": "__onGetSpBg" },
+      _0x50b5: { "588": "getBoardPixelSize", "507": "getMarkerPos", "618": "mapState", "657": "mapConfig", "659": "boardEffectRoot" }
+    },
+    chain: [
+      "addFrame -> peiXiuAssist.start/mount；场景onGetSpBg原调用后 -> handlePeiXiuRouteBackground -> attach，替代旧路线绘图安装，权限/试用检查在功能refresh统一处理。新版原生宽高接口兼容，旧size不再是强制门槛。",
+      "官方配置加载链保留peiXiuCells/PXcell及peiXiuRewards/PXreward到XC.initMap，写入后事件xc-peixiu-config-ready；适配器每次查询表，优先原生mapState，不再次解析gy或去尾，不混displayCurrentPos/pendingMapState。",
+      "原生SJ字段CellID/Cells/PreCell/SpecialCells/RewardCells；城市1..25关联RewardID，26仅完成地图奖励键。城市技能name/desc与基础摸牌/回血/移动效果分列，已绘制保留查询并标已结算。",
+      "三个源码模块peixiu-client/peixiu-solver/peixiu-assist装配入主脚本并登记发布映射，运行不访问辅助网页。偏好xcPeiXiuAssist首次总关、原三个业务子项全开，新增fullRoute/cityPinned默认关；功能拥有缓存、Laya/DOM节点和租约，关闭/隐藏/换场/Destroy/REMOVED/退出清理，后装包装器保留。",
+      "步数优先、同成本方片少、固定方向稳定；首个未绘制移动格延后于滑行结算、额外不递归属于待服务端核验的规则推演。宁州5步4城1方片，益州末落点13；16州独立BFS与逐段回放通过。初版采用静态初始路线；后续用户要求隐藏已走路线后，T08已接入原生当前位置/已绘制格的剩余路线更新，全部已绘制清除箭头。",
+      "同日显示简化：连线标签仅数字步序，不显示花色；重复路线法向间距7→18原生单位；移除整个xcPeiXiuRouteSummary初始路线规则推演面板及其状态/避让依赖；完成地图效果去掉末尾括号说明，仍用26奖励键，算法/权限/偏好/挂钩不变。39项隔离绘制交互通过。",
+      "随后再次按实测反馈简化：删除全部路线序号Text节点及其能力依赖，取消彩色调色板/额外位移橙色/描边，所有线与箭头统一#000000。保留18单位往返间距、额外位移同色虚线；2.8单位箭杆接最大14×14单位实心三角箭头替代原7单位开放V形，drawLine/drawPoly能力检查。41项官方Laya隔离绘制交互通过，生命周期、求解与配置不变，部署/截图见架构表。",
+      "走过路线隐藏：renderRoute改用frame.current/drawn求剩余路线，frame.key缓存地图/配置摘要/位置/已绘制格，最多32项；不记录历史边，未来必要返走方向保留。frame.animating期间先清线，原实例resolvePendingMapState原调用后refresh，修正原生先render后清pending的时序；稳定后重绘、启停重进不恢复历史。51项隔离实绘交互通过含16州逐步推进，特殊格仍是模型假设，T08当前已纳入。",
+      "展开完整连线fullRoute：齿轮新增开关，默认false，旧配置缺字段保留原偏好并默认收起。true显示既有完整剩余路线，false只画每个同成本最优首方向的相邻格黑箭头。solver.optimalDirections枚举第一张牌+余程成本严格对齐步数/方片数，输出全部同成本方向；功能缓存{solution,directions}惰性一次，最多32状态；67项隔离绘制交互及16州独立BFS全部首方向核对通过，原权限/动画/关闭清理链不变。",
+      "展开城市常驻显示cityPinned：齿轮第五项模式开关，默认false，cities仍为城市总项；关闭沿原悬停，开启renderCities/renderCityView显示全部原始城市卡片与SVG引线（不含26，不限当前路线）。cityText共用名称/技能/基础效果/已结算标记；client.screen原生格中心推地图边界，左右/单侧列，窄窗上/下，外侧超高可滚动并同步引线。功能cityView拥有DOM/SVG/scroll监听及隔离身份，clearCityView处理启停/换图/显隐/退出，旧回调不得重建；97项隔离实绘交互含32种组合通过，参考网页仅作布局参考，运行无网页依赖。",
+      "并州首方向无箭头属于人物遮挡：16州起点算法都有方向，真实ren_huxi SK/PNG显示并州/凉州向上箭头近全遮，冀州/荆州/扬州向上候选也受影响。旧boardEffectRoot zOrder不能越过更高selfLayer；adapter.routePlacement给简化模式选择selfLayer并返回原点/X/Y单位点跨父层仿射矩阵，显示层仅给自建路线节点赋矩阵，完整模式原父层不变、能力不足回退，不改人物/原生容器顺序。99项交互、官方人物16州×3缩放48像素场景、945可达模型状态验证通过；旧模块48场景中15失败，补齐原模拟没有人物遮挡的缺口。",
+      "设置面板精简：openSettings仅说明完整/首方向连线及城市常驻/悬停功能，删除权限/试用/待核对等描述；标题使用dialog-header/h3，关闭按钮采用共享dialog-close-btn（金色24×24透明×及hover），移除float原生按钮外观。原关闭/焦点/监听/权限/配置业务不变；用户要求跳过测试，装配后与当前月光宝盒改动直接备份同步。",
+      "城市常驻引线正中心/黑底统一：client.cellCenterScreen优先boardCellSlots[cell-1]的width/2,height/2经节点localToGlobal及画布CSS投影取格子几何中心，槽位未就绪回退原screen；entry.anchor/SVG起点及圆点一致。城市卡片与地图效果tip共享infoPanelStyle黑底浅金字/金边/圆角等样式，布局/监听/状态/路线坐标不变；用户明确不跑校验，装配后直接备份同步。",
+      "完成地图效果拖动：mapEffectView拥有标题/正文和DOM监听，mapEffectDrag拥有指针/全局捕获监听；标题拖动，松开/cancel/blur/隐藏/退出保存xcPeiXiuAssist.mapEffectPosition={x,y}视口比例0～1。left/top用百分比，旧配置缺字段默认地图旁，拖后跨图/重载恢复；缩窗只临时夹边不改原偏好，存储失败debug。clearMapEffect/finishMapEffectDrag释放旧回调，getOptions克隆位置，布尔setOption不接受位置字段；无新原生挂钩，按用户要求不跑校验，装配后直接同步。",
+      "对局重启恢复：Init/setProto独立start，当前场景onGetSpBg补挂，addFrame设置区创建后优先补控件；mount不再依赖其他动态开关。resume/onMessage接场景/座位/开局/重连/DOM/配置事件，单job最多40×500ms；adapter.findBackground从本人现有Skill.SpecialBackground和scene/stage显示树只读找已有背景（原生由全局_ti背景层持有），不调用创建工厂。旧任务/REMOVED身份隔离，退出不复活。地图效果整行标题补Mouse/Touch输入，按输入族清window监听，changedTouches与0坐标兼容；松手百分比保存，按用户要求不跑校验、装配后同步。",
+      "37项官方Laya+原生坐标/状态方法隔离实绘交互通过，含八组合、64城市/16奖励、晚到配置、缩放、切场/卸载；未在当前登录游戏内验收完整原生背景/进场动画或服务端规则，证据/部署见架构表同节。"
+    ]
+  },
   startupVersionFlow: {
     title: "小抄月见版 / COS 检查、下载与自动安装",
     verifiedAt: "2026-10-17",
@@ -33542,16 +33591,17 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   },
   wallpaperLocalImage: {
     title: "壁纸设置 / 本地图片缓存与普通绘图",
-    verifiedAt: "2026-11-17",
+    verifiedAt: "2026-12-05",
     sourceFile: "electron-next/resources/daxiaochao.user.js",
-    searchKeywords: ["壁纸设置", "本地图片", "wallpaperContainer", "wallpaperDialog", "skinPaperDialogSwitch", "skinPaperSwitch", "allPaperSwitch", "paper.setBg", "paperRes", "SgsFlatImage", "BackgroundLayer", "FileReader", "readAsDataURL", "本地视频优先", "__SGS_LOCAL_VIDEO_BG_ACTIVE__", "居中裁切"],
+    searchKeywords: ["壁纸设置", "本地图片", "wallpaperContainer", "wallpaperDialog", "skinPaperDialogSwitch", "skinPaperSwitch", "allPaperSwitch", "paper.setBg", "paperRes", "SgsFlatImage", "BackgroundLayer", "FileReader", "readAsDataURL", "本地视频优先", "__SGS_LOCAL_VIDEO_BG_ACTIVE__", "居中裁切", "设为壁纸按钮消失", "开关已打开", "WINDOW_BLOCKED", "弹窗被功能关闭拦截", "OPEN_WINDOW", "ShowWindow", "窗口增强"],
     decodedIndexes: {
       _0x871b: { 344: "wallpaperContainer", 345: "wallpaperDialog", 436: "allPaperSwitch", 456: "wallpaperBound", 498: "skinPaperSwitch", 545: ".explanation" },
-      _0x3812: { 179: "switch", 230: "RogueSmallMapScene", 232: "setBg", 498: "skinPaperSwitch", 558: "::paperRes", 654: "__SGS_LOCAL_VIDEO_BG_ACTIVE__", 1056: "RogueLikeBigMapScene", 1177: "allPaperSwitch", 1240: "SgsFlatImage", 1263: "BackgroundLayer", 1567: "executeSwitchScene" },
+      _0x3812: { 179: "switch", 193: "ShowWindow", 230: "RogueSmallMapScene", 232: "setBg", 498: "skinPaperSwitch", 524: "myFuncBtn", 558: "::paperRes", 654: "__SGS_LOCAL_VIDEO_BG_ACTIVE__", 662: "SkinInfoWindow", 748: "弹窗被功能关闭拦截", 784: "GameEventDispatcher", 1056: "RogueLikeBigMapScene", 1177: "allPaperSwitch", 1203: "skinFrame", 1240: "SgsFlatImage", 1263: "BackgroundLayer", 1476: "method", 1567: "executeSwitchScene", 1572: "设为壁纸", 1716: "win" },
       _0x262d: { 178: "#cardBackLocalFileInput", 240: "readAsDataURL" },
       W: { 127: "localDel", 142: "setItem", 194: "getItem", 198: "removeItem", 236: "localGet", 250: "localSet" },
     },
     chain: [
+      "2026-12-05皮肤展示页设为壁纸按钮消失：用户明确skinPaperSwitch已开，根因不是关闭门槛。公共caller.method用748旧中文警告定位ShowWindow，而已保存12月5日普通ES6 dt.A改[WINDOW_BLOCKED]，匹配为空致开窗后L(n)未执行；改唯一this.event(<类>.OPEN_WINDOW,<对象>)结构正则，保留既有唯一性检查，缺失/歧义输出[窗口增强]显式debug且不装空方法挂钩。原开窗->L->SkinInfoWindow->getskin->myFuncBtn0/1->333387->paper.setBg及ChangeSkinWindow背景列表恢复可达，不改变开关/布局/渲染/作用域/视频优先。原生摘录+实际交付链修前失败、修后12项通过，无新轮询/状态/生命周期；部署与证据边界见架构表。",
       "2026-11-17按钮UI：localWallpaper.mount中xcLocalWallpaperSelectBtn复用cardback-action-btn暗红金字圆角按钮样式，行容器复用wallpaper-settings-row；检查显示按钮hidden=true，不显示不占布局/焦点，保留诊断回调。仅UI，不改缓存、绘图、开关偏好及生命周期。",
       "2026-11-17游戏内验收：用户在Graphics.drawTexture普通绘图版本同步后确认“有了”，本地壁纸显示已获用户实测确认。先前尚待验收/未解决为历史排查边界；不据此认定特定GPU/滤镜内部根因或全玩法/缩放组合均已验收。",
       "2026-11-16现场完整链已证实root->_qt->Stage可见且alpha1，1920x1200/scale0.6944、父scale2.6186、Stage3492x2043。nativeBackgroundLayer fixture补全真实反应布局与背景层，零width/height在同款native层测试可画，不能据此判定裁切根因。当前改graphics.drawTexture+20%黑矩形暗化，texture=null/filters=null，避开快捷纹理与滤镜缓存；完整显示链增加renderType/cacheAs/scrollRect/commands/bitmap，检查显示增加背景与舞台像素和stage层列表。真实Electron/HTTPS/原生层/用户JPEG像素绘图隐藏恢复通过，当前游戏未实测，根因未确证。",
