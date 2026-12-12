@@ -43,7 +43,8 @@ function pack(name, expected = 0, options = []) {
 function unpack(output) {
   const expanded = output + "-extracted";
   const result = spawnSync(powershell, ["-NoProfile", "-Command",
-    "Expand-Archive -LiteralPath " + quote(output + ".zip") + " -DestinationPath " + quote(expanded) + " -ErrorAction Stop"],
+    "Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory(" +
+      quote(output + ".zip") + ", " + quote(expanded) + ")"],
   { cwd: os.tmpdir(), encoding: "utf8", windowsHide: true });
   assert.equal(result.status, 0, result.error?.message || result.stdout + result.stderr);
   const extractedRoot = path.join(expanded, path.basename(output));
@@ -78,7 +79,7 @@ try {
       write(source(entry), fs.readFileSync(path.join(repository, entry.source)));
       continue;
     }
-    const data = /^card-themes\/.+\/manifest\.json$/.test(entry.target) ? fs.readFileSync(path.join(repository, entry.source)) :
+    const data = /^(?:card-themes\/.+\/manifest\.json|card-effects\/)/.test(entry.target) ? fs.readFileSync(path.join(repository, entry.source)) :
       entry.target === "version.json" ? '{"version":"0.0.9"}\n' :
       entry.target === "三国杀打小抄.js" ? '// @version      0.0.9\r\nconst _0x43f342 = "0.0.9";\r\nconst _0x38a6c4 = "0.0.9";\r\n' :
       `// release fixture ${index}\r\n// 中文业务文件\r\n`;
@@ -99,6 +100,12 @@ try {
   write(path.join(destination, mapping.files[0].target), "previous version");
 
   let bundle;
+  check("an effect PNG omitted from the release mapping stops packaging before output", () => {
+    const index = mapping.files.findIndex(entry => entry.target === "card-effects/ming-domain/frames.png");
+    assert(index >= 0); const removed = mapping.files.splice(index, 1)[0]; saveMapping();
+    try { const output = pack("missing-effect-mapping", 1); assert(!fs.existsSync(output)); assert(!fs.existsSync(output + ".zip")); }
+    finally { mapping.files.splice(index, 0, removed); saveMapping(); }
+  });
   check("a referenced PNG omitted from the release mapping stops packaging before output", () => {
     const index = mapping.files.findIndex(entry => entry.target === "card-themes/tarot/ranks/2.png");
     assert(index >= 0);

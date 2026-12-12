@@ -3,6 +3,26 @@
   "files": [
     {
       "sourceRoot": "repo",
+      "source": "electron-next/src/features/card-effects.js",
+      "target": "modules/features/card-effects.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/card-effect-assets.js",
+      "target": "modules/runtime/card-effect-assets.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-effects/ming-domain/manifest.json",
+      "target": "card-effects/ming-domain/manifest.json"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-effects/ming-domain/frames.png",
+      "target": "card-effects/ming-domain/frames.png"
+    },
+    {
+      "sourceRoot": "repo",
       "source": "electron-next/src/features/peixiu-assist.js",
       "target": "modules/features/peixiu-assist.js"
     },

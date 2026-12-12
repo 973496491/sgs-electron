@@ -12,6 +12,9 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+import hashlib
+import struct
+import zlib
 
 from cos_upload import UploadError, load_settings, upload_release
 from release_version import parse_version, read_version, read_update_notes, save_project_metadata, stamp_release
@@ -97,6 +100,61 @@ def validate_card_theme_resources(mapping: dict, roots: dict):
         print(f"Card theme resources verified: {manifests} manifest(s), {len(references)} PNG file(s).", flush=True)
 
 
+def validate_card_effect_resources(mapping: dict, roots: dict):
+    entries = {e["target"].replace("\\", "/"): e for e in mapping["files"]}
+    effect_entries = {key for key in entries if key.startswith("card-effects/")}
+    if not effect_entries:
+        return
+    expected = {"card-effects/ming-domain/manifest.json", "card-effects/ming-domain/frames.png"}
+    if effect_entries != expected:
+        raise ValueError("Card effect release requires exactly its manifest and frames PNG.")
+    def read(target):
+        e = entries[target]
+        return release_path(roots[e["sourceRoot"]], e["source"]).read_bytes()
+    data = json.loads(read("card-effects/ming-domain/manifest.json").decode("utf-8-sig"))
+    fixed = {"schemaVersion": 1, "effectId": "ming-domain", "format": "sprite-sheet", "file": "frames.png",
+             "width": 1800, "height": 900, "frameWidth": 180, "frameHeight": 180,
+             "columns": 10, "rows": 5, "frameCount": 50}
+    if not isinstance(data, dict) or any(type(data.get(k)) != type(v) or data.get(k) != v for k, v in fixed.items()):
+        raise ValueError("Invalid card effect schema or sheet layout.")
+    duration = data.get("durationMs")
+    if type(duration) is not int or not 500 <= duration <= 10000:
+        raise ValueError("Invalid card effect duration.")
+    layout = data.get("layout")
+    if layout != {"cardWidth": 93, "cardHeight": 130, "x": -36, "y": -15, "width": 166, "height": 160}:
+        raise ValueError("Card effect layout must match M02 verified reference geometry.")
+    source = data.get("source")
+    if not isinstance(source, dict) or not source.get("url", "").startswith("https://web.sanguosha.com/10/pc/") or not source.get("fetchedUtc"):
+        raise ValueError("Missing card effect source evidence.")
+    png = read("card-effects/ming-domain/frames.png")
+    expected_hash = "f5322b3526f3cf28f6d6166225b89859dc5f7ab5654eb117b1317e9ec49afcf4"
+    if data.get("sha256") != expected_hash or hashlib.sha256(png).hexdigest() != expected_hash:
+        raise ValueError("Card effect PNG differs from verified source bytes.")
+    if png[:8] != b"\x89PNG\r\n\x1a\n" or len(png) > 8 * 1024 * 1024:
+        raise ValueError("Invalid card effect PNG.")
+    offset, chunks, image_data = 8, [], b""
+    while offset < len(png):
+        if offset + 12 > len(png):
+            raise ValueError("Truncated card effect PNG.")
+        size = struct.unpack_from(">I", png, offset)[0]
+        kind, body = png[offset + 4:offset + 8], png[offset + 8:offset + 8 + size]
+        end = offset + 12 + size
+        if end > len(png) or zlib.crc32(kind + body) != struct.unpack_from(">I", png, end - 4)[0]:
+            raise ValueError("Card effect PNG CRC mismatch.")
+        chunks.append(kind)
+        if kind == b"IHDR" and body != struct.pack(">IIBBBBB", 1800, 900, 8, 6, 0, 0, 0):
+            raise ValueError("Card effect PNG must be unmodified 1800x900 RGBA8.")
+        if kind == b"IDAT":
+            image_data += body
+        offset = end
+    if not chunks or chunks[0] != b"IHDR" or chunks[-1] != b"IEND":
+        raise ValueError("Incomplete card effect PNG.")
+    raw = zlib.decompress(image_data)
+    if len(raw) != (1800 * 4 + 1) * 900 or any(raw[y * 7201] > 4 for y in range(900)):
+        raise ValueError("Invalid card effect PNG raster.")
+    print("Card effect resources verified: ming-domain, 50 frames, original PNG bytes.", flush=True)
+
+
 def find_seven_zip():
     executable = shutil.which("7z.exe") or shutil.which("7z")
     if executable:
@@ -151,6 +209,7 @@ def build_release(output: Path, sgsol: Path, tool: str, version=None) -> Path:
     roots = {"repo": PROJECT_ROOT.parent, "sgsol": sgsol.absolute()}
     transfers = mapped_transfers(mapping, roots, output)
     validate_card_theme_resources(mapping, roots)
+    validate_card_effect_resources(mapping, roots)
     output.mkdir(parents=True, exist_ok=False)
     for source, target in transfers:
         target.parent.mkdir(parents=True, exist_ok=True)

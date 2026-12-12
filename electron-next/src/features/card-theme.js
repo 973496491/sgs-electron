@@ -5,12 +5,11 @@ module.exports = function createCardThemeFeature({ window, document, storage, cl
   const preferenceKey = 'xcCardFaceTheme';
   const modes = ['original', 'miao', 'tarot'];
   let selected = null, active = false, rendering = false, lifetime = 0, transition = 0;
-  let manifest = null, manifestJob = null, retryTimer = null, mounted = null;
+  let manifest = null, manifestJob = null, unsubscribe = null, mounted = null;
   const assets = new Map(), owned = new Map();
   let temporary = new WeakMap();
   let specialTrace = new WeakMap();
   let nativeFaceOverride = new WeakMap(), contentTrace = new WeakMap();
-  const timers = { set: window.setTimeout.bind(window), clear: window.clearTimeout.bind(window) };
   let writingConfig = false;
   function report(message, error) {
     try { log(message, error); } catch (_) {}
@@ -104,6 +103,7 @@ module.exports = function createCardThemeFeature({ window, document, storage, cl
     }
   }
   const callbacks = {
+    ready: refresh,
     beforeUpdate(ui) { restoreContent(ui); temporary.delete(ui); nativeFaceOverride.delete(ui); },
     afterUpdate: apply,
     beforeFace(ui) { restoreContent(ui); nativeFaceOverride.delete(ui); },
@@ -145,16 +145,10 @@ module.exports = function createCardThemeFeature({ window, document, storage, cl
     },
     afterSpecial: apply,
   };
-  function install(attempt = 0) {
+  function install() {
     if (!active) return;
-    if (retryTimer != null) { timers.clear(retryTimer); retryTimer = null; }
-    if (client.install(callbacks)) { refresh(); return; }
-    if (attempt >= 60) { report('等待卡牌UI，重新打开卡牌设置后重试'); return; }
-    const epoch = lifetime;
-    retryTimer = timers.set(() => {
-      retryTimer = null;
-      if (active && epoch === lifetime) install(attempt + 1);
-    }, 500);
+    if (!unsubscribe) unsubscribe = client.subscribe(callbacks);
+    if (client.start()) refresh();
   }
   async function ensureManifest() {
     if (manifest) return manifest;
@@ -186,7 +180,7 @@ module.exports = function createCardThemeFeature({ window, document, storage, cl
         if (!result || !result.ok || !result.dataUrl) { report('缺少素材 ' + path + '，沿用原生图层'); return null; }
         if (!active || epoch !== lifetime) return null;
         entry.dataUrl = result.dataUrl;
-        const texture = await client.makeTexture(result.dataUrl, size);
+        const texture = await client.makeTexture(result.dataUrl, size, callbacks);
         if (!active || epoch !== lifetime) { client.releaseTexture(texture, result.dataUrl); return null; }
         if (!texture) { report('素材加载失败 ' + path + '，沿用原生图层'); return null; }
         entry.texture = texture;
@@ -280,7 +274,6 @@ module.exports = function createCardThemeFeature({ window, document, storage, cl
     if (cell) cell.remove();
     const grid = mounted.querySelector('#originCardCell');
     if (grid && grid.parentElement) {
-      grid.parentElement.style.gridTemplateColumns = '';
       grid.parentElement.removeAttribute('role');
       grid.parentElement.removeAttribute('aria-label');
     }
@@ -292,7 +285,6 @@ module.exports = function createCardThemeFeature({ window, document, storage, cl
     const origin = dialog.querySelector('#originCardCell');
     if (!origin || !origin.parentElement) return;
     const grid = origin.parentElement;
-    grid.style.gridTemplateColumns = 'repeat(auto-fit,minmax(140px,1fr))';
     grid.setAttribute('role', 'radiogroup'); grid.setAttribute('aria-label', '卡面主题');
     if (!dialog.querySelector('#tarotCardCell')) {
       const cell = document.createElement('div');
@@ -319,10 +311,10 @@ module.exports = function createCardThemeFeature({ window, document, storage, cl
   function dispose() {
     if (!active) return;
     active = false; rendering = false; lifetime++; transition++;
-    if (retryTimer != null) timers.clear(retryTimer);
-    retryTimer = null;
     window.removeEventListener('xc:config-change', onConfigChange);
-    restoreAll(); client.dispose(); unmount();
+    restoreAll();
+    if (unsubscribe) unsubscribe();
+    unsubscribe = null; client.cancelLoads(callbacks); unmount();
     temporary = new WeakMap();
     specialTrace = new WeakMap();
     nativeFaceOverride = new WeakMap(); contentTrace = new WeakMap();

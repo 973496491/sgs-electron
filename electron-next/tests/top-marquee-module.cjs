@@ -157,6 +157,11 @@ check("actual core and second-IIFE host wiring share the same instance", () => {
     ...h.host, getHandSortSwitchAnchor: h.host.getAnchor,
     _0x41a3d0: () => "", handCards: { start() {}, mount() {}, dispose() {} },
     cardThemeFeature: { dispose() {} },
+    cardEffectsFeature: { dispose() {} }, cardThemeClient: { dispose() {} },
+    systemContextCompatibility: { stop() {} }, gameClientInitialization: { dispose() {} },
+    seatOverlay: { dispose() {} }, mainPanelDragBinding: null, shaCountDisplay: { dispose() {} },
+    selfGeneralNameVertical: { dispose() {}, start() {}, mountControls() {} }, eightPlayerGeneralPool: { dispose() {} },
+    selectionRatings: { dispose() {}, start() {}, mount() {} }, xinYouCardTags: { reset() {} }, peiXiuAssist: { dispose() {} },
     xuShaoAssist: { start() {}, mount() {}, dispose() {} },
     autoTasks: { dispose() {} },
     autoMonthCards: { dispose() {} },
@@ -167,9 +172,9 @@ check("actual core and second-IIFE host wiring share the same instance", () => {
     Zone: { resetDeckOrder() { deckOrderResets++; } },
   };
   const context = vm.createContext(sandbox);
-  vm.runInContext(slice("  // 顶部跑马灯：", "  async function setProto()"), context);
+  vm.runInContext(slice("  // 顶部跑马灯：", "  const eightPlayerGeneralPool = (() => {"), context);
   assert.equal(h.jobs.size, 0, "creating module must not probe game before original install point");
-  vm.runInContext(slice("  // 顶部广播按钮：", "  function waitForCardBackSwitch("), context);
+  vm.runInContext(slice("  // 顶部广播按钮：", "  // BEGIN GENERATED MODULE: native-skin-groups"), context);
   assert.equal([...h.jobs.values()][0].delay, 250);
   h.ready(true);
   assert.equal(vm.runInContext("installTopMarqueeBlocker()", context), true);

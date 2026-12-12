@@ -32724,14 +32724,30 @@ function daxiaochaoRainbowLookup(decoder, index) {
 // Manual lookup notes. Keep these small and searchable; the generated table above
 // remains the source of truth for decoder/index mappings.
 DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
+  skinPackPurchaseChain: {
+    title: "购买皮肤包：取消列表，点击直接打开普通礼包1911701购买窗口",
+    verifiedAt: "2026-12-07",
+    sourceFile: "tmp/skinpack-audit-20261207/main.js",
+    docFile: "doc/代码架构表.md",
+    searchKeywords: ["皮肤包购买", "购买皮肤包", "普通皮肤包", "精致皮肤包", "豪华皮肤包", "buySkinPack", "skinPackPurchaseItems", "mountSkinPackPurchaseChoices", "toggleSkinPackPurchaseChoices", "openSkinPackPurchaseWindow", "xcSkinPackPurchaseChoices", "data-skin-pack-id", "1911701", "1911801", "1911901", "435401", "GiftPackShopBuyWindow", "NewSkinDropId", "SHOP_BUY_ITEM", "月光宝盒购买移除", "回退"],
+    decodedIndexes: { _0x3812: { 671: "class", 1689: "GameShopManager" }, _0x871b: { 236: "onmousedown", 467: "button", 558: "basic" } },
+    chain: [
+      "当前取消三档列表：快捷操作第3项D模板buySkinPack购买皮肤包，提示打开普通皮肤包购买窗口；_0x408e48.basic -> _0x13a41d/onmousedown -> openSkinPackPurchaseWindow()，无参数并固定itemId=1911701 -> laya.class(GameShopManager,true).Buy(1911701,2)。原生按TypeID=26打开GiftPackShopBuyWindow(xSs extends xss)，保留二次确认/余额/数量/限购/优惠券及20802/20803，不直接it/确认/下单/开包；旧月光宝盒购买保持移除。",
+      "已删除skinPackPurchaseItems/mountSkinPackPurchaseChoices/toggleSkinPackPurchaseChoices、xcSkinPackPurchaseChoices、data-skin-pack-id和addFrame列表补装，不再创建列表或ARIA展开状态。动作无可变状态，基本权限不受VIP限制；addFrame和initAllButtons沿既有basic属性绑定，重复初始化覆盖onmousedown、重建重新绑定，Exit随主面板移除。无新配置/计时器/订阅/挂钩/场景门槛，原生管理器每次重读，未就绪/异常提示并经appendLocalSkinDebugLine([皮肤包] open-request/open:unavailable/open:error,false,debug)记录。",
+      "普通OL主程序/Config/global于2026-12-07重新获取，SHA256与12月5日相同；145配置+global解码通过。当前Common.NewSkinDropId=1911701，SkinOpenWindow/Ens -> SkinXBGMainWindow/qFt -> zFt.OnBuyClick -> sendBuyItem -> TMt.it -> SHOP_BUY_ITEM -> OpenBag为原生缺包补购并开包链；快捷按钮不用该链。SkinShopWindow/Ees只找到窗口注册，旧三档常量P8t.SINGLE/THREE/FIVE_ITEM_ID仍指三礼包。",
+      "配置价普通500/精致1500/豪华2500，三礼包shopvisual=1和clientControl=8；精致/豪华SellTime截止20240605T095959，普通无时限。通用Buy和礼包/普通窗口不查IsInSellTime，隔离验证3项开窗均到GiftPackShopBuyWindow；最终服务端成交及奖励/自动使用未实测。基础435401缺省shopvisual=2被拒绝，435501/435601不在本次基础表，新商城覆写表为空；同名78条含旧活动/兑换/券，不直接当成可售三档。",
+      "tmp/skinpack-direct-20261207/verify.cjs8项Chromium真实模板/绑定/原生Buy检查通过：原位置/文案/无列表、初始化不执行、单击仅普通包、重复初始化/重建、未就绪/异常debug及忽略传参仍固定1911701；发送器0，语法/工程装配通过。任务开始时工程1.0.23/实际环境1.0.22及更新文案已有差异，本次仅合入按钮改动、保留双方原版本/说明。此前verify-panel.cjs15项为已删除三档列表的历史证据；部署和回退见架构表，无真实购买。"
+    ]
+  },
   moonboxPurchaseChain: {
-    title: "月光宝盒：保留用户验证有效的7天/31天/372天/单次4项，统一简洁规格名",
+    title: "历史月光宝盒购买链：2026-12-07面板入口已替换为三档皮肤包",
     verifiedAt: "2026-12-05",
     sourceFile: "tmp/moonbox-audit-20261205/main.js",
     docFile: "doc/代码架构表.md",
     searchKeywords: ["用户验证有效4项", "item=2/4/5/6", "月光宝盒(7天)", "月光宝盒(31天)", "月光宝盒(372天)", "月光宝盒(单次)", "仅源码落盘", "不同步脚本", "全部月光宝盒", "9项", "moonboxPurchaseItems", "xcMoonboxPurchaseChoices", "mountMoonboxPurchaseChoices", "toggleMoonboxPurchaseChoices", "配置未上架", "价格未配置", "购买月光宝盒", "快捷操作", "item=3", "buyMoonbox", "openMoonboxPurchaseWindow", "_0x408e48.basic", "月光宝盒", "新月光宝盒", "超链接购买", "ATtextBagProp", "gotoBtn.visible", "390107", "390108", "390105", "450101", "NormalShopBuyWindow", "20802", "20803", "SellTime", "shopvisual"],
     decodedIndexes: { _0x3812: { 671: "class", 1666: "NormalShopBuyWindow", 1689: "GameShopManager" }, _0x871b: { 236: "onmousedown", 467: "button", 558: "basic" } },
     chain: [
+      "2026-12-07用户要求移除月光宝盒购买链接；旧buyMoonbox/目录/动作已删除，当前见skinPackPurchaseChain和架构表皮肤包购买节。以下当前/4项/不同步记录均限2026-12-05历史阶段。",
       "当前用户已逐项反馈旧9项0基item=2/4/5/6有效，并澄清item仅定位、名称按实际规格。目录仅保留390107=月光宝盒(7天)、390108=月光宝盒(31天)、390105=月光宝盒(372天)、450101=月光宝盒(单次)。前三项按period/86400=7/31/372，单次为延时10秒道具；按钮仅规格名，不显示价格/ID/测试状态，删除其它5项及其白名单资格。原生Buy(id,2)及选择后保持展开不变。",
       "当前15项Chromium隔离验证通过，覆盖4项精确名称/真实时长/正确原生窗口及已删5ID拒绝，发送器0；语法/工程装配通过，版本1.0.21。用户明确另一个进程同步，后续做完不需要同步脚本；本轮只落盘源码与文档，未再次部署/热注入/重启。先前9项19:53已同步为停止指令前历史，备份与证据见架构表。",
       "历史9项试验：buyMoonbox仍在第3项，basic动作改toggleMoonboxPurchaseChoices，展开/收起xcMoonboxPurchaseChoices；addFrame在basic绑定后mountMoonboxPurchaseChoices，冻结目录moonboxPurchaseItems完整含390101/390103/390107/390197/390108/390105/450101/450131/1410501。显示版本、ID、配置价格，2项缺价不标免费，5项配置未上架仍可点但保留原生拒绝；选择后保持展开。每次仅openMoonboxPurchaseWindow(id)->原生Buy(id,2)，不自动逐项执行/下单，不改shopvisual/原生确认。",
@@ -33256,7 +33272,7 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   },
   tarotCardTheme: {
     title: "塔罗牌第一阶段：原始/猫猫/塔罗互斥、13张共用点数、独立PNG逐层回退",
-    verifiedAt: "2026-10-21",
+    verifiedAt: "2026-12-12",
     sourceFile: "electron-next/resources/daxiaochao.user.js；src/features/card-theme.js；src/adapters/card-theme-client.js；src/electron/card-theme-assets.js",
     docFile: "doc/代码架构表.md",
     searchKeywords: ["塔罗牌接入", "xcCardFaceTheme", "13张共用点数", "原始猫猫塔罗互斥", "read-card-theme-asset", "bootstrapCardThemeAssets", "旧宿主自动接线", "remote.require", "逐层回退", "enableRequest", "DisplayFlower", "ChangeFlowerAndNumber", "原始插画叠加", "原始文字残留", "isNewCardUI", "updateNewCardFace", "bmpFace2", "bmpNormalName", "owned.content"],
@@ -33264,6 +33280,10 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       _0x262d: { "133": "UpdateCardFace", "136": "bmpFace", "166": "miaoCardSwitch", "238": "__cardTheme", "249": "disabled", "285": "#originCardUseBtn", "300": "laya", "314": "cardBackSwitch", "323": "SetCardFace", "326": "__SetCardFace", "343": "#miaoCardUseBtn", "389": "#originCardCell", "393": "setEnabled", "476": "texture", "554": "#miaoCardCell" }
     },
     chain: [
+      "2026-12-12现场修补：用户在三行面板后选中态变化但三类无效果，冥将等待本人普通手牌。原_0x52c243.seedRegistry仅沿_children/childs/Childs/textureContainer，缺座位容器cardUis，现补gamescene/SelfSeatUi/seatContainer/seatUIs/cardContainer/cardUis/muniuCardUis并原Set去重；laya.class没有NormalCardUi专用出口，适配器靠真实UI找原型，已在场Flat牌无新Draw时空表可阻塞卡面/特效。_0xca70c3卡背刷新同样补listCardUis，局部visitedCardUis去重，门槛/原生调用不变。新专项真实共享函数修前0/3失败、修后赋纹理/卡背/节点通过；完整官方类/引擎用真实枚举替代UIS桩、先Draw后启，前失败后39项过；非用户当前页完整状态或游戏验收。保留三行与偏好，部署/回退见冥赵云报告10.8，无新增decoder数字或全局桥/轮询。",
+      "2026-12-12卡牌设置三行横向列表：用户确认上轮红边游戏内可见，完整验收仍见冥赵云报告M12。本轮D()原始未旋转数组16项定向改cardback-preview-grid为flex nowrap+overflow-x:auto，cardFaceOptions/cardBackOptions/cardEffectOptions分别为卡面/卡背/特效；原始/黄金/自定义同排，上传/使用/文件输入ID及处理链保留。card-theme.mount不再写gridTemplateColumns，card-effects.effectOptions生成无/冥将两格，旧xcCardEffectSelect改两按钮，仍setMode(none/ming-domain)/同偏好/默认none；状态重试与卸载监听归原模块，独立组aria-checked。B内部d/w为配置/URL，与外层按钮同名，新状态通过u/v/s格子查主按钮，不拿内部d/w当按钮。36项DOM/PNG含窄屏扩展滚动与真实FileReader、13项效果设置通过；部署见报告10.7。检索三行横向列表、自定义卡背同排、cardEffectOptions、effectOptions。",
+      "2026-12-12迁移M05～M09：独立createCardEffects以xcCardEffect默认none，真实cardThemeClient多观察者/本人容器/物理sheet50共享帧/原生节点/单Laya时钟，start/addFrame/game.start/end/scene/seat/Exit显式接通；独立card-effect-assets通道经旧remote引导，实测Electron10接口注册1次。设置在原dialog独立select、debug类型前缀明确，关闭/换局/迟到加载清理。完整官方dei/ZP等实绘发现bmpRange前置占位层误作锚点，修为最后可见内容后的功能层，只动自有节点；指定原生资源withheld按UI/Card保持，开关重开不覆盖，普通刷新/换场清；AvatarSkill让出。原始/官方猫猫切片/塔罗、40牌共享纹理/时钟及鼠标/生命周期通过，依赖服务隔离，真实游戏待M12。唯一进度与部署见冥赵云报告10节，无新decoder数字。",
+      "2026-12-12迁移M04：card-theme-client.subscribe按observer身份多订阅，start统一有界安装/ready；事件按登记顺序、异常隔离且保留原生异常。塔罗仅unsubscribe/cancelLoads(callbacks)/自有纹理清理，核心Exit最终client.dispose；末订阅退出停挂钩，后装wrapper不覆盖。makeTexture第三参owner，取消同URL有其它owner时保留共享任务。专项及主题31/分层12/DOM18/桥7通过；31项旧临时快照已失效，改固定官方20261212方法fixture，未游戏实测/部署。新特效依M05后续接入，唯一进度见冥赵云报告第10节；无新decoder索引。",
       "initCardThemeFeature -> installCardThemeRuntime -> createCardThemeClient/createCardThemeFeature.start；两个独立源码经build-userscript-modules装配。偏好xcCardFaceTheme，兼容旧miaoCardSwitch并受cardBackSwitch总开关控制；_0x126168的原始/猫猫按钮委托setMode，mount添加tarotCardUseBtn。",
       "首版以Shan_png+1/2、HanBingJian_png+3验证；2026-10-21 17:59批次已导入26种牌/36个资源花色组合，ranks的1..13和suits的1..4全部齐备，1/11/12/13为A/J/Q/K PNG，红黑共用。其它组合全原生，已声明组合仍独立回退；用户确认攻击范围按画面，不设特殊模式范围门槛。",
       "UpdateCardFace/SetCardFace/Draw后按当前ResName/DisplayFlower/CardNumber，ChangeFlowerAndNumber按参数与UI/Card身份，普通刷新清临时值；apply按图层幂等，已是所需纹理不先恢复原图，原生后来写入记作恢复值。空牌/易牌/扑克/装备独立renderer/特殊变牌与隐藏状态保留。",
@@ -34443,10 +34463,13 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   },
   eightPlayerPveFigureOut: {
     title: "八人场 PVE 自动显示身份链路",
-    verifiedAt: "2026-10-16",
+    verifiedAt: "2026-12-07",
     sourceFile: "electron-next/resources/daxiaochao.user.js",
     searchKeywords: [
       "八人PVE身份",
+      "八人匹配复用PVE", "明身份", "RandMode", "choose-figure-off",
+      "TableWaitingSeatInfo", "GsCModifyUserseatNtf", "MsgGameShowFigure",
+      "TYPE_ASSIGN_HIDE", "figure_show", "MODEL_MATCH_EIGHT_PEOPLE",
       "figureOut",
       "scheduleEightPveFigureOut",
       "身份获取兜底", "1秒", "10次", "10秒",
@@ -34549,6 +34572,9 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "每个座位独立捕获写入异常；figure-out:result 记录 writeFailed/writeModes/figureDescriptor/writeErrors。座位均解析但写入失败时返回 figure-write-failed 并保持停止，不强行重复写入。",
       "刷新结果通过 modelSynced/modelSyncFailed/uiUpdated/uiRefreshUnavailable/repainted/refreshFailed/rightViewRefresh/refreshErrors 输出；writeModes 标记 seatUI.updateFigure/figureManager.SetFigure。原生刷新异常、模型同步失败或缺少 UpdateFigureTex 均有限重试，缺少图标刷新返回 figure-ui-refresh-unavailable，不能把可读 Figure 当成图标完成；uiUpdated 只证明接口调用，不代表游戏内验收。",
       "只有 IsChooseFigure 为真、room.isDuanXian 为假且 datum.length===8 时写身份；显式 IsChooseFigure=false 或断线重连跳过。",
+      "2026-12-07仅调查：复用当日普通ES6明文tmp/skinpack-audit-20261207/main.js（SHA256 3f500f1a21c4f7c91a16ff550f05cd141bf800076fdc16b3337e49dde73b1ce9）。原生J3.IsChooseFigure按RandMode>=5&&<=7判断，CopyFromPB从seting.gameMode赋值；不是八人/PVE通用标记。0..4及8拒绝，未取得当前匹配现场gameMode。BaRenSFScene入口为模式156/分区3，另有MODEL_MATCH_EIGHT_PEOPLE=174，不混用名称或按ID直接放行。",
+      "clientTableInfoRep按SeatID存入tabbleSeatInfos，qOt.datum按键枚举；TableWaitingSeatInfo/Jg不含Figure，GsCModifyUserseatNtf/108003的Infos仅有SeatID/ClientID。PVE固定[1,2,2,4,3,3,3,3]是推定，不能作匹配全员身份来源；直接去掉门槛可能将错误身份写入seat.figure并影响其它功能。可复用原生刷新已知身份，未知仍须可信数据。",
+      "MsgGameShowFigure/108021（旧21223）->ServerProxy_MsgGameShowFigure->seat.SetFigure；TYPE_ASSIGN_HIDE=8保存所给figure而不派发FIGURE_CHANGED，关键帧OnUpdateKeyFrameData按figure_show/IsSelf选择该分支。源码存在不证明匹配给本人下发他人非零身份；需现场只读核对RandMode、各座位Figure/manager.Figure及108021/关键帧字段。7项离线验证和Roaming figureOut一致性见tmp/eight-match-pve-identity-20261207/report.json；旧27项专项本轮因reset提取锚点过时而未运行，临时harness只放宽锚点。无当前账号实测、源码修改或部署，回归保留普通场/重连拒绝和非零身份优先。",
       "原 SetPlayNameVisible(ClientId<4e9) 在 figureOut 开头独立刷新，不会被 PVE 身份门槛的提前返回吞掉。",
       "核心与调试窗口分属两个 IIFE；第二个 IIFE 导出 window.__xcAppendLocalSkinDebugLine，核心 logEightPveFigure 通过该桥写调试窗口，桥未就绪时最多暂存 50 行，避免跨作用域 ReferenceError 被空 catch 吞掉。",
       "核心导出 window.__xcRunEightPveFigureOut(source,attempt) 以访问闭包内真实 laya.figureOut；页面全局 laya 没有 figureOut，v4 的 localExecutorReady=false 属于作用域误判。",

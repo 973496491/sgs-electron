@@ -8,8 +8,8 @@ const { createCardThemeAssetReader, registerCardThemeAssets } = require('../src/
 const project = path.resolve(__dirname, '..');
 const assetRoot = path.join(project, 'resources/card-themes/tarot');
 const manifest = JSON.parse(fs.readFileSync(path.join(assetRoot, 'manifest.json'), 'utf8'));
-const nativeSource = fs.readFileSync(process.env.XC_OL_MAIN ||
-  'C:/Users/97349/AppData/Local/Temp/codex-ol-zuifeng-qJebR9/sgsGame.main.js', 'utf8');
+const nativeSource = process.env.XC_OL_MAIN ? fs.readFileSync(process.env.XC_OL_MAIN, 'utf8') : null;
+const nativeSnapshot = require('./fixtures/card-theme-native-20261212.json');
 let passed = 0;
 async function check(name, action) { await action(); passed++; process.stdout.write('PASS ' + name + '\n'); }
 function deferred() { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; }
@@ -51,16 +51,20 @@ function fixture({ saved = 'original', miao = false, reader, loader } = {}) {
     Draw() { return 27; }
   };
   Base.prototype.RefreshCardFace = vm.runInNewContext(
-    '({' + section('RefreshCardFace(t){let i=c1t.GetSeat(t)', 'ClearAiHelp(){') + '}).RefreshCardFace',
-    { c1t: { GetSeat: () => ({}) } });
+    '({' + (nativeSource ? section('RefreshCardFace(t){let i=c1t.GetSeat(t)', 'ClearAiHelp(){') : nativeSnapshot.refresh.source) + '}).RefreshCardFace',
+    { c1t: { GetSeat: () => ({}) }, aai: { GetSeat: () => ({}) } });
   const context = vm.createContext({
     zzt: Base, UF: { GetInstance: () => ({}) }, vF: { GetInstance: () => ({}) },
     c1t: { IsPokerDDZ: false }, FCt: { SKILL_YINGBIAN_SUI_JI_YING_BIAN: 9999 },
     fwt: { GetRes: nativeTexture }, YBi: { GetEmptyTextrue: () => nativeTexture('EMPTY') },
     bF: { MAX_SIZE: { width: 93 }, NORMAL_SIZE: { width: 93 } },
+    Base, aai: { IsPokerDDZ: false }, ZGt: { SKILL_YINGBIAN_SUI_JI_YING_BIAN: 9999 },
+    rMt: { GetRes: nativeTexture }, u2i: { GetEmptyTextrue: () => nativeTexture('EMPTY') },
   });
-  vm.runInContext(section('class _q{', '!function(t){t[t.mark=0]') +
+  if (nativeSource) vm.runInContext(section('class _q{', '!function(t){t[t.mark=0]') +
     section('class iVi extends zzt{', 'class sVi extends iVi{') + '\nglobalThis.Ui = iVi;', context);
+  else vm.runInContext(nativeSnapshot.flower.source + '\nclass Ui extends Base { get Card(){return this.theCard}' +
+    Object.values(nativeSnapshot.methods).map(m => m.source).join('\n') + '\n} globalThis.Ui=Ui;', context);
   const Ui = context.Ui;
   Ui.prototype.Clear = function () { this.theCard = null; this.bmpFace.texture = nativeTexture('EMPTY'); };
   const views = new Set(), events = new Map(), logs = [], released = [];

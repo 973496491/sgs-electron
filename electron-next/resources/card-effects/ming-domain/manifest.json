@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "effectId": "ming-domain",
+  "format": "sprite-sheet",
+  "file": "frames.png",
+  "width": 1800,
+  "height": 900,
+  "frameWidth": 180,
+  "frameHeight": 180,
+  "columns": 10,
+  "rows": 5,
+  "frameCount": 50,
+  "durationMs": 3300,
+  "sha256": "f5322b3526f3cf28f6d6166225b89859dc5f7ab5654eb117b1317e9ec49afcf4",
+  "layout": { "cardWidth": 93, "cardHeight": 130, "x": -36, "y": -15, "width": 166, "height": 160 },
+  "source": {
+    "url": "https://web.sanguosha.com/10/pc/res/assets/animate/game/ming_shoupai_frames.png",
+    "fetchedUtc": "2026-12-11T19:03:51.899632+00:00",
+    "verification": "M02 official OL Flat and ordinary WebGL rendering; duration is a local appearance setting"
+  }
+}

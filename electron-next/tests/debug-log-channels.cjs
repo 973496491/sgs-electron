@@ -364,5 +364,21 @@ test('seat overlay inspection uses the normal log with API printing off and does
   h.run('openDebugFromButton({checked:false});seatDiagnostics.report("closed-again",{},true);');
   assert.equal(h.run('seatSnapshotReads'),1);
 });
+test('card-effect host diagnostics stay visible with API logging off and do not repeat on unchanged refresh', h => {
+  h.run(`setApi(false);
+    (function(){
+      ${slice('  // BEGIN GENERATED MODULE: card-effects', '  // END GENERATED MODULE: card-effects')}
+      const cardThemeClient={subscribe:()=>()=>{},start(){},cancelLoads(){},getEffectContext:()=>({scene:null,uis:[]})};
+      const Laya=null;let cardEffectsFeature;
+      ${slice('  cardEffectsFeature = createCardEffects({', '  const clickCard = (() => {')}
+      cardEffectsFeature.setMode('ming-domain');
+      const before=getLocalSkinDebugState().panelBody.textContent;
+      cardEffectsFeature.refresh();cardEffectsFeature.refresh();
+      if(getLocalSkinDebugState().panelBody.textContent!==before)throw Error('repeated unchanged effect logs');
+      cardEffectsFeature.dispose();
+    })();drain();`);
+  assert(h.run(`getLocalSkinDebugState().panelBody.textContent.includes('[卡牌特效]')`));
+  assert(!h.run(`getLocalSkinDebugState().responseBody.textContent.includes('[卡牌特效]')`));
+});
 process.stdout.write(`${passed} passed, ${failed} failed\n`);
 process.exitCode = failed ? 1 : 0;

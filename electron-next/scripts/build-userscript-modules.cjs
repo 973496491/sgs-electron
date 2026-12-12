@@ -23,6 +23,7 @@ const definitions = [
   { id: "deck-visibility", file: "src/features/deck-visibility.js", name: "createDeckVisibilityPanel" },
   { id: "card-theme-client", file: "src/adapters/card-theme-client.js", name: "createCardThemeClient" },
   { id: "card-theme", file: "src/features/card-theme.js", name: "createCardThemeFeature" },
+  { id: "card-effects", file: "src/features/card-effects.js", name: "createCardEffects" },
   { id: "top-marquee", file: "src/features/top-marquee.js", name: "createTopMarqueeModule" },
   { id: "hand-cards-client", file: "src/adapters/hand-cards-client.js", name: "createHandCardsClient" },
   { id: "hand-cards", file: "src/features/hand-cards.js", name: "createHandCardsModule" },

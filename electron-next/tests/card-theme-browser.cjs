@@ -10,6 +10,7 @@ const project = path.resolve(__dirname, '..'), repo = path.dirname(project);
 const source = fs.readFileSync(path.join(project, 'resources/daxiaochao.user.js'), 'utf8');
 const clientFactory = require('../src/adapters/card-theme-client').toString();
 const featureFactory = require('../src/features/card-theme').toString();
+const effectFactory = require('../src/features/card-effects').toString();
 const nativeContentMethod = require('./fixtures/card-face-layers-20261021.json').methods.updateNewCardFace.source;
 const table = require('../../doc/彩虹表.js').tables._0x262d;
 const mappings = { ...table.all, ...table.used };
@@ -43,15 +44,21 @@ assert(markup);
 const dialogStart = markup.indexOf('<dialog id="cardThemeDialog"'), dialogEnd = markup.indexOf('</dialog>', dialogStart) + 9;
 const style = markup.match(/<style>([\s\S]*?)<\/style>/)[1];
 const binder = sourceSlice('  function _0x126168(n)', '  function initCardThemePopup()');
+const readLocalFile = sourceSlice('  function _0x198c60(n)', '  function _0x210585(n');
 function fixture() {
   window.logs = [];
   window.assertCheck = (condition, name) => { if (!condition) throw Error(name); window.passed++; };
   window.passed = 0;
   window.config = { cardBackSwitch: true, miaoCardSwitch: false };
   window._0x43fec8 = key => decoded[key];
+  window._0x262d = window._0x43fec8;
   window._0x293ce3 = () => config;
-  window._0x187a8e = () => '';
-  window._0xd4d8c6 = () => 'origin';
+  window.backMode = 'origin'; window.backImage = ''; window.uploadClicks = 0;
+  window._0x187a8e = () => backImage;
+  window._0xd4d8c6 = () => backMode;
+  window._0x73337d = () => { backMode = 'origin'; };
+  window._0x5d598a = async () => { backMode = 'gold'; };
+  window._0x45a0fa = async value => { backImage = value; backMode = 'custom'; };
   window._0x41f89e = 'origin'; window._0x47b923 = 'gold';
   window._0x19e0b1 = () => config.cardBackSwitch;
   window._0x5db4b9 = () => cardThemeFeature.getMode() === 'miao';
@@ -136,17 +143,20 @@ function fixture() {
     getRegisteredUis: () => views, log: (...args) => logs.push(args) });
   window.cardThemeFeature = makeFeature({ window, document, storage: localStorage, client, getConfig: () => config,
     setMiaoEnabled: async () => views.forEach(ui => ui.UpdateCardFace()), log: (...args) => logs.push(args) });
+  window.cardEffectsFeature = makeEffects({ window, document, storage: localStorage, client,
+    getEngine: () => engine, log: (...args) => logs.push(args) });
 }
 async function runChecks() {
   try {
     cardThemeFeature.start();
+    cardEffectsFeature.start();
     const dialog = document.getElementById('cardThemeDialog'); dialog.show();
     _0x126168(dialog); _0x126168(dialog);
     assertCheck(document.querySelectorAll('#tarotCardCell').length === 1, 'idempotent dialog mount');
-    assertCheck(dialog.querySelectorAll('[role=radio]').length === 3, 'three real exclusive choices');
+    assertCheck(dialog.querySelectorAll('#cardFaceOptions [role=radio]').length === 3, 'three real exclusive face choices');
     document.getElementById('tarotCardUseBtn').click(); await cardThemeFeature.sync();
     assertCheck(cardThemeFeature.getMode() === 'tarot', 'tarot button selects theme');
-    assertCheck(dialog.querySelectorAll('[role=radio][aria-checked=true]').length === 1, 'single selected option');
+    assertCheck(dialog.querySelectorAll('#cardFaceOptions [role=radio][aria-checked=true]').length === 1, 'single selected face option');
     assertCheck(views[0].bmpFace.texture.image.src === assetData['faces/Shan_heart.png'].dataUrl, 'real heart PNG decoded');
     assertCheck(views[1].bmpFace.texture.image.src === assetData['faces/Shan_diamond.png'].dataUrl, 'real diamond PNG decoded');
     assertCheck(views[2].bmpFace.texture.image.src === assetData['faces/HanBingJian_spade.png'].dataUrl, 'real weapon PNG decoded');
@@ -171,6 +181,38 @@ async function runChecks() {
     const bounds = [...dialog.querySelectorAll('[role=radio]')].map(node => node.getBoundingClientRect());
     assertCheck(bounds.every(rect => rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth), 'all three controls fit');
     assertCheck(document.getElementById('cardBackUseGoldBtn') != null, 'card back controls preserved');
+    assertCheck([...dialog.querySelectorAll('.cardback-title')].map(n=>n.textContent).join(',')==='卡面,卡背,特效', 'three requested category rows');
+    assertCheck(dialog.querySelectorAll('[role=radiogroup]').length===3, 'independent option groups');
+    const rows=['cardFaceOptions','cardBackOptions','cardEffectOptions'].map(id=>document.getElementById(id));
+    assertCheck(rows.every(row=>{const s=getComputedStyle(row);return s.display==='flex'&&s.flexWrap==='nowrap'&&s.overflowX==='auto';}), 'all rows are horizontal scrolling lists');
+    const backCells=[...rows[1].children];
+    assertCheck(backCells.length===3&&backCells[2].id==='cardBackCustomCell'&&backCells.every(cell=>Math.abs(cell.getBoundingClientRect().top-backCells[0].getBoundingClientRect().top)<1), 'custom back sits in the same row as original and gold');
+    assertCheck([...rows[2].querySelectorAll('.cardback-preview-label')].map(n=>n.textContent).join(',')==='无,冥将', 'two effect tiles use requested labels');
+    assertCheck([...rows[2].querySelectorAll('.cardeffect-preview')].every(n=>{const s=getComputedStyle(n);return s.display==='flex'&&s.alignItems==='center'&&s.justifyContent==='center';}),'effect preview examples are centered');
+    document.getElementById('xcCardEffectMingBtn').click();
+    assertCheck(cardEffectsFeature.status().mode==='ming-domain'&&cardThemeFeature.getMode()==='tarot', 'effect selection preserves the face theme');
+    const total=config.cardBackSwitch;
+    document.getElementById('cardBackUseGoldBtn').click();await Promise.resolve();
+    assertCheck(backMode==='gold'&&cardEffectsFeature.status().mode==='ming-domain'&&config.cardBackSwitch===total, 'gold back retains effect and total switch');
+    const input=document.getElementById('cardBackLocalFileInput');input.click=()=>uploadClicks++;
+    document.getElementById('cardBackUploadLocalBtn').click();assertCheck(uploadClicks===1,'custom upload button still reaches file input');
+    const raw=atob(originalPngs.Shan_png.split(',')[1]),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0)),transfer=new DataTransfer();
+    transfer.items.add(new File([bytes],'custom.png',{type:'image/png'}));input.files=transfer.files;input.dispatchEvent(new Event('change'));
+    for(let i=0;i<40&&!backImage;i++)await new Promise(r=>setTimeout(r,10));
+    assertCheck(backMode==='custom'&&backImage===originalPngs.Shan_png,'native FileReader import retains custom image');
+    document.getElementById('cardBackUseCustomBtn').click();await Promise.resolve();
+    assertCheck(document.getElementById('cardBackUseCustomBtn').getAttribute('aria-checked')==='true','custom selection updates its own group');
+    document.getElementById('xcCardEffectNoneBtn').click();
+    assertCheck(cardEffectsFeature.status().mode==='none'&&backMode==='custom'&&cardThemeFeature.getMode()==='tarot','none effect preserves custom back and face');
+    const originalWidth=dialog.style.width;dialog.style.width='330px';
+    for(const row of rows){
+      const extras=Array.from({length:4},()=>{const cell=document.createElement('div');cell.className='cardback-preview-cell';cell.textContent='扩展';row.appendChild(cell);return cell;});
+      const top=row.children[0].getBoundingClientRect().top;
+      assertCheck([...row.children].every(n=>Math.abs(n.getBoundingClientRect().top-top)<1)&&row.scrollWidth>row.clientWidth,'extra options stay on one horizontal line in '+row.id);
+      row.scrollLeft=row.scrollWidth;assertCheck(row.scrollLeft>0,'horizontal scroll reaches extra options in '+row.id);
+      extras.forEach(n=>n.remove());row.scrollLeft=0;
+    }
+    dialog.style.width=originalWidth;
     await Promise.all([...document.images].map(image => image.decode().catch(() => {})));
     document.getElementById('result').textContent = 'PASS ' + passed + ' real DOM / PNG checks';
   } catch (error) { document.getElementById('result').textContent = 'FAIL ' + error.stack; }
@@ -178,7 +220,6 @@ async function runChecks() {
 const html = '<!doctype html><meta charset="utf-8"><style>' + style +
   'html,body{margin:0;background:#171922;color:#f2de9c;font:14px Arial;overflow:auto}h1{font:22px Arial;text-align:center;margin:24px}' +
   '#cardThemeDialog{position:relative!important;left:auto!important;top:auto!important;transform:none!important;margin:16px auto;width:620px;max-height:none}' +
-  '#cardThemeDialog .cardback-config>.cardback-title:nth-of-type(3),#cardThemeDialog .cardback-config>.cardback-preview-grid:nth-of-type(4){display:none}' +
   '#cards{display:flex;gap:18px;justify-content:center;margin:26px auto}.sample{width:186px}.front{position:relative;width:186px;height:260px}' +
   '.xc-test-face{position:absolute;inset:0}.xc-test-face img{width:100%;height:100%}.xc-test-rank,.xc-test-suit{position:absolute;width:38px;height:34px;left:8px;font:32px/34px Georgia;text-align:center}' +
   '.xc-test-rank{top:8px}.xc-test-suit{top:38px}.xc-test-rank img,.xc-test-suit img{width:100%;height:100%}.sample-label{text-align:center;margin-top:12px;font-size:12px}' +
@@ -186,12 +227,12 @@ const html = '<!doctype html><meta charset="utf-8"><style>' + style +
   '.xc-test-native-name{position:absolute;left:45px;top:0;width:141px;height:100px;overflow:hidden}.xc-test-native-name img{position:absolute;left:-45px;top:0;width:186px;height:260px}' +
   '.xc-test-native-bg,.xc-test-native-type,.xc-test-native-desc{position:absolute;bottom:4px;left:4px}' +
   '#result{text-align:center;font-size:13px;color:#b4c6a8}.note{text-align:center;color:#a9a4a0;font-size:13px}</style>' +
-  '<h1>塔罗卡面 · 本地分层预览</h1><p class="note">设置面板与PNG加载实测；下方为模拟牌UI，非游戏截图。</p>' +
+  '<h1>卡牌设置 · 卡面 / 卡背 / 特效</h1><p class="note">实际面板与PNG加载验证；下方为模拟牌UI。</p>' +
   '<input id="cardBackThemeSwitch" type="checkbox" hidden>' + markup.slice(dialogStart, dialogEnd) +
   '<div id="cards"></div><pre id="result">PENDING</pre><script>const decoded=' + JSON.stringify(mappings) +
   ';const nativeContentSource=' + JSON.stringify(nativeContentMethod) +
   ';const assetData=' + JSON.stringify(assets) + ';const originalPngs=' + JSON.stringify(originals) +
-  ';const makeClient=' + clientFactory + ';const makeFeature=' + featureFactory + ';(' + fixture + ')();' + binder +
+  ';const makeClient=' + clientFactory + ';const makeFeature=' + featureFactory + ';const makeEffects=' + effectFactory + ';(' + fixture + ')();' + readLocalFile + binder +
   'window.addEventListener("load",' + runChecks + ');</script>';
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'xc-tarot-preview-'));
 const screenshot = path.join(profile, 'tarot-phase1.png');
@@ -204,7 +245,7 @@ const server = http.createServer((_request, response) => {
 });
 server.listen(0, '127.0.0.1', () => {
   const browser = spawn(browserPath, ['--headless', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-    '--disable-background-networking', '--window-size=1050,1000', '--dump-dom', '--virtual-time-budget=5000',
+    '--disable-background-networking', '--window-size=1050,1450', '--dump-dom', '--virtual-time-budget=5000',
     '--screenshot=' + screenshot, '--user-data-dir=' + profile, 'http://127.0.0.1:' + server.address().port], { windowsHide: true });
   let output = '', diagnostics = '';
   browser.stdout.on('data', data => { output += data; }); browser.stderr.on('data', data => { diagnostics += data; });

@@ -23,6 +23,24 @@
 
 本文只针对 **OL**。
 
+## 八人匹配复用PVE明身份定向核查（2026-12-07，仅调查）
+
+- 复用并核实存在的 `tmp/skinpack-audit-20261207/main.js`及相邻 `sources.json`，普通ES6明文SHA256为 `3f500f1a21c4f7c91a16ff550f05cd141bf800076fdc16b3337e49dde73b1ce9`；无新下载、配置AES解密或WASM `_w`核验。当前工程与实际Roaming脚本的 `figureOut`功能块一致。
+- `J3.IsChooseFigure`按RandMode的5..7判断；`qOt.datum`枚举等待座位键，`TableWaitingSeatInfo/Jg`及 `GsCModifyUserseatNtf/108003`的座位Infos不提供全员Figure。小抄PVE按ClientId顺序补固定身份，不能把它当匹配局的真实身份来源；可复用原生图标刷新，不能只移除门槛套固定表。原生另有 `MODEL_EIGHT_PEOPLE=156`和 `MODEL_MATCH_EIGHT_PEOPLE=174`，不要仅靠近似名称互换模式ID。
+- `MsgGameShowFigure/108021 -> seat.SetFigure`的 `TYPE_ASSIGN_HIDE=8`及关键帧 `figure_show`路径允许保留模型值而不发UI刷新；是否给当前匹配玩家下发其他人的非零身份，尚无现场消息证据。7项离线方法核对和旧专项提取锚点失配记录在 `tmp/eight-match-pve-identity-20261207/`；没有当前账号/游戏内验收，未改运行代码或部署。详细入口、风险、只读验收字段及回归边界见[架构表“八人场PVE自动显示身份链路”](代码架构表.md#八人场-pve-自动显示身份链路)及 `manualLookupNotes.eightPlayerPveFigureOut`。
+
+检索：八人匹配复用PVE、明身份、RandMode、IsChooseFigure、choose-figure-off、TYPE_ASSIGN_HIDE、figure_show、MsgGameShowFigure、108021。
+
+## 皮肤包购买定向核查（2026-12-07）
+
+- UTC `2026-12-07T06:53:30`定向重新获取普通`sgsGame_a.sgs`、`res/config/Config.sgs`、`res/config/h5_global_conf.sgs`；原包SHA256依次为`45aa91dbc1dcb74567ddf423077ce6f8c753288f9ac2e91645007e9ad6d81982`、`d47b8c821ea7f2c951855913779bb3e6737bfc4a50808831ab7ba15a1f63113e`、`c88db3f8e4155ce5a618b50c123c82dfcd895e8a6e4ae8c595466b8994beda1d`，均与下节12月5日快照一致。主程序ZIP明文SHA256仍为`3f500f1a21c4f7c91a16ff550f05cd141bf800076fdc16b3337e49dde73b1ce9`；普通AES-CFB重置IV后145/145配置及global解码通过，无新增`_w`结论。
+- 已核实保存`tmp/skinpack-audit-20261207/{sources.json,decode-results.json,main.js,skinpack-goods.json,references.json,verification.json}`及原包/JSON/原生类摘录。额外读取普通`res/default.res.json`并保存来源哈希：本次无config_group/list1-7资源登记，普通配置组仍为逐文件条目；主程序其它分组加载分支不据此认定已覆盖。Windows类文件名大小写不区分，`xss/xSs`使用`native-NormalShopBuyWindow.js/native-GiftPackShopBuyWindow.js`分别保存，不以仅大小写不同的路径区分原生类。
+- 稳定链为`Common.NewSkinDropId=1911701 -> zFt.OnBuyClick/sendBuyItem -> TMt.it -> 20802/20803 -> SHOP_BUY_ITEM -> OpenBag`；旧三档商店类存在而未找到现行开窗调用。普通/精致/豪华礼包为1911701/1911801/1911901，价格500/1500/2500；后两项静态销售期已过，三者shopvisual=1仍可经通用Buy到原生礼包窗口候选，不能宣称服务端可成交。详细入口、基础包与活动同名项区分、15项面板隔离检查和6项配置/源码验证见[架构表“皮肤包购买链路与面板入口”](代码架构表.md)。用户追加实施后已替换月光宝盒入口，仅由原生窗口确认购买；本次没有登录/真实购买/开包请求。
+
+检索：皮肤包购买、1911701、1911801、1911901、GiftPackShopBuyWindow、NewSkinDropId、普通配置、xss/xSs大小写文件名、月光宝盒购买移除。
+
+同日后续UI调整：用户要求取消皮肤包选择列表，当前`buySkinPack -> openSkinPackPurchaseWindow() -> Buy(1911701,2)`直接打开普通礼包购买窗口。未新增下载/配置调查；前述三档开窗分析仍保留为原生证据，当前按钮只提供普通档。直开8项隔离验证及实际部署记录集中见架构表同名节。
+
 ## 月光宝盒 / 超链接与购买渠道定向核查（2026-12-05，仅调查）
 
 - 北京时间19:25重新获取普通ES6 `https://web.sanguosha.com/220/h5_2/sgsGame_a.sgs`（ZIP 5,664,731字节，SHA256 `45aa91dbc1dcb74567ddf423077ce6f8c753288f9ac2e91645007e9ad6d81982`，同名ZIP明文SHA256 `3f500f1a21c4f7c91a16ff550f05cd141bf800076fdc16b3337e49dde73b1ce9`）、普通`res/config/Config.sgs`（4,589,878字节，SHA256 `d47b8c821ea7f2c951855913779bb3e6737bfc4a50808831ab7ba15a1f63113e`）及普通`res/config/h5_global_conf.sgs`（96,339字节，SHA256 `c88db3f8e4155ce5a618b50c123c82dfcd895e8a6e4ae8c595466b8994beda1d`）。Config外层ZIP，145个内部配置使用本文现有AES-128-CFB参数重置IV后gzip/JSON全通过，global为直接AES/gzip；未调查或扩大`_w`完成范围。
@@ -119,6 +137,10 @@
 十周年动态适配补核（2026-11-21）：旧缓存Config.sgs中的GameItemConfig.sgs已复用相同十周年resc/CtrUtil解密，32062条ItemConf；原生包装器及重复解密字节一致。物品RelationSkinItemID明确连接静态/动态，不能用BigResource或ID算术替代。马云騄744001的beijing/daiji/chuchang三个SK及匹配PNG定向GET有效；本机Electron10.4.5+11-16保存的OL core/ani已实际解析/绘制，隔离页连续帧变化与清理回静态通过。首阶段103个SK候选接同名选肤和本人背景/角色待机，非全690动态/动作/语音兼容；源码职责、验收和同步见[迁移报告第17节](十周年皮肤迁移到OL本地链路可行性报告.md#17-十周年sk动态待机接入2026-11-21版本不变)。新解密证据tmp/ten-year-userscript-audit-20261120/decode-dynamic-result.json，资源哈希dynamic-probe/sources.json；未更新OL普通AES方法或宣称当前游戏内实测。
 
 十周年独立分支进度（2026-11-21，仅调查）：沿用户提供的`lkfun.github.io/script/daxiaochao.user.js`的`Es -> GeneralSkinInfoConfig.sgs -> SkinConf`入口，新定向取得官方`/10/pc/libs/min/laya.sgs`（526386字节，SHA256`7430decb6adc1313d120a24086150027177f743f197ea72c5f6b04e903e237a8`），确认`CtrUtil`实际位于包内`laya.core.min.js`末尾。复用11-18缓存resc和配置/主程序，4份配置解密、gzip、JSON和原生封装一致性通过；已取得5435条SkinConf、80套皮肤、动作/语音配置及武将表，主程序解后为ZIP。产物在`tmp/ten-year-userscript-audit-20261120/`，详情/哈希/可复核步骤见[十周年皮肤读取调查](十周年皮肤读取调查.md)最新节。不是使用本文普通AES Key/IV，也不表示下文OL `_w`分支、完整资源归档或游戏内效果已通过；没有运行代码改动或部署。
+
+十周年冥赵云与卡牌特效迁移补核（2026-12-12，仅分析）：新定向获取十周年官方Config/主程序/version，沿既有resc/CtrUtil解出7份相关配置；重新取得的resc及core与旧证据一致。2779条Character中命中2561/冥赵云，皮肤1256101/6256101/8256101；`SkinColorful`另存8行默认/雷/火/冰形态。领域牌效为`CardUIContainer.IsInDomain -> NormalCardUi.PlayDomainEffect`，共用`ming_shoupai_frames.png`50帧180×180及Spine4.0.56骨骼，不是每种牌的插画替换。四形态maxBig/seat、领域完整四文件和8256101受伤/阵亡三件套已定向GET保存；部分文件未列在version仍可取得，未下载全量资源。另取当前OL普通ES6主程序/引擎，真实切帧方法用180×180得50帧，旧固定140×160错切；官方OL Spine4内核对领域/受伤/阵亡/一份待机完成解析与动画状态更新，纹理对象仅提供atlas尺寸、未GPU绘制或游戏内验证。原包时间/哈希、解密结果、完整名/形态索引、原生入口/清理、OL接入职责及未完成分支见[冥赵云卡面与OL特效迁移分析](十周年冥赵云卡面与OL特效迁移分析.md)，产物`tmp/ten-year-mingzhaoyun-20261212/`。未处理OL_w、账号接口、代码/版本、部署、注入或asar，不改变全量归档结论。检索：冥赵云、SkinColorful、ming_shoupai、SpliceTexure、卡牌特效迁移OL。
+
+后续实施补记（2026-12-12）：已完成专项报告M01～M11，原始50帧PNG经独立card-effects模块和read-card-effect-asset接入本人普通手牌、默认关闭；完整OL原生卡UI/真实引擎联合绘制、隔离Electron10读取与打包安装通过，已同步实际Roaming环境，版本1.0.23保持。原文“仅分析”指此前调查阶段；当前入口、状态归属、清理/回退、部署证据集中见架构表“冥将卡牌特效迁移到OL”与专项报告第10节，M12真实游戏验收待完成。猫猫回归另定向取既有脚本所用官方cardMiaoMiaoBei.atlas/PNG，仅作隔离绘制输入，来源哈希在execution/M09-inputs/sources.json，不加入发布载荷；不扩大OL_w解包结论。
 
 ## 武将评分 / 强度评分定向核查（2026-11-19，仅调查）
 
