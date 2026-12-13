@@ -23,6 +23,17 @@
 
 本文只针对 **OL**。
 
+## 个性设置气泡 / 本地显示定向核查（2026-12-13，仅调查）
+
+- 后续开发按[本地气泡开发任务列表](本地气泡开发任务列表.md)的T01～T12依次实施与回写；当前仅建档，未开始代码处理，原生分析证据与未验证边界仍见本节及架构表。
+- UTC `2026-12-13T13:31:22`重新获取普通`sgsGame_a.sgs`与`res/config/Config.sgs`，原包SHA256分别为`d17d93aef1bda057b1f763e22767e25f02afa07ab7e44c9dcab1f749bf68b72c`、`96ca7672e0ad4b9d9625069ab8afdac0cab468d34d89d3f5c022f25c4fc7a2cd`；主程序ZIP内同名明文SHA256为`2f07f98afe79ad6a1b41bf73ae2ab40ecfa0591733b1ef47e5f08d0ed5938b65`。已核实保存`tmp/bubble-audit-20261213/{sources.json,main.js,Config.sgs,sgsGame_a.sgs}`及原生类摘录。普通AES-CFB每文件重置IV后定向解码`sys_appearance/sys_gs_dbs_fs_goodsbaseinfo/sys_h5_text`，只核查3表，不声称全量配置解包或扩展`_w`覆盖。
+- `PaopaoShow`110行/58个展示ID，经原生TypeID7门槛和素材去重为56款；月卡/周卡为TypeID4不纳入。原生未拥有预览直接读取商品基础信息；局内`Qgs.ShowChatBubleView -> kN.EasyChatMag/ZM.SetBackGround`按消息`GoodsBaseID`绘制，不再检查持有，因此支持本地显示方案。正式使用仍经背包实例与`20811/20812`，客户端显示可行不代表账号获得或他人可见；完整入口、拟议模块职责/生命周期和回归边界见[架构表“个性设置气泡 / 本地气泡可行性”](代码架构表.md)。
+- 定向获取10个公开气泡PNG/SK均HTTP200；索引`tmp/bubble-audit-20261213/asset-sources.json`保存URL/UTC/哈希，原文件在同目录`assets/bubble/`。两份黄天魔临SK为`LAYAANIMATION:1.7.0`，未实跑动态或全量资源验证。`verification.json`记录10项原生方法隔离调用/配置/入口核查通过，使用请求0；未改小抄/游戏代码、版本或同步环境，未游戏内实测。
+- 用户随后指定按本地皮肤链路分析：有效自有项正常直发，未拥有项保留本地显示、出站成套回传上一个真实有效自有项。复用同份已存主程序核对`SendUsingGoods -> Hm/CcUserUsingGoodsReq/20811`的GoodsBaseID/GoodsID/Parm三元组，`userUsingGoodRep/20812`与真实`userGoodsAttribNtfRep/20817`使用位更新，以及`xm.sendUsePotocol`直发旁路。摘录在`request-native-methods.json`，5项原生方法隔离检查在`request-fallback-evidence.json`；无新下载、解密或服务器请求，没有实现拦截器。仅换商品ID会残留未拥有素材参数，0商品直接return；不能照抄皮肤默认0或通过改写背包属性回包伪造持有。
+- 当前拟议状态归属、切回已使用自有项、确认中快切、无有效回退项、聊天字段保持原生、生命周期及验收表集中见架构表本节下“按本地皮肤链路分流 / 回传上一个已拥有气泡”。重复使用已装备实例的服务端结果/副作用仍待游戏内核验；本轮只补Markdown与调查证据，运行代码、版本与实际加载环境未改。
+
+检索：个性设置、气泡、本地气泡、上一个已拥有、已拥有直发、成套回传、GoodsID、Parm、20811、20812、20817、sendUsePotocol、PaopaoShow、DialogueBubbleView、GoodsBaseID、SetBackGround、56款、9151、普通AES-CFB。
+
 ## 八人匹配复用PVE明身份定向核查（2026-12-07，仅调查）
 
 - 复用并核实存在的 `tmp/skinpack-audit-20261207/main.js`及相邻 `sources.json`，普通ES6明文SHA256为 `3f500f1a21c4f7c91a16ff550f05cd141bf800076fdc16b3337e49dde73b1ce9`；无新下载、配置AES解密或WASM `_w`核验。当前工程与实际Roaming脚本的 `figureOut`功能块一致。
