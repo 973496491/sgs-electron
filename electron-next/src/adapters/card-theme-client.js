@@ -7,6 +7,7 @@ module.exports = function createCardThemeClient({ window, getLaya, getEngine, ge
   let installTimer = null, attempts = 0;
   let bridgeBootstrap = null;
   let effectBootstrap = null;
+  let faceThemeBootstrap = null;
   function cardOf(ui) { return ui && (ui.Card || ui.theCard); }
   function listUis() {
     try { return getRegisteredUis().filter(ui => ui && !ui.destroyed); } catch (_) { return []; }
@@ -49,8 +50,9 @@ module.exports = function createCardThemeClient({ window, getLaya, getEngine, ge
     return null;
   }
   function getFaceContentLayers(ui) {
-    if (!ui || !ui.isNewCardUI || typeof ui.updateNewCardFace !== 'function') return [];
-    // Current native normal cards render these above bmpFace; borders, tags and functional overlays stay native.
+    if (!ui) return [];
+    // Pool/legacy-face transitions can retain these nodes after isNewCardUI becomes false.
+    // A complete themed face owns the actual content nodes in either mode, never the mode flag.
     return ['bmpFace2', 'bmpNormalName', 'bmpNameBg', 'bmpName', 'bmpCardType', 'bmpSmallDesc']
       .map(key => ({ key, node: ui[key] })).filter(item => item.node && typeof item.node.visible === 'boolean');
   }
@@ -106,6 +108,7 @@ module.exports = function createCardThemeClient({ window, getLaya, getEngine, ge
     wrap(normalPrototype, 'SetCardFace', callbacks.beforeFace, callbacks.afterFace);
     wrap(normalPrototype, 'updateNewCardFace', callbacks.beforeContentUpdate, callbacks.afterContentUpdate);
     wrap(normalPrototype, 'resetNewCardFace', callbacks.beforeContentReset, null);
+    wrap(normalPrototype, 'SetOldCardFace', callbacks.beforeContentReset, callbacks.afterContentUpdate);
     wrap(normalPrototype, 'Draw', null, callbacks.afterDraw);
     for (const name of ['layout', 'SetActualSize']) wrap(normalPrototype, name, null, callbacks.afterLayout);
     for (const name of ['visible', 'Gray']) observeProperty(name);
@@ -260,6 +263,30 @@ module.exports = function createCardThemeClient({ window, getLaya, getEngine, ge
       return invoke();
     }
   }
+  async function readThemeAsset(themeId, file) {
+    if (themeId === 'tarot') return readAsset(file);
+    if (themeId !== 'ggbond') return { ok: false, code: 'invalid-asset' };
+    const api = window.daxiaochaoElectron, ipc = window.electron && window.electron.ipcRenderer;
+    const invoke = api && typeof api.readCardFaceThemeAsset === 'function' ? () => api.readCardFaceThemeAsset(themeId, file) :
+      ipc && typeof ipc.invoke === 'function' ? () => ipc.invoke('read-card-face-theme-asset', themeId, file) : null;
+    if (!invoke) return { ok: false, code: 'host-unavailable' };
+    try { return await invoke(); }
+    catch (error) {
+      if (!/No handler registered for ['"]read-card-face-theme-asset['"]/.test(String(error && error.message || error))) throw error;
+      if (!faceThemeBootstrap) faceThemeBootstrap = Promise.resolve().then(() => {
+        try {
+          const remote = window.electron && window.electron.remote;
+          if (!remote || !remote.app || typeof remote.require !== 'function') return false;
+          const path = remote.require('path');
+          const runtime = remote.require(path.join(remote.app.getPath('userData'), 'modules/runtime/card-face-theme-assets.js'));
+          const result = runtime.bootstrapCardFaceThemeAssets();
+          return !!(result && result.ok);
+        } catch (_) { return false; }
+      });
+      if (!(await faceThemeBootstrap)) return { ok: false, code: 'host-unavailable' };
+      return invoke();
+    }
+  }
   function releaseTexture(texture, dataUrl) {
     try { if (texture && !texture.destroyed) texture.destroy(false); } catch (_) {}
     try { if (dataUrl) getEngine().loader.clearRes(dataUrl); } catch (_) {}
@@ -357,7 +384,7 @@ module.exports = function createCardThemeClient({ window, getLaya, getEngine, ge
   }
   return { cardOf, listUis, describe, specialFaceReason, getFaceContentLayers,
     getEffectContext, describeEffectTarget, loadEffectSheet, createEffectNode, attachEffectNode, layoutEffectNode, detachEffectNode,
-    readEffectAsset,
+    readEffectAsset, readThemeAsset,
     subscribe, start, isReady: () => enabled, cancelLoads,
     install, dispose, readAsset, makeTexture, releaseTexture };
 };

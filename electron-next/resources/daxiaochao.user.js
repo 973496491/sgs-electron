@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         三国杀打小抄
 // @namespace    https://xxxxxxxxxxxxxx/scripts/448004
-// @version      1.0.23
+// @version      1.0.25
 // @author       小麦 孤独尊
 // @description  打小抄支持网页版和微端，微端文件请加群 830137048
 // @icon         https://xxxxxxxxxxxx/bfs/new_dyn/17ec41a0ca79633b77399065ab80da3f2138912.png
@@ -27,7 +27,7 @@
   "use strict";
 
   // Synchronized from electron-next/version.json by npm run build:userscript.
-  const XIAOCHAO_VERSION = "1.0.23";
+  const XIAOCHAO_VERSION = "1.0.25";
 
   // Hand off once to the installed main-process module; navigation leaves no renderer callbacks behind.
   function bootstrapLocalReleaseUpdates() {
@@ -15864,6 +15864,7 @@
     let installTimer = null, attempts = 0;
     let bridgeBootstrap = null;
     let effectBootstrap = null;
+    let faceThemeBootstrap = null;
     function cardOf(ui) { return ui && (ui.Card || ui.theCard); }
     function listUis() {
       try { return getRegisteredUis().filter(ui => ui && !ui.destroyed); } catch (_) { return []; }
@@ -15906,8 +15907,9 @@
       return null;
     }
     function getFaceContentLayers(ui) {
-      if (!ui || !ui.isNewCardUI || typeof ui.updateNewCardFace !== 'function') return [];
-      // Current native normal cards render these above bmpFace; borders, tags and functional overlays stay native.
+      if (!ui) return [];
+      // Pool/legacy-face transitions can retain these nodes after isNewCardUI becomes false.
+      // A complete themed face owns the actual content nodes in either mode, never the mode flag.
       return ['bmpFace2', 'bmpNormalName', 'bmpNameBg', 'bmpName', 'bmpCardType', 'bmpSmallDesc']
         .map(key => ({ key, node: ui[key] })).filter(item => item.node && typeof item.node.visible === 'boolean');
     }
@@ -15963,6 +15965,7 @@
       wrap(normalPrototype, 'SetCardFace', callbacks.beforeFace, callbacks.afterFace);
       wrap(normalPrototype, 'updateNewCardFace', callbacks.beforeContentUpdate, callbacks.afterContentUpdate);
       wrap(normalPrototype, 'resetNewCardFace', callbacks.beforeContentReset, null);
+      wrap(normalPrototype, 'SetOldCardFace', callbacks.beforeContentReset, callbacks.afterContentUpdate);
       wrap(normalPrototype, 'Draw', null, callbacks.afterDraw);
       for (const name of ['layout', 'SetActualSize']) wrap(normalPrototype, name, null, callbacks.afterLayout);
       for (const name of ['visible', 'Gray']) observeProperty(name);
@@ -16117,6 +16120,30 @@
         return invoke();
       }
     }
+    async function readThemeAsset(themeId, file) {
+      if (themeId === 'tarot') return readAsset(file);
+      if (themeId !== 'ggbond') return { ok: false, code: 'invalid-asset' };
+      const api = window.daxiaochaoElectron, ipc = window.electron && window.electron.ipcRenderer;
+      const invoke = api && typeof api.readCardFaceThemeAsset === 'function' ? () => api.readCardFaceThemeAsset(themeId, file) :
+        ipc && typeof ipc.invoke === 'function' ? () => ipc.invoke('read-card-face-theme-asset', themeId, file) : null;
+      if (!invoke) return { ok: false, code: 'host-unavailable' };
+      try { return await invoke(); }
+      catch (error) {
+        if (!/No handler registered for ['"]read-card-face-theme-asset['"]/.test(String(error && error.message || error))) throw error;
+        if (!faceThemeBootstrap) faceThemeBootstrap = Promise.resolve().then(() => {
+          try {
+            const remote = window.electron && window.electron.remote;
+            if (!remote || !remote.app || typeof remote.require !== 'function') return false;
+            const path = remote.require('path');
+            const runtime = remote.require(path.join(remote.app.getPath('userData'), 'modules/runtime/card-face-theme-assets.js'));
+            const result = runtime.bootstrapCardFaceThemeAssets();
+            return !!(result && result.ok);
+          } catch (_) { return false; }
+        });
+        if (!(await faceThemeBootstrap)) return { ok: false, code: 'host-unavailable' };
+        return invoke();
+      }
+    }
     function releaseTexture(texture, dataUrl) {
       try { if (texture && !texture.destroyed) texture.destroy(false); } catch (_) {}
       try { if (dataUrl) getEngine().loader.clearRes(dataUrl); } catch (_) {}
@@ -16214,7 +16241,7 @@
     }
     return { cardOf, listUis, describe, specialFaceReason, getFaceContentLayers,
       getEffectContext, describeEffectTarget, loadEffectSheet, createEffectNode, attachEffectNode, layoutEffectNode, detachEffectNode,
-      readEffectAsset,
+      readEffectAsset, readThemeAsset,
       subscribe, start, isReady: () => enabled, cancelLoads,
       install, dispose, readAsset, makeTexture, releaseTexture };
   };
@@ -16224,9 +16251,14 @@
   const createCardThemeFeature = function createCardThemeFeature({ window, document, storage, client,
     getConfig, setMiaoEnabled, log = () => {} }) {
     const preferenceKey = 'xcCardFaceTheme';
-    const modes = ['original', 'miao', 'tarot'];
+    const modes = ['original', 'miao', 'tarot', 'ggbond'];
+    const themeLabels = { tarot: '塔罗', ggbond: '猪猪侠' };
+    const isCustom = mode => Object.prototype.hasOwnProperty.call(themeLabels, mode);
+    const manifests = new Map(), manifestJobs = new Map();
+    const readyThemes = new Set(), statuses = new Map(), failureReasons = new Map();
+    let selectionRequest = 0;
     let selected = null, active = false, rendering = false, lifetime = 0, transition = 0;
-    let manifest = null, manifestJob = null, unsubscribe = null, mounted = null;
+    let unsubscribe = null, mounted = null;
     const assets = new Map(), owned = new Map();
     let temporary = new WeakMap();
     let specialTrace = new WeakMap();
@@ -16247,7 +16279,8 @@
     }
     function getMode() {
       const config = getConfig();
-      return config && config.cardBackSwitch ? readSelection() : 'original';
+      const mode = config && config.cardBackSwitch ? readSelection() : 'original';
+      return isCustom(mode) && !readyThemes.has(mode) ? 'original' : mode;
     }
     function restoreContentLayer(ui, layer) {
       if (ui[layer.key] === layer.node && !layer.node.destroyed && layer.node.visible === false)
@@ -16269,19 +16302,22 @@
       owned.delete(ui);
     }
     function restoreAll() { for (const ui of [...owned.keys()]) restoreUi(ui); }
-    function cached(path) {
-      const entry = path && assets.get(path);
+    function assetKey(themeId, path, size) { return themeId + '|' + path + '|' + size.join('x'); }
+    function cached(path, themeId = getMode()) {
+      const size = path && path.startsWith('faces/') ? [93, 130] : [19, 17];
+      const entry = path && assets.get(assetKey(themeId, path, size));
       return entry && entry.texture && !entry.texture.destroyed ? entry.texture : null;
     }
     function apply(ui) {
-      if (!active || !rendering || getMode() !== 'tarot' || !manifest) return restoreUi(ui);
+      const themeId = getMode(), manifest = manifests.get(themeId);
+      if (!active || !rendering || !isCustom(themeId) || !manifest) return restoreUi(ui);
       if (nativeFaceOverride.has(ui) && nativeFaceOverride.get(ui) === client.cardOf(ui)) return restoreUi(ui);
       const state = client.describe(ui, temporary.get(ui));
       if (!state) return restoreUi(ui);
       const variants = manifest.faces[state.key];
       const facePath = variants && variants[String(state.flower)];
       // Only declared resource/suit pairs use the theme. Each layer falls back independently.
-      if (!facePath) return restoreUi(ui);
+      if (!facePath || themeId === 'ggbond' && !cached(facePath)) return restoreUi(ui);
       const previous = owned.get(ui);
       const layers = [];
       const replace = (node, path) => {
@@ -16341,6 +16377,7 @@
       },
       afterTemporary: apply,
       afterDraw: apply,
+      afterLayout(ui) { if (owned.has(ui)) apply(ui); },
       beforeClear(ui) {
         restoreUi(ui); temporary.delete(ui); specialTrace.delete(ui);
         nativeFaceOverride.delete(ui); contentTrace.delete(ui);
@@ -16371,73 +16408,97 @@
       if (!unsubscribe) unsubscribe = client.subscribe(callbacks);
       if (client.start()) refresh();
     }
-    async function ensureManifest() {
-      if (manifest) return manifest;
-      if (manifestJob) return manifestJob;
+    function readThemeAsset(themeId, file) {
+      return themeId === 'tarot' ? client.readAsset(file) :
+        typeof client.readThemeAsset === 'function' ? client.readThemeAsset(themeId, file) :
+          Promise.resolve({ ok: false, code: 'host-unavailable' });
+    }
+    async function ensureManifest(themeId) {
+      if (manifests.has(themeId)) return manifests.get(themeId);
+      if (manifestJobs.has(themeId)) return manifestJobs.get(themeId);
       const epoch = lifetime;
       const job = (async () => {
         try {
-          const result = await client.readAsset('manifest.json');
-          const value = result && result.manifest;
-          if (!result || !result.ok || !value || value.schemaVersion !== 1 || !value.faces || !value.ranks || !value.suits) {
-            report('本地素材清单不可用，保留原生图层'); return null;
+          const result = await readThemeAsset(themeId, 'manifest.json'), value = result && result.manifest;
+          if (!result || !result.ok || !value || value.schemaVersion !== 1 ||
+              themeId === 'ggbond' && value.id !== themeId ||
+              !value.faces || !value.ranks || !value.suits) {
+            failureReasons.set(themeId, result && result.code || 'invalid-manifest');
+            report(themeLabels[themeId] + '本地素材清单不可用：' + String(result && result.code || 'invalid-manifest')); return null;
           }
           if (!active || epoch !== lifetime) return null;
-          manifest = value;
-          return value;
-        } catch (error) { report('本地素材读取失败，保留原生图层', error); return null; }
+          manifests.set(themeId, value); return value;
+        } catch (error) { failureReasons.set(themeId, 'read-failed'); report(themeLabels[themeId] + '本地素材读取失败', error); return null; }
       })();
-      manifestJob = job;
-      try { return await job; } finally { if (manifestJob === job) manifestJob = null; }
+      manifestJobs.set(themeId, job);
+      try { return await job; } finally { if (manifestJobs.get(themeId) === job) manifestJobs.delete(themeId); }
     }
-    function ensureAsset(path, size) {
+    function ensureAsset(themeId, path, size) {
       if (!path) return Promise.resolve(null);
-      if (assets.has(path)) return assets.get(path).job;
+      const key = assetKey(themeId, path, size);
+      if (assets.has(key)) return assets.get(key).job;
       const epoch = lifetime, entry = { texture: null, dataUrl: null, job: null };
-      assets.set(path, entry);
+      assets.set(key, entry);
       entry.job = (async () => {
         try {
-          const result = await client.readAsset(path);
-          if (!result || !result.ok || !result.dataUrl) { report('缺少素材 ' + path + '，沿用原生图层'); return null; }
+          const result = await readThemeAsset(themeId, path);
+          if (!result || !result.ok || !result.dataUrl) { report(themeLabels[themeId] + '缺少素材 ' + path); return null; }
           if (!active || epoch !== lifetime) return null;
           entry.dataUrl = result.dataUrl;
           const texture = await client.makeTexture(result.dataUrl, size, callbacks);
-          if (!active || epoch !== lifetime) { client.releaseTexture(texture, result.dataUrl); return null; }
-          if (!texture) { report('素材加载失败 ' + path + '，沿用原生图层'); return null; }
-          entry.texture = texture;
-          refresh();
-          updateUI();
-          return texture;
-        } catch (error) { report('素材加载失败 ' + path, error); return null; }
+          if (!active || epoch !== lifetime) { client.releaseTexture(texture, result.dataUrl); entry.dataUrl = null; return null; }
+          if (!texture) { report(themeLabels[themeId] + '素材加载失败 ' + path); return null; }
+          entry.texture = texture; refresh(); updateUI(); return texture;
+        } catch (error) { report(themeLabels[themeId] + '素材加载失败 ' + path, error); return null; }
+        finally { if (!entry.texture && assets.get(key) === entry) assets.delete(key); }
       })();
       return entry.job;
     }
-    async function ensureAssets() {
-      const value = await ensureManifest();
-      if (!value || !active) return;
+    async function ensureAssets(themeId = 'tarot') {
+      const value = await ensureManifest(themeId);
+      if (!value || !active) return false;
       const requests = [];
       for (const variants of Object.values(value.faces))
-        for (const path of Object.values(variants)) requests.push(ensureAsset(path, [93, 130]));
+        for (const path of Object.values(variants)) requests.push(ensureAsset(themeId, path, [93, 130]));
       for (const path of [...Object.values(value.ranks), ...Object.values(value.suits)])
-        requests.push(ensureAsset(path, [19, 17]));
+        requests.push(ensureAsset(themeId, path, [19, 17]));
       await Promise.all(requests);
+      const usable = Object.values(value.faces).some(variants => Object.values(variants).some(path => !!cached(path, themeId))) ||
+        themeId === 'tarot' && [...Object.values(value.ranks), ...Object.values(value.suits)].some(path => !!cached(path, themeId));
+      if (usable) readyThemes.add(themeId);
+      return usable;
     }
     async function sync() {
       if (!active) return false;
-      const operation = ++transition, epoch = lifetime, mode = getMode();
+      const config = getConfig();
+      const operation = ++transition, epoch = lifetime, mode = config && config.cardBackSwitch ? readSelection() : 'original';
       rendering = false;
       restoreAll();
       updateUI();
       try { await setMiaoEnabled(mode === 'miao'); } catch (error) { report('切换原有卡面失败', error); }
       if (!active || operation !== transition || epoch !== lifetime) return false;
-      rendering = mode === 'tarot';
-      if (rendering) await ensureAssets();
+      rendering = isCustom(mode);
+      if (rendering) {
+        statuses.set(mode, 'loading'); updateUI();
+        const usable = await ensureAssets(mode);
+        if (!active || operation !== transition || epoch !== lifetime) return false;
+        statuses.set(mode, usable ? 'ready' : 'failed');
+      }
       if (!active || operation !== transition || epoch !== lifetime) return false;
       refresh(); updateUI();
       return true;
     }
     async function setMode(mode) {
       if (!active || !modes.includes(mode)) return false;
+      const request = ++selectionRequest, epoch = lifetime;
+      if (isCustom(mode)) {
+        statuses.set(mode, 'loading'); updateUI();
+        const usable = await ensureAssets(mode);
+        if (!active || epoch !== lifetime) return false;
+        statuses.set(mode, usable ? 'ready' : 'failed'); updateUI();
+        if (!usable) return false;
+      }
+      if (!active || epoch !== lifetime || request !== selectionRequest) return false;
       readSelection();
       selected = mode;
       try { storage.setItem(preferenceKey, mode); } catch (_) {}
@@ -16450,13 +16511,14 @@
         }
       } finally { writingConfig = false; }
       install();
-      report('选择 ' + ({ original: '原始', miao: '猫猫', tarot: '塔罗' })[mode]);
+      report('选择 ' + ({ original: '原始', miao: '猫猫', ...themeLabels })[mode]);
       return sync();
     }
     function onConfigChange(event) {
       if (!active || writingConfig) return;
       const property = event.detail && event.detail.property;
       if (property !== 'cardBackSwitch' && property !== 'miaoCardSwitch') return;
+      selectionRequest++;
       if (property === 'miaoCardSwitch') {
         const config = getConfig();
         if (config && config.miaoCardSwitch) selected = 'miao';
@@ -16472,6 +16534,7 @@
         ['original', 'originCardCell', 'originCardUseBtn', '原始'],
         ['miao', 'miaoCardCell', 'miaoCardUseBtn', '猫猫'],
         ['tarot', 'tarotCardCell', 'tarotCardUseBtn', '塔罗'],
+        ['ggbond', 'ggbondCardCell', 'ggbondCardUseBtn', '猪猪侠'],
       ]) {
         const cell = mounted.querySelector('#' + cellId), button = mounted.querySelector('#' + buttonId);
         if (cell) {
@@ -16483,16 +16546,26 @@
           button.setAttribute('role', 'radio'); button.setAttribute('aria-checked', String(mode === value));
           button.disabled = mode === value;
           button.textContent = mode === value ? '使用中' : '使用' + label;
+          if (statuses.get(value) === 'loading') { button.disabled = true; button.textContent = '加载中'; }
+          else if (statuses.get(value) === 'failed' && mode !== value) {
+            button.textContent = failureReasons.get(value) === 'host-unavailable' ? '客户端暂不支持（重试）' : '素材不可用（重试）';
+            button.title = String(failureReasons.get(value) || '图片缺失或加载失败');
+          } else button.title = '';
         }
       }
       const preview = mounted.querySelector('#tarotCardPreview');
-      const source = assets.get('faces/Shan_heart.png');
+      const source = assets.get(assetKey('tarot', 'faces/Shan_heart.png', [93, 130]));
       if (preview && source && source.dataUrl) preview.style.backgroundImage = 'url("' + source.dataUrl + '")';
+      const ggbondPreview = mounted.querySelector('#ggbondCardPreview');
+      const ggbondSource = assets.get(assetKey('ggbond', 'faces/Shan_png.png', [93, 130]));
+      if (ggbondPreview && ggbondSource && ggbondSource.dataUrl) ggbondPreview.style.backgroundImage = 'url("' + ggbondSource.dataUrl + '")';
     }
     function unmount() {
       if (!mounted) return;
-      const cell = mounted.querySelector('#tarotCardCell');
-      if (cell) cell.remove();
+      for (const id of ['tarotCardCell', 'ggbondCardCell']) {
+        const cell = mounted.querySelector('#' + id);
+        if (cell) cell.remove();
+      }
       const grid = mounted.querySelector('#originCardCell');
       if (grid && grid.parentElement) {
         grid.parentElement.removeAttribute('role');
@@ -16507,20 +16580,21 @@
       if (!origin || !origin.parentElement) return;
       const grid = origin.parentElement;
       grid.setAttribute('role', 'radiogroup'); grid.setAttribute('aria-label', '卡面主题');
-      if (!dialog.querySelector('#tarotCardCell')) {
+      for (const themeId of ['tarot', 'ggbond']) if (!dialog.querySelector('#' + themeId + 'CardCell')) {
         const cell = document.createElement('div');
-        cell.id = 'tarotCardCell'; cell.className = 'cardback-preview-cell';
-        const label = document.createElement('div'); label.className = 'cardback-preview-label'; label.textContent = '塔罗';
-        const preview = document.createElement('div'); preview.id = 'tarotCardPreview'; preview.className = 'cardback-preview-img';
-        const button = document.createElement('button'); button.id = 'tarotCardUseBtn'; button.type = 'button';
-        button.className = 'cardback-action-btn'; button.textContent = '使用塔罗';
+        cell.id = themeId + 'CardCell'; cell.className = 'cardback-preview-cell';
+        const label = document.createElement('div'); label.className = 'cardback-preview-label'; label.textContent = themeLabels[themeId];
+        const preview = document.createElement('div'); preview.id = themeId + 'CardPreview'; preview.className = 'cardback-preview-img';
+        const button = document.createElement('button'); button.id = themeId + 'CardUseBtn'; button.type = 'button';
+        button.className = 'cardback-action-btn'; button.textContent = '使用' + themeLabels[themeId];
         button.addEventListener('click', () => {
-          if (active && mounted === dialog && dialog.isConnected) setMode('tarot');
+          if (active && mounted === dialog && dialog.isConnected && button.isConnected) setMode(themeId);
         });
         cell.appendChild(label); cell.appendChild(preview); cell.appendChild(button); grid.appendChild(cell);
       }
       updateUI(); install();
       ensureAssets().then(updateUI);
+      ensureAssets('ggbond').then(updateUI);
     }
     function start() {
       if (active) { install(); return; }
@@ -16540,7 +16614,7 @@
       specialTrace = new WeakMap();
       nativeFaceOverride = new WeakMap(); contentTrace = new WeakMap();
       for (const entry of assets.values()) client.releaseTexture(entry.texture, entry.dataUrl);
-      assets.clear(); manifest = null; manifestJob = null;
+      assets.clear(); manifests.clear(); manifestJobs.clear(); readyThemes.clear(); statuses.clear(); failureReasons.clear(); selectionRequest++;
     }
     return { start, dispose, getMode, setMode, sync, mount, updateUI, refresh };
   };
@@ -16770,15 +16844,15 @@
     getLaya: () => laya,
     getEngine: () => Laya,
     getRegisteredUis: () => _0x52c243().listCardUis(),
-    log: (event, error) => appendLocalSkinDebugLine("[塔罗卡面] " + event +
-      (error ? "：" + String(error.message || error) : "")),
+    log: (event, error) => appendLocalSkinDebugLine("[卡面主题] " + event +
+      (error ? "：" + String(error.message || error) : ""), false, "debug"),
   });
   cardThemeFeature = createCardThemeFeature({
     window, document, storage: localStorage, client: cardThemeClient,
     getConfig: () => window.XC && window.XC.globalConfig,
     setMiaoEnabled: enabled => _0x52c243().setEnabled(enabled, false),
-    log: (event, error) => appendLocalSkinDebugLine("[塔罗卡面] " + event +
-      (error ? "：" + String(error.message || error) : "")),
+    log: (event, error) => appendLocalSkinDebugLine("[卡面主题] " + event +
+      (error ? "：" + String(error.message || error) : ""), false, "debug"),
   });
   cardThemeFeature.start();
   cardEffectsFeature = createCardEffects({
@@ -29710,6 +29784,8 @@
       ["discard", "弃牌堆", "discardPileEdge", "弃"],
     ];
     let floatSize = null, resizeGrip = null;
+    // Page-local view state; Card/Zone and recording preferences remain with their owners.
+    const collapsed = { top: false, bottom: false, discard: false };
     const storageKey = "xcDeckVisibilitySettings";
     let preferences = { visible: false, topLimit: 20, bottomLimit: 20, discardLimit: 20,
       regions: { top: true, bottom: true, discard: true } };
@@ -29743,6 +29819,13 @@
         position = { leftRatio: saved.leftRatio, topRatio: saved.topRatio };
       }
     } catch (error) { log("读取浮层位置失败：" + String(error)); }
+    const sizeStorageKey = "xcDeckVisibilitySize";
+    try {
+      const saved = JSON.parse(options.storage?.getItem(sizeStorageKey) || "null");
+      if (saved && [saved.width, saved.height].every(value => Number.isFinite(value) && value > 0)) {
+        floatSize = { width: saved.width, height: saved.height };
+      }
+    } catch (error) { log("读取浮层大小失败：" + String(error)); }
     let enabled = true;
     const sections = new Map();
     const styles = `
@@ -29751,10 +29834,10 @@
         border-radius:8px;background:rgba(24,22,19,.94);color:#f2de9c;box-shadow:0 4px 14px #0007;
         font:13px/1.4 "Microsoft YaHei",sans-serif;pointer-events:auto;user-select:none;
         max-height:70vh;overflow:auto;overscroll-behavior:contain;}
-      .xc-deck-panel .xc-deck-section+.xc-deck-section{margin-top:6px;}
+      .xc-deck-panel .xc-deck-section+.xc-deck-section{margin-top:4px;}
       .xc-deck-panel .xc-deck-viewport{box-sizing:border-box;width:266px;max-width:calc(100vw - 30px);}
       .xc-deck-panel .xc-deck-list{display:flex;flex-direction:row;direction:ltr;flex-wrap:wrap;
-        justify-content:flex-start;gap:5px;padding:7px 2px 2px;align-content:flex-start;
+        justify-content:flex-start;gap:5px;padding:0 2px;align-content:flex-start;
         box-sizing:border-box;max-height:none;overflow:visible;}
       .xc-deck-floating>.xc-deck-resize{position:absolute;right:3px;bottom:3px;width:16px;height:16px;
         cursor:nwse-resize;touch-action:none;border-radius:2px;
@@ -29763,11 +29846,16 @@
       .xc-deck-floating>.xc-deck-resize:focus-visible{outline:2px solid #ead49b;}
       .xc-deck-panel .xc-deck-slot{display:flex;align-items:center;}
       .xc-deck-panel .xc-deck-origin{display:inline-flex;align-items:center;justify-content:center;
-        box-sizing:border-box;min-width:30px;min-height:24px;flex-shrink:0;border:1px solid #b7a174;
+        box-sizing:border-box;width:33px;min-width:33px;height:38px;min-height:38px;
+        flex:0 0 33px;align-self:center;border:1px solid #b7a174;
         border-radius:3px;background:#615039;color:#f2de9c;font:inherit;font-weight:bold;
-        padding:0 5px;margin:0;cursor:grab;touch-action:none;}
+        padding:0 2px;margin:0;cursor:grab;touch-action:none;}
       .xc-deck-floating[data-dragging="true"] .xc-deck-origin{cursor:grabbing;}
       .xc-deck-panel .xc-deck-origin:hover{background:#756047;}
+      .xc-deck-panel .xc-deck-origin[aria-expanded="false"]{width:20px;min-width:20px;height:20px;min-height:20px;
+        flex:0 0 20px;padding:0;font-size:8px;line-height:8px;border-radius:2px;}
+      .xc-deck-panel .xc-deck-list[data-collapsed="true"]{height:20px;min-height:20px;max-height:20px;line-height:20px;}
+      .xc-deck-panel .xc-deck-list[data-collapsed="true"]>:not(.xc-deck-origin){display:none!important;}
       .xc-deck-panel .xc-deck-origin:focus-visible{outline:2px solid #ead49b;outline-offset:2px;}
       .xc-deck-panel .xc-deck-slot>.shoupai{display:inline-block!important;margin:0;float:none;}
       .xc-deck-panel .xc-deck-slot[data-uncertain="true"]>.shoupai{border:1px solid #ff4d4f!important;}
@@ -29999,7 +30087,7 @@
       stopDrag();
       win.removeEventListener("resize", layout);
       for (const { origin } of sections.values()) {
-        origin.onpointerdown = null;
+        origin.onpointerdown = origin.onclick = null;
       }
       if (resizeGrip) resizeGrip.onpointerdown = resizeGrip.onkeydown = null;
       resizeGrip = null;
@@ -30039,6 +30127,11 @@
       catch (error) { log("保存浮层位置失败：" + String(error)); }
     }
 
+    function saveSize() {
+      try { if (floatSize) options.storage?.setItem(sizeStorageKey, JSON.stringify(floatSize)); }
+      catch (error) { log("保存浮层大小失败：" + String(error)); }
+    }
+
     function constrainSize(size) {
       const maxWidth = Math.max(80, win.innerWidth - 16);
       const maxHeight = Math.max(72, Math.floor(win.innerHeight * 0.7));
@@ -30051,32 +30144,41 @@
     function layout() {
       if (root && floatSize) {
         const size = constrainSize(floatSize);
+        const compact = Array.from(sections.keys()).some(side => collapsed[side]);
         root.style.width = size.width + "px";
-        root.style.height = size.height + "px";
+        // Temporarily use content height while folded; retain the expanded size for reopening.
+        root.style.height = compact ? "" : size.height + "px";
         panel.style.width = "100%";
-        panel.style.height = "100%";
-        panel.style.maxHeight = "none";
+        panel.style.height = compact ? "" : "100%";
+        panel.style.maxHeight = compact ? size.height + "px" : "none";
         for (const { viewport } of sections.values()) viewport.style.width = "100%";
       }
       clampPosition();
     }
 
-    function stopDrag() {
+    function stopDrag(event) {
       win.removeEventListener("pointermove", moveDrag);
       win.removeEventListener("pointerup", endDrag);
       win.removeEventListener("pointercancel", endDrag);
       win.removeEventListener("blur", stopDrag);
       if (root) root.dataset.dragging = "false";
-      if (drag?.moved && !drag.resize) savePosition();
+      if (drag?.entry && (drag.moved || event?.type === "pointercancel" || event?.type === "blur")) {
+        drag.entry.suppressClickUntil = Date.now() + 250;
+      }
+      if (drag?.moved) {
+        if (drag.resize) saveSize();
+        else savePosition();
+      }
       drag = null;
     }
 
-    function beginDrag(event, resize = false) {
+    function beginDrag(event, resize = false, entry = null) {
       if (event.button !== 0 || !root) return;
       stopDrag();
+      if (entry) entry.suppressClickUntil = 0;
       const rect = root.getBoundingClientRect();
       drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY,
-        left: rect.left, top: rect.top, moved: false, resize,
+        left: rect.left, top: rect.top, moved: false, resize, entry,
         width: rect.width || root.offsetWidth || 280,
         height: rect.height || root.offsetHeight || 120 };
       win.addEventListener("pointermove", moveDrag, { passive: false });
@@ -30109,7 +30211,16 @@
 
     function endDrag(event) {
       if (!drag || event.pointerId !== drag.pointer) return;
-      stopDrag();
+      stopDrag(event);
+    }
+
+    function updateFold(side, text, entry) {
+      entry.list.dataset.collapsed = String(collapsed[side]);
+      entry.origin.textContent = collapsed[side] ? "▸" : entry.originText;
+      entry.origin.setAttribute("aria-expanded", String(!collapsed[side]));
+      const hint = text + "（点击" + (collapsed[side] ? "展开" : "收起") + "；拖动移动浮层）";
+      entry.origin.title = hint;
+      entry.origin.setAttribute("aria-label", hint);
     }
 
     function mount() {
@@ -30143,14 +30254,21 @@
         const origin = doc.createElement("button");
         origin.type = "button";
         origin.className = "xc-deck-origin";
-        origin.textContent = originText;
         origin.dataset.side = side;
-        origin.title = text + "（拖动移动浮层）";
-        origin.setAttribute("aria-label", text + "，拖动移动浮层");
-        const entry = { origin, list, viewport };
+        origin.setAttribute("aria-controls", listID);
+        const entry = { origin, originText, list, viewport, suppressClickUntil: 0 };
         sections.set(side, entry);
+        updateFold(side, text, entry);
         origin.onpointerdown = event => {
-          if (root === host && sections.get(side) === entry) beginDrag(event);
+          if (root === host && sections.get(side) === entry) beginDrag(event, false, entry);
+        };
+        origin.onclick = event => {
+          if (root !== host || sections.get(side) !== entry) return;
+          event.stopPropagation();
+          if (Date.now() < entry.suppressClickUntil) return;
+          collapsed[side] = !collapsed[side];
+          updateFold(side, text, entry);
+          refresh(sceneActive);
         };
         list.appendChild(origin);
         viewport.appendChild(list);
@@ -30174,6 +30292,7 @@
         const box = host.getBoundingClientRect();
         floatSize = constrainSize({ width: box.width + delta[0], height: box.height + delta[1] });
         layout();
+        saveSize();
         event.preventDefault();
         event.stopPropagation();
       };
@@ -30249,7 +30368,7 @@
       layout();
     }
 
-    // Keep position and the unified float size for this page; discard scene DOM/data.
+    // Preserve persisted position/size and page-local folds; discard scene DOM/data.
     return {
       refresh, reset: release, getRanges, setVisible, setLimits, mountControls,
       getRegionVisibility, setRegionVisible,
@@ -33400,7 +33519,7 @@
     _0x46e1d4 = C3rHCNrFDgLTzq();
   let _0x2cfc9b = null;
   const _0x378fb5 =
-      "1: 添加皮肤包购买"
+      "1: 添加冥将卡牌特效;2: 新增猪猪侠卡面"
         [_0x41a3d0(555)](/；/g, _0x41a3d0(526))
         [_0x41a3d0(555)](/;/g, _0x41a3d0(526));
   // Owns only the fallback dimensions, resize listener and polling lifecycle.

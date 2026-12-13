@@ -69,6 +69,10 @@ def mapped_transfers(mapping: dict, roots: dict, output: Path) -> list:
 
 def validate_card_theme_resources(mapping: dict, roots: dict):
     entries = {entry["target"].replace("\\", "/"): entry for entry in mapping["files"]}
+    for target in entries:
+        match = re.match(r"(card-themes/[^/]+/)", target)
+        if match and match[1] + "manifest.json" not in entries:
+            raise ValueError(f"Card theme manifest missing from release-files.json: {match[1]}")
     manifests, references = 0, set()
     for target, entry in entries.items():
         if not re.fullmatch(r"card-themes/[^/]+/manifest\.json", target):
@@ -77,6 +81,8 @@ def validate_card_theme_resources(mapping: dict, roots: dict):
         data = json.loads(source.read_text(encoding="utf-8-sig"))
         if not isinstance(data, dict) or data.get("schemaVersion") != 1:
             raise ValueError(f"Unsupported card theme manifest: {target}")
+        if data.get("id") != target.split("/")[1]:
+            raise ValueError(f"Card theme id does not match its installation directory: {target}")
         groups = [data.get(name) for name in ("faces", "ranks", "suits")]
         if any(not isinstance(group, dict) for group in groups):
             raise ValueError(f"Invalid card theme groups: {target}")

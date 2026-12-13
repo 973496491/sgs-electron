@@ -20,6 +20,9 @@ const assets = { 'manifest.json': { ok: true, manifest } };
 for (const name of [...Object.values(manifest.faces).flatMap(Object.values), ...Object.values(manifest.ranks),
   ...Object.values(manifest.suits)].filter(Boolean))
   assets[name] = { ok: true, dataUrl: 'data:image/png;base64,' + fs.readFileSync(path.join(assetRoot, name)).toString('base64') };
+const ggRoot=path.join(project,'resources/card-themes/ggbond');
+const ggManifest=require(path.join(ggRoot,'manifest.json')),ggAssets={'manifest.json':{ok:true,manifest:ggManifest}};
+for(const file of new Set(Object.values(ggManifest.faces).flatMap(Object.values)))ggAssets[file]={ok:true,dataUrl:'data:image/png;base64,'+fs.readFileSync(path.join(ggRoot,file)).toString('base64')};
 const originals = {};
 for (const key of ['Shan', 'HanBingJian', 'WuXieKeJi']) originals[key + '_png'] =
   'data:image/png;base64,' + fs.readFileSync(path.join(repo, '卡牌归档/卡牌拆分/cards', key + '_png.png')).toString('base64');
@@ -70,7 +73,7 @@ function fixture() {
   for (const name of ['_0x3b9f65', '_0x59bbcf', '_0x2a4c5d', '_0x2386b0', '_0x44cb2b', '_0x3d67d7',
     '_0x347abb', '_0xa2ecb', '_0xd3dd1f', '_0x5bbef8', '_0xeccfff', '_0xbae931']) window[name] = null;
   const textures = new Map();
-  window.daxiaochaoElectron = { readCardThemeAsset: async name => assetData[name] || { ok: false, code: 'missing' } };
+  window.daxiaochaoElectron = { readCardThemeAsset: async name => assetData[name] || { ok: false, code: 'missing' },readCardFaceThemeAsset:async(id,file)=>ggData[file]||{ok:false,code:'missing'} };
   window.engine = {
     Handler: { create: (_owner, callback) => callback }, Loader: { IMAGE: 'image' },
     Texture: { create: texture => ({ ...texture, destroy() { this.destroyed = true; } }) },
@@ -153,8 +156,8 @@ async function runChecks() {
     const dialog = document.getElementById('cardThemeDialog'); dialog.show();
     _0x126168(dialog); _0x126168(dialog);
     assertCheck(document.querySelectorAll('#tarotCardCell').length === 1, 'idempotent dialog mount');
-    assertCheck(dialog.querySelectorAll('#cardFaceOptions [role=radio]').length === 3, 'three real exclusive face choices');
-    document.getElementById('tarotCardUseBtn').click(); await cardThemeFeature.sync();
+    assertCheck(dialog.querySelectorAll('#cardFaceOptions [role=radio]').length === 4, 'four real exclusive face choices');
+    document.getElementById('tarotCardUseBtn').click(); for(let i=0;i<200&&cardThemeFeature.getMode()!=='tarot';i++)await new Promise(r=>setTimeout(r,10)); await cardThemeFeature.sync();
     assertCheck(cardThemeFeature.getMode() === 'tarot', 'tarot button selects theme');
     assertCheck(dialog.querySelectorAll('#cardFaceOptions [role=radio][aria-checked=true]').length === 1, 'single selected face option');
     assertCheck(views[0].bmpFace.texture.image.src === assetData['faces/Shan_heart.png'].dataUrl, 'real heart PNG decoded');
@@ -165,6 +168,12 @@ async function runChecks() {
       '2x PNG retains full UVs with consistent logical source and display sizes');
     assertCheck(views[0].bmpNumber.texture === views[2].bmpNumber.texture, 'shared red/black number texture');
     assertCheck(views[3].bmpFace.texture.image.src === originalPngs.WuXieKeJi_png, 'unlisted face stays original');
+    document.getElementById('ggbondCardUseBtn').click();for(let i=0;i<200&&cardThemeFeature.getMode()!=='ggbond';i++)await new Promise(r=>setTimeout(r,10));
+    assertCheck(cardThemeFeature.getMode()==='ggbond'&&document.getElementById('ggbondCardUseBtn').textContent==='使用中','actual ggbond button activates loaded theme');
+    assertCheck(views[0].bmpFace.texture.image.src===ggData['faces/Shan_png.png'].dataUrl,'ggbond full physical PNG decoded');
+    assertCheck(!views[0].bmpNumber.texture.image&&!views[0].bmpFlower.texture.image,'ggbond restores native rank and suit after tarot');
+    assertCheck(document.getElementById('ggbondCardPreview').style.backgroundImage.includes('data:image/png'),'ggbond preview uses its own PNG');
+    await cardThemeFeature.setMode('tarot');
     const contentKeys = ['bmpFace2', 'bmpNormalName', 'bmpNameBg', 'bmpName', 'bmpCardType', 'bmpSmallDesc'];
     assertCheck(views.slice(0, 3).every(ui => contentKeys.every(key => !ui[key].visible)), 'native illustration/title layers hidden above tarot');
     assertCheck(views[3].bmpFace2.visible && views[3].bmpNormalName.visible, 'unlisted card keeps native split layers');
@@ -177,7 +186,7 @@ async function runChecks() {
       'original theme restores native illustration and the correct title variant');
     document.getElementById('miaoCardUseBtn').click(); await cardThemeFeature.sync();
     assertCheck(cardThemeFeature.getMode() === 'miao' && config.miaoCardSwitch, 'actual miao button is exclusive');
-    document.getElementById('tarotCardUseBtn').click(); await cardThemeFeature.sync();
+    document.getElementById('tarotCardUseBtn').click(); for(let i=0;i<200&&cardThemeFeature.getMode()!=='tarot';i++)await new Promise(r=>setTimeout(r,10)); await cardThemeFeature.sync();
     const bounds = [...dialog.querySelectorAll('[role=radio]')].map(node => node.getBoundingClientRect());
     assertCheck(bounds.every(rect => rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth), 'all three controls fit');
     assertCheck(document.getElementById('cardBackUseGoldBtn') != null, 'card back controls preserved');
@@ -213,6 +222,15 @@ async function runChecks() {
       extras.forEach(n=>n.remove());row.scrollLeft=0;
     }
     dialog.style.width=originalWidth;
+    const staleButton=document.getElementById('ggbondCardUseBtn');
+    cardThemeFeature.dispose();
+    window.daxiaochaoElectron.readCardFaceThemeAsset=async()=>({ok:false,code:'host-unavailable'});
+    cardThemeFeature.start();cardThemeFeature.mount(dialog);await cardThemeFeature.sync();
+    staleButton.click();await new Promise(r=>setTimeout(r,20));
+    assertCheck(cardThemeFeature.getMode()==='tarot'&&!staleButton.isConnected,'removed stale ggbond button cannot affect current instance');
+    document.getElementById('ggbondCardUseBtn').click();
+    for(let i=0;i<100&&!document.getElementById('ggbondCardUseBtn').textContent.includes('暂不支持');i++)await new Promise(r=>setTimeout(r,10));
+    assertCheck(cardThemeFeature.getMode()==='tarot'&&document.getElementById('ggbondCardUseBtn').textContent.includes('暂不支持'),'unavailable host retains active theme and shows explicit retry state');
     await Promise.all([...document.images].map(image => image.decode().catch(() => {})));
     document.getElementById('result').textContent = 'PASS ' + passed + ' real DOM / PNG checks';
   } catch (error) { document.getElementById('result').textContent = 'FAIL ' + error.stack; }
@@ -231,7 +249,7 @@ const html = '<!doctype html><meta charset="utf-8"><style>' + style +
   '<input id="cardBackThemeSwitch" type="checkbox" hidden>' + markup.slice(dialogStart, dialogEnd) +
   '<div id="cards"></div><pre id="result">PENDING</pre><script>const decoded=' + JSON.stringify(mappings) +
   ';const nativeContentSource=' + JSON.stringify(nativeContentMethod) +
-  ';const assetData=' + JSON.stringify(assets) + ';const originalPngs=' + JSON.stringify(originals) +
+  ';const ggData='+JSON.stringify(ggAssets)+';const assetData=' + JSON.stringify(assets) + ';const originalPngs=' + JSON.stringify(originals) +
   ';const makeClient=' + clientFactory + ';const makeFeature=' + featureFactory + ';const makeEffects=' + effectFactory + ';(' + fixture + ')();' + readLocalFile + binder +
   'window.addEventListener("load",' + runChecks + ');</script>';
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'xc-tarot-preview-'));
@@ -245,7 +263,7 @@ const server = http.createServer((_request, response) => {
 });
 server.listen(0, '127.0.0.1', () => {
   const browser = spawn(browserPath, ['--headless', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-    '--disable-background-networking', '--window-size=1050,1450', '--dump-dom', '--virtual-time-budget=5000',
+    '--disable-background-networking', '--window-size=1050,1450', '--dump-dom', '--virtual-time-budget=20000',
     '--screenshot=' + screenshot, '--user-data-dir=' + profile, 'http://127.0.0.1:' + server.address().port], { windowsHide: true });
   let output = '', diagnostics = '';
   browser.stdout.on('data', data => { output += data; }); browser.stderr.on('data', data => { diagnostics += data; });

@@ -380,5 +380,15 @@ test('card-effect host diagnostics stay visible with API logging off and do not 
   assert(h.run(`getLocalSkinDebugState().panelBody.textContent.includes('[卡牌特效]')`));
   assert(!h.run(`getLocalSkinDebugState().responseBody.textContent.includes('[卡牌特效]')`));
 });
+test('actual card-theme host log callbacks use the normal debug channel with API off', h => {
+  const host=slice('  const cardThemeClient = createCardThemeClient({', '  cardThemeFeature.start();');
+  const callbacks=[...host.matchAll(/log: (\(event, error\) => appendLocalSkinDebugLine\([\s\S]*?false, "debug"\))/g)].map(m=>m[1]);
+  assert.equal(callbacks.length,2);
+  h.run('setApi(false);');
+  for(const callback of callbacks)h.run('('+callback+')("猪猪侠读取失败",new Error("missing"));');
+  h.run('drain();');
+  assert(h.run(`getLocalSkinDebugState().panelBody.textContent.includes('[卡面主题]')`));
+  assert(!h.run(`getLocalSkinDebugState().responseBody.textContent.includes('[卡面主题]')`));
+});
 process.stdout.write(`${passed} passed, ${failed} failed\n`);
 process.exitCode = failed ? 1 : 0;

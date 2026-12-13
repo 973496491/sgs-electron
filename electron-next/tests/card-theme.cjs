@@ -106,7 +106,8 @@ function fixture({ saved = 'original', miao = false, reader, loader } = {}) {
   return { feature, client, view, Ui, Base, views, config, storage, logs, released, miaoCalls, nativeTexture };
 }
 
-(async () => {
+module.exports = { fixture };
+if (require.main === module) (async () => {
   await check('manifest retains starter faces and provides all 13 shared ranks and four suits', () => {
     assert(manifest.faces.Shan_png['1'] && manifest.faces.Shan_png['2'] && manifest.faces.HanBingJian_png['3']);
     assert.deepEqual(Object.keys(manifest.ranks), Array.from({ length: 13 }, (_, i) => String(i + 1)));

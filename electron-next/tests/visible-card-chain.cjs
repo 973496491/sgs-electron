@@ -138,6 +138,10 @@ function fixture() {
   globalThis.selfGeneralNameVertical = { request() {} };
   globalThis.autoTasks = { beginMatch() {} };
   globalThis.handCards = { setMatchActive() {} };
+  // Optional visual-effects host is outside this model/overlay fixture.
+  globalThis.cardEffectsFeature = null;
+  globalThis.peiXiuAssist = { start() {}, resume() {}, onMessage() {} };
+  globalThis.seatOverlay = { onMessage() {} };
   globalThis.traceSeatOverlay = () => {};
   globalThis._0x3e4c06 = nodes => nodes.map(node => node.dataset.key).join(",");
   globalThis.DI = 0; globalThis.DING = 65280; globalThis.RAND = 65282;

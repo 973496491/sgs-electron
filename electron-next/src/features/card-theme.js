@@ -3,9 +3,14 @@
 module.exports = function createCardThemeFeature({ window, document, storage, client,
   getConfig, setMiaoEnabled, log = () => {} }) {
   const preferenceKey = 'xcCardFaceTheme';
-  const modes = ['original', 'miao', 'tarot'];
+  const modes = ['original', 'miao', 'tarot', 'ggbond'];
+  const themeLabels = { tarot: '塔罗', ggbond: '猪猪侠' };
+  const isCustom = mode => Object.prototype.hasOwnProperty.call(themeLabels, mode);
+  const manifests = new Map(), manifestJobs = new Map();
+  const readyThemes = new Set(), statuses = new Map(), failureReasons = new Map();
+  let selectionRequest = 0;
   let selected = null, active = false, rendering = false, lifetime = 0, transition = 0;
-  let manifest = null, manifestJob = null, unsubscribe = null, mounted = null;
+  let unsubscribe = null, mounted = null;
   const assets = new Map(), owned = new Map();
   let temporary = new WeakMap();
   let specialTrace = new WeakMap();
@@ -26,7 +31,8 @@ module.exports = function createCardThemeFeature({ window, document, storage, cl
   }
   function getMode() {
     const config = getConfig();
-    return config && config.cardBackSwitch ? readSelection() : 'original';
+    const mode = config && config.cardBackSwitch ? readSelection() : 'original';
+    return isCustom(mode) && !readyThemes.has(mode) ? 'original' : mode;
   }
   function restoreContentLayer(ui, layer) {
     if (ui[layer.key] === layer.node && !layer.node.destroyed && layer.node.visible === false)
@@ -48,19 +54,22 @@ module.exports = function createCardThemeFeature({ window, document, storage, cl
     owned.delete(ui);
   }
   function restoreAll() { for (const ui of [...owned.keys()]) restoreUi(ui); }
-  function cached(path) {
-    const entry = path && assets.get(path);
+  function assetKey(themeId, path, size) { return themeId + '|' + path + '|' + size.join('x'); }
+  function cached(path, themeId = getMode()) {
+    const size = path && path.startsWith('faces/') ? [93, 130] : [19, 17];
+    const entry = path && assets.get(assetKey(themeId, path, size));
     return entry && entry.texture && !entry.texture.destroyed ? entry.texture : null;
   }
   function apply(ui) {
-    if (!active || !rendering || getMode() !== 'tarot' || !manifest) return restoreUi(ui);
+    const themeId = getMode(), manifest = manifests.get(themeId);
+    if (!active || !rendering || !isCustom(themeId) || !manifest) return restoreUi(ui);
     if (nativeFaceOverride.has(ui) && nativeFaceOverride.get(ui) === client.cardOf(ui)) return restoreUi(ui);
     const state = client.describe(ui, temporary.get(ui));
     if (!state) return restoreUi(ui);
     const variants = manifest.faces[state.key];
     const facePath = variants && variants[String(state.flower)];
     // Only declared resource/suit pairs use the theme. Each layer falls back independently.
-    if (!facePath) return restoreUi(ui);
+    if (!facePath || themeId === 'ggbond' && !cached(facePath)) return restoreUi(ui);
     const previous = owned.get(ui);
     const layers = [];
     const replace = (node, path) => {
@@ -120,6 +129,7 @@ module.exports = function createCardThemeFeature({ window, document, storage, cl
     },
     afterTemporary: apply,
     afterDraw: apply,
+    afterLayout(ui) { if (owned.has(ui)) apply(ui); },
     beforeClear(ui) {
       restoreUi(ui); temporary.delete(ui); specialTrace.delete(ui);
       nativeFaceOverride.delete(ui); contentTrace.delete(ui);
@@ -150,73 +160,97 @@ module.exports = function createCardThemeFeature({ window, document, storage, cl
     if (!unsubscribe) unsubscribe = client.subscribe(callbacks);
     if (client.start()) refresh();
   }
-  async function ensureManifest() {
-    if (manifest) return manifest;
-    if (manifestJob) return manifestJob;
+  function readThemeAsset(themeId, file) {
+    return themeId === 'tarot' ? client.readAsset(file) :
+      typeof client.readThemeAsset === 'function' ? client.readThemeAsset(themeId, file) :
+        Promise.resolve({ ok: false, code: 'host-unavailable' });
+  }
+  async function ensureManifest(themeId) {
+    if (manifests.has(themeId)) return manifests.get(themeId);
+    if (manifestJobs.has(themeId)) return manifestJobs.get(themeId);
     const epoch = lifetime;
     const job = (async () => {
       try {
-        const result = await client.readAsset('manifest.json');
-        const value = result && result.manifest;
-        if (!result || !result.ok || !value || value.schemaVersion !== 1 || !value.faces || !value.ranks || !value.suits) {
-          report('本地素材清单不可用，保留原生图层'); return null;
+        const result = await readThemeAsset(themeId, 'manifest.json'), value = result && result.manifest;
+        if (!result || !result.ok || !value || value.schemaVersion !== 1 ||
+            themeId === 'ggbond' && value.id !== themeId ||
+            !value.faces || !value.ranks || !value.suits) {
+          failureReasons.set(themeId, result && result.code || 'invalid-manifest');
+          report(themeLabels[themeId] + '本地素材清单不可用：' + String(result && result.code || 'invalid-manifest')); return null;
         }
         if (!active || epoch !== lifetime) return null;
-        manifest = value;
-        return value;
-      } catch (error) { report('本地素材读取失败，保留原生图层', error); return null; }
+        manifests.set(themeId, value); return value;
+      } catch (error) { failureReasons.set(themeId, 'read-failed'); report(themeLabels[themeId] + '本地素材读取失败', error); return null; }
     })();
-    manifestJob = job;
-    try { return await job; } finally { if (manifestJob === job) manifestJob = null; }
+    manifestJobs.set(themeId, job);
+    try { return await job; } finally { if (manifestJobs.get(themeId) === job) manifestJobs.delete(themeId); }
   }
-  function ensureAsset(path, size) {
+  function ensureAsset(themeId, path, size) {
     if (!path) return Promise.resolve(null);
-    if (assets.has(path)) return assets.get(path).job;
+    const key = assetKey(themeId, path, size);
+    if (assets.has(key)) return assets.get(key).job;
     const epoch = lifetime, entry = { texture: null, dataUrl: null, job: null };
-    assets.set(path, entry);
+    assets.set(key, entry);
     entry.job = (async () => {
       try {
-        const result = await client.readAsset(path);
-        if (!result || !result.ok || !result.dataUrl) { report('缺少素材 ' + path + '，沿用原生图层'); return null; }
+        const result = await readThemeAsset(themeId, path);
+        if (!result || !result.ok || !result.dataUrl) { report(themeLabels[themeId] + '缺少素材 ' + path); return null; }
         if (!active || epoch !== lifetime) return null;
         entry.dataUrl = result.dataUrl;
         const texture = await client.makeTexture(result.dataUrl, size, callbacks);
-        if (!active || epoch !== lifetime) { client.releaseTexture(texture, result.dataUrl); return null; }
-        if (!texture) { report('素材加载失败 ' + path + '，沿用原生图层'); return null; }
-        entry.texture = texture;
-        refresh();
-        updateUI();
-        return texture;
-      } catch (error) { report('素材加载失败 ' + path, error); return null; }
+        if (!active || epoch !== lifetime) { client.releaseTexture(texture, result.dataUrl); entry.dataUrl = null; return null; }
+        if (!texture) { report(themeLabels[themeId] + '素材加载失败 ' + path); return null; }
+        entry.texture = texture; refresh(); updateUI(); return texture;
+      } catch (error) { report(themeLabels[themeId] + '素材加载失败 ' + path, error); return null; }
+      finally { if (!entry.texture && assets.get(key) === entry) assets.delete(key); }
     })();
     return entry.job;
   }
-  async function ensureAssets() {
-    const value = await ensureManifest();
-    if (!value || !active) return;
+  async function ensureAssets(themeId = 'tarot') {
+    const value = await ensureManifest(themeId);
+    if (!value || !active) return false;
     const requests = [];
     for (const variants of Object.values(value.faces))
-      for (const path of Object.values(variants)) requests.push(ensureAsset(path, [93, 130]));
+      for (const path of Object.values(variants)) requests.push(ensureAsset(themeId, path, [93, 130]));
     for (const path of [...Object.values(value.ranks), ...Object.values(value.suits)])
-      requests.push(ensureAsset(path, [19, 17]));
+      requests.push(ensureAsset(themeId, path, [19, 17]));
     await Promise.all(requests);
+    const usable = Object.values(value.faces).some(variants => Object.values(variants).some(path => !!cached(path, themeId))) ||
+      themeId === 'tarot' && [...Object.values(value.ranks), ...Object.values(value.suits)].some(path => !!cached(path, themeId));
+    if (usable) readyThemes.add(themeId);
+    return usable;
   }
   async function sync() {
     if (!active) return false;
-    const operation = ++transition, epoch = lifetime, mode = getMode();
+    const config = getConfig();
+    const operation = ++transition, epoch = lifetime, mode = config && config.cardBackSwitch ? readSelection() : 'original';
     rendering = false;
     restoreAll();
     updateUI();
     try { await setMiaoEnabled(mode === 'miao'); } catch (error) { report('切换原有卡面失败', error); }
     if (!active || operation !== transition || epoch !== lifetime) return false;
-    rendering = mode === 'tarot';
-    if (rendering) await ensureAssets();
+    rendering = isCustom(mode);
+    if (rendering) {
+      statuses.set(mode, 'loading'); updateUI();
+      const usable = await ensureAssets(mode);
+      if (!active || operation !== transition || epoch !== lifetime) return false;
+      statuses.set(mode, usable ? 'ready' : 'failed');
+    }
     if (!active || operation !== transition || epoch !== lifetime) return false;
     refresh(); updateUI();
     return true;
   }
   async function setMode(mode) {
     if (!active || !modes.includes(mode)) return false;
+    const request = ++selectionRequest, epoch = lifetime;
+    if (isCustom(mode)) {
+      statuses.set(mode, 'loading'); updateUI();
+      const usable = await ensureAssets(mode);
+      if (!active || epoch !== lifetime) return false;
+      statuses.set(mode, usable ? 'ready' : 'failed'); updateUI();
+      if (!usable) return false;
+    }
+    if (!active || epoch !== lifetime || request !== selectionRequest) return false;
     readSelection();
     selected = mode;
     try { storage.setItem(preferenceKey, mode); } catch (_) {}
@@ -229,13 +263,14 @@ module.exports = function createCardThemeFeature({ window, document, storage, cl
       }
     } finally { writingConfig = false; }
     install();
-    report('选择 ' + ({ original: '原始', miao: '猫猫', tarot: '塔罗' })[mode]);
+    report('选择 ' + ({ original: '原始', miao: '猫猫', ...themeLabels })[mode]);
     return sync();
   }
   function onConfigChange(event) {
     if (!active || writingConfig) return;
     const property = event.detail && event.detail.property;
     if (property !== 'cardBackSwitch' && property !== 'miaoCardSwitch') return;
+    selectionRequest++;
     if (property === 'miaoCardSwitch') {
       const config = getConfig();
       if (config && config.miaoCardSwitch) selected = 'miao';
@@ -251,6 +286,7 @@ module.exports = function createCardThemeFeature({ window, document, storage, cl
       ['original', 'originCardCell', 'originCardUseBtn', '原始'],
       ['miao', 'miaoCardCell', 'miaoCardUseBtn', '猫猫'],
       ['tarot', 'tarotCardCell', 'tarotCardUseBtn', '塔罗'],
+      ['ggbond', 'ggbondCardCell', 'ggbondCardUseBtn', '猪猪侠'],
     ]) {
       const cell = mounted.querySelector('#' + cellId), button = mounted.querySelector('#' + buttonId);
       if (cell) {
@@ -262,16 +298,26 @@ module.exports = function createCardThemeFeature({ window, document, storage, cl
         button.setAttribute('role', 'radio'); button.setAttribute('aria-checked', String(mode === value));
         button.disabled = mode === value;
         button.textContent = mode === value ? '使用中' : '使用' + label;
+        if (statuses.get(value) === 'loading') { button.disabled = true; button.textContent = '加载中'; }
+        else if (statuses.get(value) === 'failed' && mode !== value) {
+          button.textContent = failureReasons.get(value) === 'host-unavailable' ? '客户端暂不支持（重试）' : '素材不可用（重试）';
+          button.title = String(failureReasons.get(value) || '图片缺失或加载失败');
+        } else button.title = '';
       }
     }
     const preview = mounted.querySelector('#tarotCardPreview');
-    const source = assets.get('faces/Shan_heart.png');
+    const source = assets.get(assetKey('tarot', 'faces/Shan_heart.png', [93, 130]));
     if (preview && source && source.dataUrl) preview.style.backgroundImage = 'url("' + source.dataUrl + '")';
+    const ggbondPreview = mounted.querySelector('#ggbondCardPreview');
+    const ggbondSource = assets.get(assetKey('ggbond', 'faces/Shan_png.png', [93, 130]));
+    if (ggbondPreview && ggbondSource && ggbondSource.dataUrl) ggbondPreview.style.backgroundImage = 'url("' + ggbondSource.dataUrl + '")';
   }
   function unmount() {
     if (!mounted) return;
-    const cell = mounted.querySelector('#tarotCardCell');
-    if (cell) cell.remove();
+    for (const id of ['tarotCardCell', 'ggbondCardCell']) {
+      const cell = mounted.querySelector('#' + id);
+      if (cell) cell.remove();
+    }
     const grid = mounted.querySelector('#originCardCell');
     if (grid && grid.parentElement) {
       grid.parentElement.removeAttribute('role');
@@ -286,20 +332,21 @@ module.exports = function createCardThemeFeature({ window, document, storage, cl
     if (!origin || !origin.parentElement) return;
     const grid = origin.parentElement;
     grid.setAttribute('role', 'radiogroup'); grid.setAttribute('aria-label', '卡面主题');
-    if (!dialog.querySelector('#tarotCardCell')) {
+    for (const themeId of ['tarot', 'ggbond']) if (!dialog.querySelector('#' + themeId + 'CardCell')) {
       const cell = document.createElement('div');
-      cell.id = 'tarotCardCell'; cell.className = 'cardback-preview-cell';
-      const label = document.createElement('div'); label.className = 'cardback-preview-label'; label.textContent = '塔罗';
-      const preview = document.createElement('div'); preview.id = 'tarotCardPreview'; preview.className = 'cardback-preview-img';
-      const button = document.createElement('button'); button.id = 'tarotCardUseBtn'; button.type = 'button';
-      button.className = 'cardback-action-btn'; button.textContent = '使用塔罗';
+      cell.id = themeId + 'CardCell'; cell.className = 'cardback-preview-cell';
+      const label = document.createElement('div'); label.className = 'cardback-preview-label'; label.textContent = themeLabels[themeId];
+      const preview = document.createElement('div'); preview.id = themeId + 'CardPreview'; preview.className = 'cardback-preview-img';
+      const button = document.createElement('button'); button.id = themeId + 'CardUseBtn'; button.type = 'button';
+      button.className = 'cardback-action-btn'; button.textContent = '使用' + themeLabels[themeId];
       button.addEventListener('click', () => {
-        if (active && mounted === dialog && dialog.isConnected) setMode('tarot');
+        if (active && mounted === dialog && dialog.isConnected && button.isConnected) setMode(themeId);
       });
       cell.appendChild(label); cell.appendChild(preview); cell.appendChild(button); grid.appendChild(cell);
     }
     updateUI(); install();
     ensureAssets().then(updateUI);
+    ensureAssets('ggbond').then(updateUI);
   }
   function start() {
     if (active) { install(); return; }
@@ -319,7 +366,7 @@ module.exports = function createCardThemeFeature({ window, document, storage, cl
     specialTrace = new WeakMap();
     nativeFaceOverride = new WeakMap(); contentTrace = new WeakMap();
     for (const entry of assets.values()) client.releaseTexture(entry.texture, entry.dataUrl);
-    assets.clear(); manifest = null; manifestJob = null;
+    assets.clear(); manifests.clear(); manifestJobs.clear(); readyThemes.clear(); statuses.clear(); failureReasons.clear(); selectionRequest++;
   }
   return { start, dispose, getMode, setMode, sync, mount, updateUI, refresh };
 };

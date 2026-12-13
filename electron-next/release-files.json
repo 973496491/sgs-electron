@@ -445,6 +445,236 @@
       "sourceRoot": "repo",
       "source": "electron-next/src/features/ten-year-native.js",
       "target": "modules/features/ten-year-native.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/BaGuaZhen_png.png",
+      "target": "card-themes/ggbond/faces/BaGuaZhen_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/BaiYinShiZi_png.png",
+      "target": "card-themes/ggbond/faces/BaiYinShiZi_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/BingLiangCunDuan_png.png",
+      "target": "card-themes/ggbond/faces/BingLiangCunDuan_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/ChiTu_png.png",
+      "target": "card-themes/ggbond/faces/ChiTu_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/CiXiongShuangGuJian_png.png",
+      "target": "card-themes/ggbond/faces/CiXiongShuangGuJian_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/DaWan_png.png",
+      "target": "card-themes/ggbond/faces/DaWan_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/DiLu_png.png",
+      "target": "card-themes/ggbond/faces/DiLu_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/FangTianHuaJi_png.png",
+      "target": "card-themes/ggbond/faces/FangTianHuaJi_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/GuanShiFu_png.png",
+      "target": "card-themes/ggbond/faces/GuanShiFu_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/GuDingDao_png.png",
+      "target": "card-themes/ggbond/faces/GuDingDao_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/GuoHeChaiQiao_png.png",
+      "target": "card-themes/ggbond/faces/GuoHeChaiQiao_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/HanBingJian_png.png",
+      "target": "card-themes/ggbond/faces/HanBingJian_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/HuaLiu_png.png",
+      "target": "card-themes/ggbond/faces/HuaLiu_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/HuoGong_png.png",
+      "target": "card-themes/ggbond/faces/HuoGong_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/HuoSha_png.png",
+      "target": "card-themes/ggbond/faces/HuoSha_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/JieDaoShaRen_png.png",
+      "target": "card-themes/ggbond/faces/JieDaoShaRen_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/Jiu_png.png",
+      "target": "card-themes/ggbond/faces/Jiu_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/JueDou_png.png",
+      "target": "card-themes/ggbond/faces/JueDou_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/JueYing_png.png",
+      "target": "card-themes/ggbond/faces/JueYing_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/LeBuSiShu_png.png",
+      "target": "card-themes/ggbond/faces/LeBuSiShu_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/LeiSha_png.png",
+      "target": "card-themes/ggbond/faces/LeiSha_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/MuNiuLiuMa_png.png",
+      "target": "card-themes/ggbond/faces/MuNiuLiuMa_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/NanManRuQin_png.png",
+      "target": "card-themes/ggbond/faces/NanManRuQin_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/QiLinGong_png.png",
+      "target": "card-themes/ggbond/faces/QiLinGong_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/QingGangJian_png.png",
+      "target": "card-themes/ggbond/faces/QingGangJian_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/QingLongYanYueDao_png.png",
+      "target": "card-themes/ggbond/faces/QingLongYanYueDao_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/RenWangDun_png.png",
+      "target": "card-themes/ggbond/faces/RenWangDun_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/Sha_png.png",
+      "target": "card-themes/ggbond/faces/Sha_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/Shan_png.png",
+      "target": "card-themes/ggbond/faces/Shan_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/ShanDian_png.png",
+      "target": "card-themes/ggbond/faces/ShanDian_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/ShunShouQianYang_png.png",
+      "target": "card-themes/ggbond/faces/ShunShouQianYang_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/Tao_png.png",
+      "target": "card-themes/ggbond/faces/Tao_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/TaoYuanJieYi_png.png",
+      "target": "card-themes/ggbond/faces/TaoYuanJieYi_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/TengJia_png.png",
+      "target": "card-themes/ggbond/faces/TengJia_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/TieSuoLianHuan_png.png",
+      "target": "card-themes/ggbond/faces/TieSuoLianHuan_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/WanJianQiFa_png.png",
+      "target": "card-themes/ggbond/faces/WanJianQiFa_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/WuGuFengDeng_png.png",
+      "target": "card-themes/ggbond/faces/WuGuFengDeng_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/WuXieKeJi_png.png",
+      "target": "card-themes/ggbond/faces/WuXieKeJi_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/WuZhongShengYou_png.png",
+      "target": "card-themes/ggbond/faces/WuZhongShengYou_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/ZhangBaSheMao_png.png",
+      "target": "card-themes/ggbond/faces/ZhangBaSheMao_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/ZhuaHuangFeiDian_png.png",
+      "target": "card-themes/ggbond/faces/ZhuaHuangFeiDian_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/ZhuGeLianNu_png.png",
+      "target": "card-themes/ggbond/faces/ZhuGeLianNu_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/ZhuQueYuShan_png.png",
+      "target": "card-themes/ggbond/faces/ZhuQueYuShan_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/faces/ZiXing_png.png",
+      "target": "card-themes/ggbond/faces/ZiXing_png.png"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/resources/card-themes/ggbond/manifest.json",
+      "target": "card-themes/ggbond/manifest.json"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/card-face-theme-assets.js",
+      "target": "modules/runtime/card-face-theme-assets.js"
     }
   ],
   "packageFiles": [

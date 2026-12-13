@@ -13,8 +13,9 @@ function overlayHarness(saved = { visible: true }) {
   const h = harness();
   h.context.storedSettings = saved === null ? null : JSON.stringify(saved);
   h.context.storedPosition = null;
+  h.context.storedSize = null;
   h.run(`
-    globalThis.localStorage={getItem(key){return key==='xcDeckVisibilityPosition'?storedPosition:storedSettings;},setItem(key,value){if(key==='xcDeckVisibilityPosition')storedPosition=value;else storedSettings=value;}};
+    globalThis.localStorage={getItem(key){return key==='xcDeckVisibilityPosition'?storedPosition:key==='xcDeckVisibilitySize'?storedSize:storedSettings;},setItem(key,value){if(key==='xcDeckVisibilityPosition')storedPosition=value;else if(key==='xcDeckVisibilitySize')storedSize=value;else storedSettings=value;}};
     const elementProto = Object.getPrototypeOf(document.createElement('div'));
     Object.defineProperty(elementProto,'parentNode',{get(){return this.parentElement;}});
     Object.defineProperty(elementProto,'firstChild',{get(){return this.children[0]||null;}});
@@ -102,10 +103,53 @@ check("one body-level float directly shows three regions with compact origin han
   assert.equal(h.run("document.getElementById('deckBottomEdge').hidden"),false);
   assert.equal(h.run("document.getElementById('discardPileEdge').hidden"),false);
   assert.deepEqual(h.value("handles().map(x=>x.textContent)"),['顶','底','弃']);
-  assert.equal(h.run("handles().every(x=>!x.onclick&&!x.getAttribute('aria-expanded'))"),true);
+  assert.equal(h.run("handles().every(x=>!!x.onclick&&x.getAttribute('aria-expanded')==='true')"),true);
   assert.deepEqual(h.value("readSlots('deckTopEdge').map(x=>x.key)"),[0,14,0,48]);
   assert.deepEqual(h.value("readSlots('deckBottomEdge').map(x=>x.key)"),[0,48,0,14]);
   assert.deepEqual(h.value("readSlots('deckBottomEdge').map(x=>x.index)"),[4,3,2,1]);
+});
+check("origin clicks fold independently, keep recording, and reopen the current model", () => {
+  const h=overlayHarness();h.run(`Zone.init([7,14,22,48],'1-255');new Zone(255,1).show([7,14,22,48]);flush();
+    globalThis.settingsBeforeFold=storedSettings;
+    handles()[0].onclick({stopPropagation(){}});`);
+  assert.equal(h.run("handles()[0].getAttribute('aria-expanded')"),'false');
+  assert.equal(h.run("document.getElementById('deckTopEdge').dataset.collapsed"),'true');
+  assert.equal(h.run("handles()[1].getAttribute('aria-expanded')"),'true');
+  h.run(`move({FromID:255,FromZone:1,FromPosition:DING,ToID:2,ToZone:5,CardIDs:[],CardCount:1});flush();`);
+  assert.equal(h.run("handles()[0].getAttribute('aria-expanded')"),'false');
+  assert.deepEqual(h.value("Zone.shoupai(2)"),[7]);
+  h.run("handles()[0].onclick({stopPropagation(){}});");
+  assert.deepEqual(h.value("readSlots('deckTopEdge').map(x=>x.key)"),[14,22,48]);
+  assert.equal(h.run("handles()[0].getAttribute('aria-expanded')"),'true');
+  assert.equal(h.run("storedSettings===settingsBeforeFold"),true);
+});
+check("folds survive settings, scene DOM rebuilds and dispose while old click callbacks stay inert", () => {
+  const h=overlayHarness();h.run(`Zone.init([7,14],'1-255');flush();
+    globalThis.staleClick=handles()[0].onclick;globalThis.oldOrigin=handles()[0];
+    staleClick({stopPropagation(){}});deckVisibilityPanel.setRegionVisible('bottom',false);
+    staleClick({stopPropagation(){}});deckVisibilityPanel.setRegionVisible('bottom',true);
+    Zone.init([22,48],'1-255');new Zone(255,1).show([22]);flush();`);
+  assert.equal(h.run("oldOrigin.onclick"),null);
+  assert.equal(h.run("handles()[0].getAttribute('aria-expanded')"),'false');
+  assert.deepEqual(h.value("readSlots('deckTopEdge').map(x=>x.key)"),[22]);
+  h.run("deckVisibilityPanel.dispose();staleClick({stopPropagation(){}});deckVisibilityPanel.start();drawDeckEdgeUI();");
+  assert.equal(h.run("handles()[0].getAttribute('aria-expanded')"),'false');
+  const fresh=overlayHarness();fresh.run("Zone.init([7],'1-255');flush();");
+  assert.equal(fresh.run("handles()[0].getAttribute('aria-expanded')"),'true');
+});
+check("drag, cancellation and blur suppress incidental clicks; the next deliberate press still toggles", () => {
+  for(const finish of ['pointerup','pointercancel','blur']) {
+    const h=overlayHarness();h.run(`Zone.init([7,14],'1-255');flush();
+      handles()[0].onpointerdown({button:0,pointerId:1,clientX:800,clientY:100,stopPropagation(){}});
+      ${finish==='pointerup'?"[...listeners.get('pointermove')][0]({pointerId:1,clientX:700,clientY:150,preventDefault(){}});":''}
+      [...listeners.get('${finish}')][0]({type:'${finish}',pointerId:1});
+      handles()[0].onclick({stopPropagation(){}});`);
+    assert.equal(h.run("handles()[0].getAttribute('aria-expanded')"),'true',finish);
+    h.run(`handles()[0].onpointerdown({button:0,pointerId:2,clientX:700,clientY:150,stopPropagation(){}});
+      [...listeners.get('pointerup')][0]({type:'pointerup',pointerId:2});handles()[0].onclick({stopPropagation(){}});`);
+    assert.equal(h.run("handles()[0].getAttribute('aria-expanded')"),'false',finish);
+    assert.equal(h.run("listeners.get('pointermove').size"),0);
+  }
 });
 check("both edges consume their first slots and closed views reopen with current state", () => {
   const h=overlayHarness();h.run(`Zone.init([7,14,22,48,93],'1-255');new Zone(255,1).show([7,0,22,0,93]);flush();

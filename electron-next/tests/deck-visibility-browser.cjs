@@ -47,19 +47,17 @@ function browserChecks() {
     assert(root.parentNode===document.body);
     assert(getComputedStyle(root).position==='fixed');
     assert(handles().length===3);
-    assert(handles()[1].getBoundingClientRect().top>=handles()[0].getBoundingClientRect().bottom);
-    assert(handles()[2].getBoundingClientRect().top>=handles()[1].getBoundingClientRect().bottom);
+    assert(Math.abs(handles()[1].getBoundingClientRect().top-handles()[0].getBoundingClientRect().bottom-4)<0.1,'top and bottom rows have a visible 4px gap');
+    assert(Math.abs(handles()[2].getBoundingClientRect().top-handles()[1].getBoundingClientRect().bottom-4)<0.1,'bottom and discard rows have a visible 4px gap');
     assert(!document.querySelector('.xc-deck-toggle'));
     assert(!document.getElementById('deckTopEdge').hidden&&!document.getElementById('deckBottomEdge').hidden&&!document.getElementById('discardPileEdge').hidden);
   });
-  check('origin buttons do not collapse cards and stay leftmost without visible indexes',()=>{
-    const preferences=JSON.stringify(api.getSettings());handles().forEach(button=>button.click());
-    assert(JSON.stringify(api.getSettings())===preferences);
+  check('origin buttons initially expand cards and stay leftmost without visible indexes',()=>{
     assert(slots('deckTopEdge').length===6&&slots('deckBottomEdge').length===6);
     assert([...slots('deckTopEdge')].map(x=>x.dataset.key).join(',')==='7,0,0,48,0,91');
     assert([...slots('deckBottomEdge')].map(x=>x.dataset.key).join(',')==='91,0,48,0,0,7');
     assert(document.querySelectorAll('#deckTopEdge .xc-deck-unknown').length===3);
-    assert([...handles()].every(button=>button.tagName==='BUTTON'&&!button.hasAttribute('aria-expanded')&&button.onclick===null));
+    assert([...handles()].every(button=>button.tagName==='BUTTON'&&button.getAttribute('aria-expanded')==='true'&&!!button.onclick));
     assert([...handles()].map(button=>button.textContent).join(',')==='顶,底,弃');
     assert([...handles()].every(button=>button.getBoundingClientRect().width<50),'origin handles stay compact');
     assert(document.querySelectorAll('.xc-deck-index').length===0);
@@ -71,6 +69,41 @@ function browserChecks() {
       assert([...slots(id)].every(x=>x.children.length===1&&!x.title));
       assert(getComputedStyle(list).direction==='ltr'&&getComputedStyle(list).flexDirection==='row');
     }
+  });
+  check('click folds one region to a label row and reopens current cards after hidden updates',()=>{
+    const before=JSON.stringify(api.getSettings()),original=cards;
+    const cardSize=document.querySelector('#deckTopEdge .xc-deck-slot>.shoupai').getBoundingClientRect();
+    const assertHandleSizes=()=>{
+      for(const button of handles()) {
+        const box=button.getBoundingClientRect();
+        const folded=button.getAttribute('aria-expanded')==='false';
+        assert(Math.abs(box.width-(folded?20:cardSize.width))<0.1&&Math.abs(box.height-(folded?20:cardSize.height))<0.1,'expanded labels match cards; folded arrows use a 20x20 box');
+        assert(button.textContent===(folded?'▸':{top:'顶',bottom:'底',discard:'弃'}[button.dataset.side]),'labels show text or arrow according to state');
+      }
+    };
+    assertHandleSizes();
+    const top=document.getElementById('deckTopEdge'),bottom=document.getElementById('deckBottomEdge');
+    const expandedHeight=top.getBoundingClientRect().height;
+    handles()[0].click();
+    assertHandleSizes();
+    assert(handles()[0].getAttribute('aria-expanded')==='false');
+    assert(Math.abs(top.getBoundingClientRect().height-20)<0.1&&top.getBoundingClientRect().height<expandedHeight);
+    assert([...slots('deckTopEdge')].every(slot=>getComputedStyle(slot).display==='none'));
+    assert([...slots('deckBottomEdge')].every(slot=>slot.getBoundingClientRect().height>0));
+    assert(bottom.dataset.collapsed==='false'&&Math.abs(handles()[0].getBoundingClientRect().height-20)<0.1);
+    cards=[{key:48,id:48},{key:7,id:7}];api.refresh(true);
+    assert(top.dataset.collapsed==='true'&&[...slots('deckTopEdge')].every(slot=>getComputedStyle(slot).display==='none'));
+    handles()[0].click();assert([...slots('deckTopEdge')].map(x=>x.dataset.key).join(',')==='48,7');
+    handles()[2].click();assert(Math.abs(document.getElementById('discardPileEdge').getBoundingClientRect().height-20)<0.1);
+    assertHandleSizes();
+    handles()[2].click();
+    cards=[];api.refresh(true);handles()[0].click();
+    assertHandleSizes();
+    assert(getComputedStyle(top.querySelector('.xc-deck-empty')).display==='none');
+    handles()[0].click();assert(top.querySelector('.xc-deck-empty').getBoundingClientRect().height>0);
+    assertHandleSizes();
+    assert(JSON.stringify(api.getSettings())===before,'folding must not write region visibility or limits');
+    cards=original;api.refresh(true);
   });
   check('discard renders newest first at index zero without mutating model order',()=>{
     const original=JSON.stringify(discardCards),deckBefore=[...slots('deckTopEdge')].map(x=>x.dataset.key).join(',');
@@ -192,7 +225,29 @@ function browserChecks() {
     window.dispatchEvent(new PointerEvent('pointerup',{pointerId:1}));btn.click();
     assert(root.getBoundingClientRect().left<before.left);
     assert(slots('deckTopEdge').length===count&&!document.getElementById('deckTopEdge').hidden);
+    assert(btn.getAttribute('aria-expanded')==='true','the click following a drag is suppressed');
     assert(root.getBoundingClientRect().top>=0&&root.getBoundingClientRect().right<=window.innerWidth);
+  });
+  check('folding shrinks a manually sized float and survives rebuilds without replacing expanded size',()=>{
+    let root=document.getElementById('deckEdgeUI');
+    const size={width:root.getBoundingClientRect().width,height:root.getBoundingClientRect().height};
+    const press=()=>{
+      handles()[0].dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:9,clientX:20,clientY:20}));
+      window.dispatchEvent(new PointerEvent('pointerup',{pointerId:9}));handles()[0].click();
+    };
+    press();handles()[1].click();handles()[2].click();
+    assert(root.getBoundingClientRect().height<size.height&&root.getBoundingClientRect().height<200,'no fixed-height blank area after folding');
+    assert(root.getBoundingClientRect().width===size.width);
+    assert([...handles()].every(button=>button.getAttribute('aria-expanded')==='false'));
+    for(let i=1;i<handles().length;i++)assert(Math.abs(handles()[i].getBoundingClientRect().top-handles()[i-1].getBoundingClientRect().bottom-4)<0.1,'folded rows keep the same 4px gap');
+    const stale=handles()[0].onclick;
+    api.reset();api.refresh(true);stale({stopPropagation(){}});
+    api.setRegionVisible('bottom',false);api.setRegionVisible('bottom',true);
+    root=document.getElementById('deckEdgeUI');
+    assert([...handles()].every(button=>button.getAttribute('aria-expanded')==='false'));
+    assert(root.getBoundingClientRect().height<200);
+    handles().forEach(button=>button.click());
+    assert(root.getBoundingClientRect().width===size.width&&root.getBoundingClientRect().height===size.height,'expanded dimensions restored');
   });
   check('dispose invalidates stale handlers and pending refresh; start can recreate',()=>{
     const stale=handles()[0].onpointerdown;

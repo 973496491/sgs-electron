@@ -8,6 +8,8 @@ module.exports = function createDeckVisibilityPanel(options) {
     ["discard", "弃牌堆", "discardPileEdge", "弃"],
   ];
   let floatSize = null, resizeGrip = null;
+  // Page-local view state; Card/Zone and recording preferences remain with their owners.
+  const collapsed = { top: false, bottom: false, discard: false };
   const storageKey = "xcDeckVisibilitySettings";
   let preferences = { visible: false, topLimit: 20, bottomLimit: 20, discardLimit: 20,
     regions: { top: true, bottom: true, discard: true } };
@@ -41,6 +43,13 @@ module.exports = function createDeckVisibilityPanel(options) {
       position = { leftRatio: saved.leftRatio, topRatio: saved.topRatio };
     }
   } catch (error) { log("读取浮层位置失败：" + String(error)); }
+  const sizeStorageKey = "xcDeckVisibilitySize";
+  try {
+    const saved = JSON.parse(options.storage?.getItem(sizeStorageKey) || "null");
+    if (saved && [saved.width, saved.height].every(value => Number.isFinite(value) && value > 0)) {
+      floatSize = { width: saved.width, height: saved.height };
+    }
+  } catch (error) { log("读取浮层大小失败：" + String(error)); }
   let enabled = true;
   const sections = new Map();
   const styles = `
@@ -49,10 +58,10 @@ module.exports = function createDeckVisibilityPanel(options) {
       border-radius:8px;background:rgba(24,22,19,.94);color:#f2de9c;box-shadow:0 4px 14px #0007;
       font:13px/1.4 "Microsoft YaHei",sans-serif;pointer-events:auto;user-select:none;
       max-height:70vh;overflow:auto;overscroll-behavior:contain;}
-    .xc-deck-panel .xc-deck-section+.xc-deck-section{margin-top:6px;}
+    .xc-deck-panel .xc-deck-section+.xc-deck-section{margin-top:4px;}
     .xc-deck-panel .xc-deck-viewport{box-sizing:border-box;width:266px;max-width:calc(100vw - 30px);}
     .xc-deck-panel .xc-deck-list{display:flex;flex-direction:row;direction:ltr;flex-wrap:wrap;
-      justify-content:flex-start;gap:5px;padding:7px 2px 2px;align-content:flex-start;
+      justify-content:flex-start;gap:5px;padding:0 2px;align-content:flex-start;
       box-sizing:border-box;max-height:none;overflow:visible;}
     .xc-deck-floating>.xc-deck-resize{position:absolute;right:3px;bottom:3px;width:16px;height:16px;
       cursor:nwse-resize;touch-action:none;border-radius:2px;
@@ -61,11 +70,16 @@ module.exports = function createDeckVisibilityPanel(options) {
     .xc-deck-floating>.xc-deck-resize:focus-visible{outline:2px solid #ead49b;}
     .xc-deck-panel .xc-deck-slot{display:flex;align-items:center;}
     .xc-deck-panel .xc-deck-origin{display:inline-flex;align-items:center;justify-content:center;
-      box-sizing:border-box;min-width:30px;min-height:24px;flex-shrink:0;border:1px solid #b7a174;
+      box-sizing:border-box;width:33px;min-width:33px;height:38px;min-height:38px;
+      flex:0 0 33px;align-self:center;border:1px solid #b7a174;
       border-radius:3px;background:#615039;color:#f2de9c;font:inherit;font-weight:bold;
-      padding:0 5px;margin:0;cursor:grab;touch-action:none;}
+      padding:0 2px;margin:0;cursor:grab;touch-action:none;}
     .xc-deck-floating[data-dragging="true"] .xc-deck-origin{cursor:grabbing;}
     .xc-deck-panel .xc-deck-origin:hover{background:#756047;}
+    .xc-deck-panel .xc-deck-origin[aria-expanded="false"]{width:20px;min-width:20px;height:20px;min-height:20px;
+      flex:0 0 20px;padding:0;font-size:8px;line-height:8px;border-radius:2px;}
+    .xc-deck-panel .xc-deck-list[data-collapsed="true"]{height:20px;min-height:20px;max-height:20px;line-height:20px;}
+    .xc-deck-panel .xc-deck-list[data-collapsed="true"]>:not(.xc-deck-origin){display:none!important;}
     .xc-deck-panel .xc-deck-origin:focus-visible{outline:2px solid #ead49b;outline-offset:2px;}
     .xc-deck-panel .xc-deck-slot>.shoupai{display:inline-block!important;margin:0;float:none;}
     .xc-deck-panel .xc-deck-slot[data-uncertain="true"]>.shoupai{border:1px solid #ff4d4f!important;}
@@ -297,7 +311,7 @@ module.exports = function createDeckVisibilityPanel(options) {
     stopDrag();
     win.removeEventListener("resize", layout);
     for (const { origin } of sections.values()) {
-      origin.onpointerdown = null;
+      origin.onpointerdown = origin.onclick = null;
     }
     if (resizeGrip) resizeGrip.onpointerdown = resizeGrip.onkeydown = null;
     resizeGrip = null;
@@ -337,6 +351,11 @@ module.exports = function createDeckVisibilityPanel(options) {
     catch (error) { log("保存浮层位置失败：" + String(error)); }
   }
 
+  function saveSize() {
+    try { if (floatSize) options.storage?.setItem(sizeStorageKey, JSON.stringify(floatSize)); }
+    catch (error) { log("保存浮层大小失败：" + String(error)); }
+  }
+
   function constrainSize(size) {
     const maxWidth = Math.max(80, win.innerWidth - 16);
     const maxHeight = Math.max(72, Math.floor(win.innerHeight * 0.7));
@@ -349,32 +368,41 @@ module.exports = function createDeckVisibilityPanel(options) {
   function layout() {
     if (root && floatSize) {
       const size = constrainSize(floatSize);
+      const compact = Array.from(sections.keys()).some(side => collapsed[side]);
       root.style.width = size.width + "px";
-      root.style.height = size.height + "px";
+      // Temporarily use content height while folded; retain the expanded size for reopening.
+      root.style.height = compact ? "" : size.height + "px";
       panel.style.width = "100%";
-      panel.style.height = "100%";
-      panel.style.maxHeight = "none";
+      panel.style.height = compact ? "" : "100%";
+      panel.style.maxHeight = compact ? size.height + "px" : "none";
       for (const { viewport } of sections.values()) viewport.style.width = "100%";
     }
     clampPosition();
   }
 
-  function stopDrag() {
+  function stopDrag(event) {
     win.removeEventListener("pointermove", moveDrag);
     win.removeEventListener("pointerup", endDrag);
     win.removeEventListener("pointercancel", endDrag);
     win.removeEventListener("blur", stopDrag);
     if (root) root.dataset.dragging = "false";
-    if (drag?.moved && !drag.resize) savePosition();
+    if (drag?.entry && (drag.moved || event?.type === "pointercancel" || event?.type === "blur")) {
+      drag.entry.suppressClickUntil = Date.now() + 250;
+    }
+    if (drag?.moved) {
+      if (drag.resize) saveSize();
+      else savePosition();
+    }
     drag = null;
   }
 
-  function beginDrag(event, resize = false) {
+  function beginDrag(event, resize = false, entry = null) {
     if (event.button !== 0 || !root) return;
     stopDrag();
+    if (entry) entry.suppressClickUntil = 0;
     const rect = root.getBoundingClientRect();
     drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY,
-      left: rect.left, top: rect.top, moved: false, resize,
+      left: rect.left, top: rect.top, moved: false, resize, entry,
       width: rect.width || root.offsetWidth || 280,
       height: rect.height || root.offsetHeight || 120 };
     win.addEventListener("pointermove", moveDrag, { passive: false });
@@ -407,7 +435,16 @@ module.exports = function createDeckVisibilityPanel(options) {
 
   function endDrag(event) {
     if (!drag || event.pointerId !== drag.pointer) return;
-    stopDrag();
+    stopDrag(event);
+  }
+
+  function updateFold(side, text, entry) {
+    entry.list.dataset.collapsed = String(collapsed[side]);
+    entry.origin.textContent = collapsed[side] ? "▸" : entry.originText;
+    entry.origin.setAttribute("aria-expanded", String(!collapsed[side]));
+    const hint = text + "（点击" + (collapsed[side] ? "展开" : "收起") + "；拖动移动浮层）";
+    entry.origin.title = hint;
+    entry.origin.setAttribute("aria-label", hint);
   }
 
   function mount() {
@@ -441,14 +478,21 @@ module.exports = function createDeckVisibilityPanel(options) {
       const origin = doc.createElement("button");
       origin.type = "button";
       origin.className = "xc-deck-origin";
-      origin.textContent = originText;
       origin.dataset.side = side;
-      origin.title = text + "（拖动移动浮层）";
-      origin.setAttribute("aria-label", text + "，拖动移动浮层");
-      const entry = { origin, list, viewport };
+      origin.setAttribute("aria-controls", listID);
+      const entry = { origin, originText, list, viewport, suppressClickUntil: 0 };
       sections.set(side, entry);
+      updateFold(side, text, entry);
       origin.onpointerdown = event => {
-        if (root === host && sections.get(side) === entry) beginDrag(event);
+        if (root === host && sections.get(side) === entry) beginDrag(event, false, entry);
+      };
+      origin.onclick = event => {
+        if (root !== host || sections.get(side) !== entry) return;
+        event.stopPropagation();
+        if (Date.now() < entry.suppressClickUntil) return;
+        collapsed[side] = !collapsed[side];
+        updateFold(side, text, entry);
+        refresh(sceneActive);
       };
       list.appendChild(origin);
       viewport.appendChild(list);
@@ -472,6 +516,7 @@ module.exports = function createDeckVisibilityPanel(options) {
       const box = host.getBoundingClientRect();
       floatSize = constrainSize({ width: box.width + delta[0], height: box.height + delta[1] });
       layout();
+      saveSize();
       event.preventDefault();
       event.stopPropagation();
     };
@@ -547,7 +592,7 @@ module.exports = function createDeckVisibilityPanel(options) {
     layout();
   }
 
-  // Keep position and the unified float size for this page; discard scene DOM/data.
+  // Preserve persisted position/size and page-local folds; discard scene DOM/data.
   return {
     refresh, reset: release, getRanges, setVisible, setLimits, mountControls,
     getRegionVisibility, setRegionVisible,

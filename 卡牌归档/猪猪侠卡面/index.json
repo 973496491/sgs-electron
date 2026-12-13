@@ -1,0 +1,1278 @@
+[
+  {
+    "olKey": "Sha_png",
+    "names": [
+      "杀"
+    ],
+    "file": "faces/Sha_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 408,
+        "y": 573
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "c110e84cfd7a04fa88c16df3290a61a2481d8e6ac3872d47c6e919838e34da8a",
+    "rgbaSha256": "9d651f02c4bf24dbee4b89712d666d847cfc457316e58c2f9ddefe1e589e230f",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "LeiSha_png",
+    "names": [
+      "雷杀"
+    ],
+    "file": "faces/LeiSha_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 408,
+        "y": 1337
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "92d1bb3a483d8a359dc5f4686f7c28b344d4580ebd98e6c1755c2dc22436aaef",
+    "rgbaSha256": "9d48c2ae67d8e8b2c6f9988f229e21b0b5dfa6087e95db3902299eaf4b9cf7d7",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "HuoSha_png",
+    "names": [
+      "火杀"
+    ],
+    "file": "faces/HuoSha_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 272,
+        "y": 1337
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "6bac8766c0dbfc38f2373789b86477fee9b95d547ad19287b84f9d075d279e64",
+    "rgbaSha256": "faf1a19d1c0e63e16f36c350e1f34b41158ecb3f96ebf7f2e18efa6b1616d9ac",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "Shan_png",
+    "names": [
+      "闪"
+    ],
+    "file": "faces/Shan_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 544,
+        "y": 382
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "6e84829c312ee230c5aa14394edd726a73b51587a0d1fd94e737bf63766bbf0d",
+    "rgbaSha256": "1991c85beb5cf63437210fee518b633414aeb7fcbd7de0a307341d1a97564a9a",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "Tao_png",
+    "names": [
+      "桃"
+    ],
+    "file": "faces/Tao_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 1088,
+        "y": 1146
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "318a92ccba18ae88c4bb48c5a09656c23c524e8dd2ee1480e777976ee9e880b5",
+    "rgbaSha256": "ef509641ac8de9eca199bc003eb3418aff60592d6f584e3b70332fe8d1a672b6",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "Jiu_png",
+    "names": [
+      "酒"
+    ],
+    "file": "faces/Jiu_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 952,
+        "y": 382
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "340c11bedc2a2f07e306b9eff4a366701823d03b88b104bfd93b152fe3e55635",
+    "rgbaSha256": "fd616a3ae31ca10039a22871d5d1a240fff8990aadda196d623c44f82cb47309",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "ZhuGeLianNu_png",
+    "names": [
+      "诸葛连弩"
+    ],
+    "file": "faces/ZhuGeLianNu_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 1632,
+        "y": 0
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "b30a98e6e667731ed91c370d7bdcc2bc98cf60a040425d63c84c593d19886ce7",
+    "rgbaSha256": "5ae196b17f484d09c5211b6b319d5420bfcd909a4593d63276ef39b5f3854d37",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "CiXiongShuangGuJian_png",
+    "names": [
+      "雌雄双股剑"
+    ],
+    "file": "faces/CiXiongShuangGuJian_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 1224,
+        "y": 1719
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "16e6cbc1b97bfc041b0a74762318ea884410f4984b659025bb30f498c1ae2901",
+    "rgbaSha256": "1e941a03d99c050c2806aa54fb7ca5fbd36af7f8d4bcb3d669514ce839515d2c",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "QingGangJian_png",
+    "names": [
+      "青釭剑"
+    ],
+    "file": "faces/QingGangJian_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 544,
+        "y": 0
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "529c22e73217394894e6d50fb4a72d97b993790373d4bd7066b77b2f2c4f536d",
+    "rgbaSha256": "faaf82bce04c8d3d835b6c6c32ab1be80b324cd8dab136a820e76b14c76668e4",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "QingLongYanYueDao_png",
+    "names": [
+      "青龙偃月刀"
+    ],
+    "file": "faces/QingLongYanYueDao_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 0,
+        "y": 955
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "35089ce4d1e70cad8a4aa9f1fdbe453a24f25d49b7b0d0f7bdb3174eb19ffaf4",
+    "rgbaSha256": "7a8db06e9fc074ea2b92245ef30feabc03cf3c0cf6fc13e19d1cdb6283b9916b",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "ZhangBaSheMao_png",
+    "names": [
+      "丈八蛇矛"
+    ],
+    "file": "faces/ZhangBaSheMao_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 544,
+        "y": 1528
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "aab9f6a1dfdc71ca332aebf31358bcbc6c924497e3ce6dbe6c0332f6746a60d8",
+    "rgbaSha256": "a07f686cf44e476abd35ad664efd6288cbe4a6b92843750523b70fa72fe2ca15",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "GuanShiFu_png",
+    "names": [
+      "贯石斧"
+    ],
+    "file": "faces/GuanShiFu_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 952,
+        "y": 0
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "3390c3fcc809c8faa2b901bf5c0793b016e25de577cf8af8e1d7c7326c82d564",
+    "rgbaSha256": "ff124691c7c30a72f9d7424eff16cf9bdc5769096d320129ea68a93fef97d3dd",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "QiLinGong_png",
+    "names": [
+      "麒麟弓"
+    ],
+    "file": "faces/QiLinGong_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 408,
+        "y": 191
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "ff00e19677bdfbaa81422926c54231dda8388fb9bb27d007d03cc487b4ffcb18",
+    "rgbaSha256": "2297757475f2f099bf758fb8581e4a420f8939086ce84045f0398656ca70d9d3",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "GuDingDao_png",
+    "names": [
+      "古锭刀"
+    ],
+    "file": "faces/GuDingDao_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 0,
+        "y": 1528
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "57c969695b3c1f5a7bc9a6cf819de031516d1d1cfe00da441e47f8b29828a4ca",
+    "rgbaSha256": "4419047c91d4b7c6a8e6cdd0364d33ccb9d985e981120e524e0370701dededf0",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "ZhuQueYuShan_png",
+    "names": [
+      "朱雀羽扇"
+    ],
+    "file": "faces/ZhuQueYuShan_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 680,
+        "y": 1528
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "3944a4840aba3c8cc75d53a84858e4cf173a48bd6d6dc5c7e6d6e47b1d6198ce",
+    "rgbaSha256": "e3de0ff22f318b39dfaaba0a85a59bc774394e9e0ca6415633aa1f7f79050514",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "FangTianHuaJi_png",
+    "names": [
+      "方天画戟"
+    ],
+    "file": "faces/FangTianHuaJi_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 544,
+        "y": 573
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "a6343e8bbdac69701a7fdc68c4db6a738b0ebaa5b4dc891401bc340c47328646",
+    "rgbaSha256": "4f82387ef4877239ac9dde888d9ec731af168f483d033ff31c3a65301739d1cc",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "HanBingJian_png",
+    "names": [
+      "寒冰剑"
+    ],
+    "file": "faces/HanBingJian_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 680,
+        "y": 573
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "296343cd01a262ca68710c5d30e51e87ead6ee790414ec310aa5a8699dce3d5e",
+    "rgbaSha256": "48adb61655f8e6a394496645ac5ad1099de4940c0da1ac67820ffdf03c099091",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "BaGuaZhen_png",
+    "names": [
+      "八卦阵"
+    ],
+    "file": "faces/BaGuaZhen_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 1768,
+        "y": 955
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "8c5b812c5ff050e4d282ed4f921d8c059963698dbb895fa9ee2d584ef396fbce",
+    "rgbaSha256": "ab441c0cb63b5285f11e7b8933dd4a4d4289bd6df004de3f8eae68dd16568c3c",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "RenWangDun_png",
+    "names": [
+      "仁王盾"
+    ],
+    "file": "faces/RenWangDun_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 408,
+        "y": 382
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "a1ce33ff3ed107d8c8a95e2e1f6414430c622d55143c62172634c04e1851e91f",
+    "rgbaSha256": "fb0e33ceded01eb0e34a768e49562ae679d7bee59e1718b2d6b40ff979b3edd6",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "TengJia_png",
+    "names": [
+      "藤甲"
+    ],
+    "file": "faces/TengJia_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 1632,
+        "y": 382
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "01ad3f7a7c752ede795c1d1b08b14acd2c2e420b6cc0b11a6ec0b3f7dec2cb58",
+    "rgbaSha256": "b52414450d784a65fd545c2f2c260f6c475706f68505b07020a5add014add269",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "BaiYinShiZi_png",
+    "names": [
+      "白银狮子"
+    ],
+    "file": "faces/BaiYinShiZi_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 1632,
+        "y": 1528
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "724cd1c40e5da8bbd0f9704cc514f937dc5dfa77201efda69c4d78996967552b",
+    "rgbaSha256": "add9d52933a28bf68fcbdf35c2f2c61ab248e6fbfc7ab77861963c1b3be92147",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "MuNiuLiuMa_png",
+    "names": [
+      "木牛流马"
+    ],
+    "file": "faces/MuNiuLiuMa_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 0,
+        "y": 382
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "50d238c984f70512adef422e57ce43ab21479e316c43c060b85dc15d9888c034",
+    "rgbaSha256": "c803c7275318ded0b39def37dc2c59b88e95d8b4f3d9176a00baa55811c3891b",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "ChiTu_png",
+    "names": [
+      "赤兔"
+    ],
+    "file": "faces/ChiTu_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 1632,
+        "y": 1146
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "d0369e9b41d47f8164a924ed34c54bd8847205bda4670afc776319bf4da41e5d",
+    "rgbaSha256": "46c7551eb1c5ff831ab96ce128e408f6a0f0f5b92936951fbd33354dae2a5751",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "ZiXing_png",
+    "names": [
+      "紫騂"
+    ],
+    "file": "faces/ZiXing_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 816,
+        "y": 1337
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "a6c9bfc7f9e715091e4aa322efd0159d2ea6b83f7f43131bf012a31f74af672f",
+    "rgbaSha256": "f4146dcd3368043de4c446375f9d3a6c4803eb57d1b4b52a051285d97f0c9ed7",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "DaWan_png",
+    "names": [
+      "大宛"
+    ],
+    "file": "faces/DaWan_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 1632,
+        "y": 955
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "680cc2778f71b2d9ae058f7d84575ad31f90d94f0ce9bf96aa532e7137b3edb9",
+    "rgbaSha256": "74f3cb703f971fd4b90bc6e4bfef08b581f635a92b40674c4d0523788dead2b3",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "JueYing_png",
+    "names": [
+      "绝影"
+    ],
+    "file": "faces/JueYing_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 136,
+        "y": 1719
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "ea80f7ae0cb760d9ac2dd7c7a03e4afb05c62d6e430e270ec7640e1b9d338fe9",
+    "rgbaSha256": "2a95b79b738f4c5746714eee77e508b91971a046c7903b9191c2b2ec64e7243a",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "DiLu_png",
+    "names": [
+      "的卢"
+    ],
+    "file": "faces/DiLu_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 1496,
+        "y": 1146
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "53b57555842dc95e1d3ddf4b15c792d6d46e750aac92991275eb1e278bb28dfe",
+    "rgbaSha256": "018dd640770bb65ed6e3188de0e78ccb5bd6e375983af9bdeca5258fe51d971d",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "ZhuaHuangFeiDian_png",
+    "names": [
+      "爪黄飞电"
+    ],
+    "file": "faces/ZhuaHuangFeiDian_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 1360,
+        "y": 382
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "a0603227693161e71f99dbbc5c5d52122d30870fbf07643cf9440e328994fe38",
+    "rgbaSha256": "b0f1fa18d15dfe1fe09ac0f4e8e39e23292da73768ad7ef5cc09b0265ef74189",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "HuaLiu_png",
+    "names": [
+      "骅骝"
+    ],
+    "file": "faces/HuaLiu_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 1088,
+        "y": 0
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "bfb21e61744a56836f251807a4a5d42fa53be0c5b3722ff469e8222462c9087f",
+    "rgbaSha256": "a6af93332b424f97b132326b9e078e4e98857e411dc3d3d9e39be304994da4e4",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "ShunShouQianYang_png",
+    "names": [
+      "顺手牵羊"
+    ],
+    "file": "faces/ShunShouQianYang_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 680,
+        "y": 1719
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "04dc18dd4794a66fb4fa94c79e3c1ad571c597cf19fb6ecac1ebfa72fb4273f3",
+    "rgbaSha256": "81681d67036b02c3646027b31a03ac2251aaea6c2d4da6e1064fa475f9a2971b",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "GuoHeChaiQiao_png",
+    "names": [
+      "过河拆桥"
+    ],
+    "file": "faces/GuoHeChaiQiao_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 136,
+        "y": 1337
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "64567cc554bb768430ee2f4b3f559bb43f2b06b99fa86d91945059b97514b9dc",
+    "rgbaSha256": "fb2e3ded2801d4beaa152f428153b23bb56175de6c8170c8a97e2e9363b8e1d4",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "WuGuFengDeng_png",
+    "names": [
+      "五谷丰登"
+    ],
+    "file": "faces/WuGuFengDeng_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 1904,
+        "y": 191
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "70d242fba34e916ba921394f14750cdec5193e27586c6dbeec0854aace5fab29",
+    "rgbaSha256": "c820051373c480ea958986096173255d0f81b12612e23e0f1b1757a1622946bc",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "JueDou_png",
+    "names": [
+      "决斗"
+    ],
+    "file": "faces/JueDou_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 1224,
+        "y": 0
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "b9b4e2b79062373c7444aefc55de7df746044f9b904584e0d8724e5734908f35",
+    "rgbaSha256": "bb6dc6648b6523483e15281bada100466a1cfdb58fc0259a5a4416d3816e51db",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "NanManRuQin_png",
+    "names": [
+      "南蛮入侵"
+    ],
+    "file": "faces/NanManRuQin_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 136,
+        "y": 191
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "26442445cf5d87cef03918d79898cafea9577d410663c48cf03811e0a2413589",
+    "rgbaSha256": "af08e080bed5a55d1ac84cd9f37308b92cf61b57f4d7039b855e64fd58ea6288",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "WanJianQiFa_png",
+    "names": [
+      "万箭齐发"
+    ],
+    "file": "faces/WanJianQiFa_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 1360,
+        "y": 955
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "4355b8e87975d2d8abb8edda495324aa5f420093dc9b803b543b5e0b87af0da0",
+    "rgbaSha256": "4b0f18dbba46c26dd95e368a1b152a41bdc9b096001e6e289a52c4431813eaa2",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "ShanDian_png",
+    "names": [
+      "闪电"
+    ],
+    "file": "faces/ShanDian_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 680,
+        "y": 191
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "90b64f3e4637651d0b434f196cbf2af06575cb3c7bb70419c960ec1edbe3b570",
+    "rgbaSha256": "7b5e5487d63dcf2db7ff0304edb9fae56b0cc12b85264e8fae3a64687c3fb748",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "TaoYuanJieYi_png",
+    "names": [
+      "桃园结义"
+    ],
+    "file": "faces/TaoYuanJieYi_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 1496,
+        "y": 573
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "b7f2c6450520d7c5c4f01df13ef22b67879e626ccf7cb6f3f054226a30a4da5c",
+    "rgbaSha256": "aad17daad09002e5016adfb661a523e163ceebe952b94c22716228179026a884",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "WuXieKeJi_png",
+    "names": [
+      "无懈可击"
+    ],
+    "file": "faces/WuXieKeJi_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 1224,
+        "y": 1337
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "d136ffcd70621555caf6a941e65bceb6c47ab36d4601720b00870053eeb480d2",
+    "rgbaSha256": "400feb8545bb2aef9e2d4837124975d85308b67a50be06b084f7c39b3a4ba7ab",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "LeBuSiShu_png",
+    "names": [
+      "乐不思蜀"
+    ],
+    "file": "faces/LeBuSiShu_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 272,
+        "y": 1528
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "060a3553e2130ab946e8b7051a9a349e7fd8d2e753604f6ec8b71a32405cda1e",
+    "rgbaSha256": "577f7d14985686aac13b55f784cf89ec9bd27fab10f1fa2a91ebab56aac321d2",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "TieSuoLianHuan_png",
+    "names": [
+      "铁索连环"
+    ],
+    "file": "faces/TieSuoLianHuan_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 816,
+        "y": 1719
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "bc2bde7ac95512a2e98bb8c19487e8ff144138f5080523b2f6060c1c468bb617",
+    "rgbaSha256": "9cbff62e644495c1edee52f5affa76428f46643572446bb19687ad6fb390b77d",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "BingLiangCunDuan_png",
+    "names": [
+      "兵粮寸断"
+    ],
+    "file": "faces/BingLiangCunDuan_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 1904,
+        "y": 955
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "469b6559f85e80007ec570ef45408027593c86e3880ed3bc7c8a5680c112c9f3",
+    "rgbaSha256": "9d1aad71f1528331b4f7b5662336edef493513f0a60650bd28d5572563b2cb6d",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "JieDaoShaRen_png",
+    "names": [
+      "借刀"
+    ],
+    "file": "faces/JieDaoShaRen_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 544,
+        "y": 955
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "d3a8f9b052d3045ee0abedf299e10296652649f89518e81802ffafc70ef7cf20",
+    "rgbaSha256": "81ba52baa6473279793810c6abde2dc7528c82dab343c64e6b3a633626ea6917",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "HuoGong_png",
+    "names": [
+      "火攻"
+    ],
+    "file": "faces/HuoGong_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 408,
+        "y": 764
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "3be80485a7daa7f21efa48b9f82967c95ed41feed0b29bebdcd3e453e6f35cd8",
+    "rgbaSha256": "af52dbb6a86aa82c22ee500aeeeb39049899c8c63e42ab88b5fdb5706eb6ac37",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  },
+  {
+    "olKey": "WuZhongShengYou_png",
+    "names": [
+      "无中生有"
+    ],
+    "file": "faces/WuZhongShengYou_png.png",
+    "sourceEntry": {
+      "frame": {
+        "h": 190,
+        "idx": 0,
+        "w": 135,
+        "x": 1496,
+        "y": 955
+      },
+      "sourceSize": {
+        "h": 190,
+        "w": 135
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    "sourcePage": "cardZhuZhuXia.png",
+    "sha256": "a0fcdf40e315a3cea64e0da85fa8b6800b617ef944d7c5bf0cda12da4f56496b",
+    "rgbaSha256": "87ef73274482b2c22a010054d24a0d0849c675cfd0cf9de9e8ee15006e3c87d0",
+    "rgbaEqual": true,
+    "match": "exact texture name; OL identity/junzheng configuration verified in P00"
+  }
+]
