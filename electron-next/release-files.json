@@ -3,6 +3,16 @@
   "files": [
     {
       "sourceRoot": "repo",
+      "source": "electron-next/src/adapters/shixi-client.js",
+      "target": "modules/adapters/shixi-client.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/features/shixi-tags.js",
+      "target": "modules/features/shixi-tags.js"
+    },
+    {
+      "sourceRoot": "repo",
       "source": "electron-next/src/features/card-effects.js",
       "target": "modules/features/card-effects.js"
     },

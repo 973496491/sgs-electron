@@ -1,0 +1,792 @@
+{
+  "date": "2026-12-13",
+  "source": "tmp/bubble-audit-20261213/main.js",
+  "sha256": "2f07f98afe79ad6a1b41bf73ae2ab40ecfa0591733b1ef47e5f08d0ed5938b65",
+  "sources": [
+    {
+      "url": "https://web.sanguosha.com/220/h5_2/sgsGame_a.sgs",
+      "utc": "2026-12-13T13:31:22.232358+00:00",
+      "bytes": 5665543,
+      "sha256": "d17d93aef1bda057b1f763e22767e25f02afa07ab7e44c9dcab1f749bf68b72c",
+      "headers": {
+        "Date": "Sun, 13 Dec 2026 13:31:22 GMT",
+        "Last-Modified": "Thu, 10 Dec 2026 02:27:30 GMT",
+        "ETag": "\"6b1a0e12-567307\""
+      },
+      "entry": "sgsGame_a.sgs",
+      "plaintextSha256": "2f07f98afe79ad6a1b41bf73ae2ab40ecfa0591733b1ef47e5f08d0ed5938b65"
+    },
+    {
+      "url": "https://web.sanguosha.com/220/h5_2/res/config/Config.sgs",
+      "utc": "2026-12-13T13:31:22.660161+00:00",
+      "bytes": 4590399,
+      "sha256": "96ca7672e0ad4b9d9625069ab8afdac0cab468d34d89d3f5c022f25c4fc7a2cd",
+      "headers": {
+        "Date": "Sun, 13 Dec 2026 12:51:49 GMT",
+        "Last-Modified": "Sat, 12 Dec 2026 14:30:25 GMT",
+        "ETag": "\"6b1d5a81-460b3f\""
+      }
+    }
+  ],
+  "methods": {
+    "ShiXi": {
+      "offset": 16230323,
+      "source": "class ESi extends Kei{selectedFlower=0;flowerSkillMap=new Map;constructor(){super(),this.activeMode=YGt.ACTIVE,this.cardCountMin=this.cardCountMax=1,this.needShowVirtualCard=!0,this.avatarSkillCardBaseType=QGt.JINNANG,this.cardSelector=new abi(this),this.selectedFlower=-1,this.enableCancel=!0,this.needCancel=!0,this.timeLimitRound=20}get Activated(){let t=Laya.superGetter(ESi,this,\"Activated\");if(t&&0===this.flowerSkillMap.size&&(t=!1),t){let i=!1;this.flowerSkillMap.forEach(((t,s)=>{if(!i){let t=0;this.Seat.HandCards.forEach((i=>{i.CardFlower==s&&t++})),t<=0&&this.Seat.EquipCards.forEach((i=>{i.CardFlower==s&&t++})),t>0&&(i=!0)}})),i||(t=!1)}if(t){let i=this.Seat.GetSeatState(sE.DATA_GEZHI);if(i&&i.Opened){let s=i.getDisableCardType();(qGt.NORMAL_JINGNANG&s)>0&&(t=!1)}}return t}GetMultiSelectDatas(t){let i,s=[],e=this.activeTip;this.selectedFlower=-1;let h=[{flower:ZF.Spade,name:\"黑桃\"},{flower:ZF.Heart,name:\"红桃\"},{flower:ZF.Diamond,name:\"方片\"},{flower:ZF.Club,name:\"梅花\"}];for(let t of h)if(this.flowerSkillMap.has(t.flower)){let e=0;this.Seat.HandCards.forEach((i=>{i.CardFlower==t.flower&&e++})),this.Seat.EquipCards.forEach((i=>{i.CardFlower==t.flower&&e++})),i=new SGt,i.label=t.name,i.enabled=e>0,i.sendData=t.flower,i.callBack=this.SetSelectFlower,i.callBackParams=[t.flower],i.thisObject=this,s.push(i)}return s.length>0&&(i=new SGt,i.label=KOt.Cancel,i.callBack=this.SetSelectFlower,i.callBackParams=[-1],i.thisObject=this,i.enabled=!0,s.push(i)),{btnDatas:s,optMsg:e,isWindow:!1}}GetResponser(t){return this.responser||(this.responser=new i6t),this.responser}SetSelectFlower(t){dt.I().event(MF.HIDE_SPELLSELECTOR,[!0,!0]),t>=0&&(this.selectedFlower=t,this.Seat.TouchSkill(this.ID,this.ActiveTip,!0))}get VirtualSkillIds(){if(this.selectedFlower>=0){let t=this.getSkillIdByFlower();return t>0?[t,0]:[0,0]}let t=[];return this.forEachUsableFlower(((i,s)=>{t.push(s,0)})),t}forEachUsableFlower(t){[ZF.Spade,ZF.Heart,ZF.Diamond,ZF.Club].forEach((i=>{this.flowerSkillMap.has(i)&&this.HasFlowerCard(i)&&t(i,this.flowerSkillMap.get(i))}))}HasFlowerCard(t){let i=0;return this.Seat.HandCards.forEach((s=>{s.CardFlower==t&&i++})),i<=0&&this.Seat.EquipCards.forEach((s=>{s.CardFlower==t&&i++})),i>0}GetFlowerCardCount(t){let i=0;return this.Seat.HandCards.forEach((s=>{s.CardFlower==t&&i++})),this.Seat.EquipCards.forEach((s=>{s.CardFlower==t&&i++})),i}SkillChangeCardWords(t,i,s,e=!1){if(!s||!s.IsVirtualCard||!s.FirstSkill)return\"\";let h=0;if(this.selectedFlower>0&&this.flowerSkillMap.get(this.selectedFlower)==s.FirstSkill.ID&&(h=this.selectedFlower),!h&&s.Flag>0&&(h=this.getFlowerByVirtualFlag(s.Flag,s.FirstSkill.ID)),!h&&Array.isArray(t)&&t.length>0){let i=Number(t[0])||0;i>0&&this.flowerSkillMap.get(i)==s.FirstSkill.ID&&(h=i)}return h||this.flowerSkillMap.forEach(((t,i)=>{h||t!=s.FirstSkill.ID||(h=i)})),h>0?ZF.GetChineseName(h)+this.GetFlowerCardCount(h)+\"张\":\"\"}getFlowerByVirtualFlag(t,i){let s=0,e=1;return this.forEachUsableFlower(((h,r)=>{s||e!=t||r==i&&(s=h),e++})),s}get Describe(){let t=Laya.superGetter(ESi,this,\"Describe\");if(this.flowerSkillMap.size>0){t+=\"\\n本局游戏为：\";let i=[ZF.Spade,ZF.Heart,ZF.Diamond,ZF.Club],s=[];for(let t of i)if(this.flowerSkillMap.has(t)){let i=this.flowerSkillMap.get(t),e=AK.I().GetSkillInfoById(i);if(e){let i=ZF.GetChineseName(t);s.push(i+lt.F(KOt.ROGUE_CARD_NAME,e.name))}}if(s.length>0)for(let i=0;i<s.length;i++)t+=\"\\n\",i===s.length-1?t+=s[i]+\"。\":t+=s[i]+\"；\"}return t}UpdateRoleDataResponse(t,i,s=!1){if(super.UpdateRoleDataResponse(t,i,s),t&&i&&t.Datas&&t.Datas.length>=3){let i=t.Datas[2]||0;if(i>0&&i<=4){this.flowerSkillMap.clear();for(let s=0;s<i;s++){let i=3+2*s+1,e=3+2*s;if(t.Datas.length>e){let s=t.Datas[i]||0,h=t.Datas[e]||0;s>0&&h>0&&this.flowerSkillMap.set(h,s)}}}}}getSkillIdByFlower(){return this.flowerSkillMap.get(this.selectedFlower)||0}GetFlowerFromSelectedVirtual(){let t=this.CardSelector&&this.CardSelector.SelectedCards&&this.CardSelector.SelectedCards[0];if(!t)return 0;if(!t.IsVirtualCard)return this.flowerSkillMap.has(t.CardFlower)?t.CardFlower:0;if(t.FirstSkill&&t.Flag>0){let i=this.getFlowerByVirtualFlag(t.Flag,t.FirstSkill.ID);if(i>0)return i}return t.FirstSkill?this.getFlowerBySkillIfUnique(t.FirstSkill.ID):0}getFlowerBySkillIfUnique(t){let i=0,s=0;return this.flowerSkillMap.forEach(((e,h)=>{e==t&&(s++,i=h)})),1==s?i:0}Use(t,i,s,e){let h=this.selectedFlower>0?this.selectedFlower:this.GetFlowerFromSelectedVirtual();h>0?(this.params=[h],Yei.SendUseSpell(s.Index,this.ID,i,t,s.Index,this.skillCard.CardId,this.params),this.selectedFlower=-1):super.Use(t,i,s,e)}}",
+      "sha256": "c0c3d8aa4b9b34515aef35b1e3dbf04d4cc3c3e1b1a7720baefcadf6a60da9b5"
+    },
+    "flower": {
+      "offset": 2904897,
+      "source": "class ZF{static None=0;static heart=1;static diamond=2;static spade=3;static club=4;static pSpade=1;static pHeart=2;static pClub=3;static pDiamond=4;static joker=5;static pNone=6;static get Heart(){return aai.IsPokerDDZ?ZF.pHeart:ZF.heart}static get Diamond(){return aai.IsPokerDDZ?ZF.spade:ZF.diamond}static get Spade(){return aai.IsPokerDDZ?ZF.pSpade:ZF.spade}static get Club(){return aai.IsPokerDDZ?ZF.pClub:ZF.club}static get PHeart(){return ZF.pHeart}static get PSpade(){return ZF.pSpade}static get PClub(){return ZF.pClub}static get PDiamond(){return ZF.pDiamond}static get Joker(){return ZF.joker}static Black=2;static Red=1;static colorNames=[\"\",\"hong\",\"Hei\"];static FlowerList=[ZF.heart,ZF.diamond,ZF.spade,ZF.club];static FlowerResName=[\"None\",\"heart\",\"diamond\",\"spade\",\"club\"];static PokerFlowerList=[ZF.PSpade,ZF.pHeart,ZF.pClub,ZF.pDiamond,ZF.Joker];static PokerFlowerResName=[\"None\",\"spade\",\"heart\",\"club\",\"diamond\",\"joker\"];constructor(){}static GetColorChineseName(t){return t<=2&&t>=0?KOt.Card_Color_Name_Array[t]:\"\"}static GetFlowerResName(t){return ZF.FlowerResName[t]}static GetFlowerName(t){return ZF.FlowerResName[t]}static TO_TAG=[\"\",\"♥\",\"♦\",\"♠\",\"♣\"];static TO_TAG_COLOR_PC=[\"\",\"<font style='stroke:2px;strokeColor:#AAAAAA;color:#DC143C'>♥</font>\",\"<font style='stroke:2px;strokeColor:#AAAAAA;color:#DC143C'>♦</font>\",\"<font style='stroke:2px;strokeColor:#AAAAAA;color:#000000'>♠</font>\",\"<font style='stroke:2px;strokeColor:#AAAAAA;color:#000000'>♣</font>\"];static TO_TAG_COLOR=[\"\",\"<color=#DC143C>♥</color>\",\"<color=#DC143C>♦</color>\",\"<color=#000000>♠</color>\",\"<color=#000000>♣</color>\"];static TO_TAG_RECORD_U3D=[\"\",\"record_heart\",\"record_diamond\",\"record_spade\",\"record_club\"];static GetTag(t){return this.TO_TAG[t]}static CardFlowerToSprite(t){let i=this.TO_TAG.indexOf(t);return i>-1?lt.F(KOt.RECORD_SPRITE_RECORD,this.TO_TAG_RECORD_U3D[i]):t}static CardFlowerStrToSprites(t){let i=t?t.length:0,s=\"\";for(let e=0;e<i;e++)s+=this.CardFlowerToSprite(t[e]);return s}static GetRecordTag(t){return aai.IsU3d?this.TO_TAG_COLOR[t]:ZF.GetTag(t)}static GetTagStr(t){let i=\"\";return aai.IsU3d?(i=ZF.TO_TAG[t],i=ZF.CardFlowerStrToSprites(i)):i=ZF.TO_TAG_COLOR_PC[t],i}static GetTagDes(t){var i=\"\";return aai.IsU3d?(t&1<<ZF.Heart&&(i+=ZF.TO_TAG[ZF.Heart]),t&1<<ZF.Diamond&&(i+=ZF.TO_TAG[ZF.Diamond]),t&1<<ZF.Spade&&(i+=ZF.TO_TAG[ZF.Spade]),t&1<<ZF.Club&&(i+=ZF.TO_TAG[ZF.Club]),i=ZF.CardFlowerStrToSprites(i)):(t&1<<ZF.Heart&&(i+=ZF.TO_TAG_COLOR_PC[ZF.Heart]),t&1<<ZF.Diamond&&(i+=ZF.TO_TAG_COLOR_PC[ZF.Diamond]),t&1<<ZF.Spade&&(i+=ZF.TO_TAG_COLOR_PC[ZF.Spade]),t&1<<ZF.Club&&(i+=ZF.TO_TAG_COLOR_PC[ZF.Club])),i}static TO_COLOR=[\"\",\"#FF0000\",\"#FF0000\",\"#999999\",\"#999999\"];static GetColor(t){return this.TO_COLOR[t]}static GetChineseName(t){return KOt.Card_Flower_Name_Array[t]}static CardNumberName=[\"0\",\"A\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\",\"10\",\"J\",\"Q\",\"K\"];static GetNumberResName(t,i){let s;return s=ZF.GetColorByFlower(i)==ZF.Red?\"red_\"+ZF.CardNumberName[t]:\"black_\"+ZF.CardNumberName[t],s}static GetRangeResName(t){return\"range_\"+t}static GetCardNumberName(t){return this.CardNumberName[t]}static GetRecordCardNumberName(t,i=!0){if(aai.IsU3d){let s=i?\"record_r_\":\"record_b_\";return lt.F(KOt.RECORD_SPRITE_RECORD,s+t)}return this.GetCardNumberName(t)}static GetSkillTipCardFlowerAndNumber(t){return\"\"}static GetColorByFlower(t){let i=ZF.None;return ZF.Heart==t||ZF.Diamond==t?i=ZF.Red:ZF.Spade!=t&&ZF.Club!=t||(i=ZF.Black),i}static IsSameColor(t,i){return t==ZF.Heart||t==ZF.Diamond?i==ZF.Heart||i==ZF.Diamond:(t==ZF.Spade||t==ZF.Club)&&(i==ZF.Spade||i==ZF.Club)}static GetJuHunPokerFlowerResName(t,i=!1){return i?\"wild\":ZF.FlowerResName[t]}static GetPokerFlowerResName(t,i=!1){return i?\"wild\":ZF.PokerFlowerResName[t]}static GetPokerFlowerName(t){return ZF.PokerFlowerResName[t]}static JunHunPokerGetColorByFlower(t){let i=ZF.None;return ZF.PHeart==t||ZF.PDiamond==t?i=ZF.Red:ZF.PSpade!=t&&ZF.PClub!=t||(i=ZF.Black),i}static PokerGetColorByFlower(t){let i=ZF.None;return ZF.PHeart==t||ZF.PDiamond==t?i=ZF.Red:ZF.PSpade!=t&&ZF.PClub!=t||(i=ZF.Black),i}static PokerCardNumberName=[\"0\",\"A\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\",\"10\",\"J\",\"Q\",\"K\",\"A\",\"2\"];static PokerGetNumberResName(t,i,s=!1){let e;if(t>15)return 16==t?\"joker_small\":\"joker_big\";if(s)e=\"oringe_\"+ZF.PokerCardNumberName[t];else{e=ZF.PokerGetColorByFlower(i)==ZF.Red?\"red_\"+ZF.PokerCardNumberName[t]:\"black_\"+ZF.PokerCardNumberName[t]}return e}static JuHunPokerGetNumberResName(t,i,s=!1){let e;if(t>15)return 16==t?\"joker_small\":\"joker_big\";if(s)e=\"oringe_\"+ZF.PokerCardNumberName[t];else{e=ZF.GetColorByFlower(i)==ZF.Red?\"red_\"+ZF.PokerCardNumberName[t]:\"black_\"+ZF.PokerCardNumberName[t]}return e}static TO_TAG_COLOR_POKER=[\"\",\"<color=#000000>♠</color>\",\"<color=#DC143C>♥</color>\",\"<color=#000000>♣</color>\",\"<color=#DC143C>♦</color>\",\"\"];static TO_TAG_COLOR_POKER2=[\"\",\"<font color=#000000>♠</font>\",\"<font color=#DC143C>♥</font>\",\"<font color=#000000>♣</font>\",\"<font color=#DC143C>♦</font>\",\"\"];static GetTagStrPoker(t){let i=\"\";return i=aai.IsU3d?ZF.TO_TAG_COLOR_POKER[t]:ZF.TO_TAG_COLOR_POKER2[t],i}static CardNumberNamePoker=[\"\",\"\",\"\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\",\"10\",\"J\",\"Q\",\"K\",\"A\",\"2\",\"小王\",\"大王\"];static CardNumberNamePoker2=[0,0,0,3,4,5,6,7,8,9,10,11,12,13,1,2,16,17];static GetRecordCardNumberPoker(t,i){if(aai.IsU3d){let s=i?\"record_r_\":\"record_b_\";return t>=14&&(t-=13),lt.F(KOt.RECORD_SPRITE_RECORD,s+t)}let s=ZF.CardNumberNamePoker[t]||\"\",e=i?\"#DC143C\":\"#000000\";return lt.F(\"<font color={0}>{1}</font>\",e,s)}static GetTextByNumber(t){return this.CardNumberNamePoker[t]}}",
+      "sha256": "551dc1a5f2fe4101caf25f95fca1635a77c7a08bcaa1fd64aa491ce576949389"
+    },
+    "baseUpdate": {
+      "offset": 11404495,
+      "source": "UpdateRoleDataResponse(t,i,s=!1){this.roleDataResponseDatas=t.Datas,console.debug(\"====syc base UpdateRoleDataResponse msg:\"+t.Datas);let e=this.Seat;if(e||(e=i),t.IsSpell&&e&&t.Datas.length){let i=t.Datas[t.Datas.length-1];if(e.SetSkillUseCntInRound(this.SkillId,i),e.SetSkillUseCountInGame(this.SkillId,i),this.IsZhanFa){if(_5i.I().IsNewPlotSpell(this.SkillId)){let i=t.Datas[0]||0,s=t.Datas.slice(1,1+i);e.SetSeatZhanfas(this.SkillId,s),e.event(MF.ZHANFA_CHANGE)}}}s&&this.cleanSeatState(e)}",
+      "sha256": "09558096fb5b385bceb3682bff390c8fd9d82bc770b4fcb26e53e6b2a1dbffb0"
+    },
+    "baseClear": {
+      "offset": 11411739,
+      "source": "Clear(){this.ClearSkillData(),this.avatarSkills&&(this.avatarSkills.length=0),this.requestSkill&&(this.requestSkill.length=0),this.requestFlowers&&(this.requestFlowers.length=0),this.offsetSkills&&(this.offsetSkills.length=0),this.virtualGenerals&&(this.virtualGenerals.length=0),this.virtualSkills&&(this.virtualSkills.length=0),this.targetSelector&&(this.targetSelector.Clear(),this.targetSelector=null),this.cardSelector&&(this.cardSelector.Clear(),this.cardSelector=null),this.SpecialBackground?.Destroy(),this.RemoveReactiveListener()}",
+      "sha256": "9f9581b53ea026d4bc56189ebf1cd27693dc9af4ad691672187c2768fae3bb73"
+    },
+    "baseClearData": {
+      "offset": 11412439,
+      "source": "ClearSkillData(){this.fromSkillId=0,this.skillOnOtherSeatID=255,this.skillSeat=null,this.lastUseParamsFromServer=null,this.lastUseTargetFromServer=null,this.flag=0,this.fromPlayerSeat=null,this.toPlayerSeat=null}",
+      "sha256": "04be6a87ea10bed9ec870eb230c1bb4eb2f6f6e0d5567cf134c1af4399c32a56"
+    },
+    "baseRemark": {
+      "offset": 11412796,
+      "source": "SkillCardRemark(t){return\"\"}",
+      "sha256": "d12c35961239ef9fc154224e899279df93c10c05fc2e4ab87e1c00ca39ba431e"
+    },
+    "retain": {
+      "offset": 11411476,
+      "source": "get RetainRoleDataExLastParams(){return!0}",
+      "sha256": "ab40313a7cc0430611e7f6824bb4d71777c707a771138e222df918ca9101b058"
+    },
+    "getSkill": {
+      "offset": 21912758,
+      "source": "GetGeneralSkill(t,i=0){let s;if(0==i){let i=this.getSkillIndexOnSeat(t);i>-1&&(s=this.skillsOnSeat[i])}if(s||!this.general||0!=i&&this.general.CardId!=i||(s=this.general.GetSkill(t)),s||!this.general2||0!=i&&this.general2.CardId!=i||(s=this.general2.GetSkill(t)),!s){let i=this.getSkillIndexOnSeat(t);i>-1&&(s=this.skillsOnSeat[i])}return s}",
+      "sha256": "541d4792ce28850eda370334985d3e4322b8f9a163a03e3d4754d50d8433324b"
+    },
+    "remark": {
+      "offset": 21977678,
+      "source": "SetCardUIRemark(t){if(!t)return\"\";t.TagArr1.length=0,this.seatStateDic.forEach(((i,s)=>{let e=\"\";s&&s.HasStateCardWords()&&s.CardWordsOpened&&(e=s.CardStateCardWords(t)),e||(e=Xei.GetCardTag(s,t)),e&&t.AddCardTag(e)}));let i,s=0;if(this.general)for(s=0;s<this.general.Skills.length;s++){i=this.general.Skills[s];let e=i.SkillCardRemark(t);e&&t.AddCardTag(e)}if(this.general2)for(s=0;s<this.general2.Skills.length;s++){i=this.general2.Skills[s];let e=i.SkillCardRemark(t);e&&t.AddCardTag(e)}let e=aai.GetActiveTraitItems(this.Index,[this.GeneralId,this.General2Id]).reduce(((t,i)=>t.concat(i&&i.spell_ids||[])),[]).filter(((t,i,s)=>t>0&&s.indexOf(t)==i));if(e.length)for(let i=0;i<e.length;i++){let s=U9t.GetInstance(e[i]),h=s&&s.SkillCardRemark(t);h&&t.AddCardTag(h)}return t.TagArr1.join(\"\")}",
+      "sha256": "0acf0c34c2d469656191bd3f2ab1c9a35a2f9997aa524a6505802bdc2e4163de"
+    },
+    "dispatch": {
+      "offset": 11942129,
+      "source": "ServerProxy_GsCUpdateRoleDataExNtf(t){let i=t.Protocol;if(i.DataID==uF.OPT_DATA_NAMELESS_GENERAL){let t=this.rm.GetRecord(PF.RECORD_TYPE_10,aai.SelfSeatIndex);return t.datas=[i.Datas[0]],this.rm.AddRecord(t,!1),void(aai.RealLessGeneralID=i.Datas[0])}if(i.DataID==uF.OPT_ROLE_TRAIL_ID){if(aai.IsGeneralTrialJie){let t=this.GetSeat(i.SeatID),s=i.Datas[0],e=ix.I().GetGeneralGroupById(s);e&&t&&(t.GeneralTrialGroupVO=e,t.GeneralId&&e.pveSkin&&t.SetGeneralSkin(t.GeneralId,e.pveSkin,!1,1,!1))}return}if(i.DataID==uF.OPT_ROLE_TRAIL_COMP_ID)return void(aai.IsGeneralTrialJie?aai.TrailID=i.Datas[0]:(aai.IsGeneralBattle||aai.IsGeneralTrialPuzzle||aai.IsGeneralPuzzle||aai.IsGeneralTrial||aai.IsActGeneralPuzzle)&&(aai.TrailID=i.Datas[0]||0,aai.TrailSubId=i.Datas[1]||0,aai.TrailSubType=i.Datas[2]||0));let s,e=this.GetSeat(i.SeatID);if(null!=e)if(i.IsSpell)s=e.GetGeneralSkill(i.DataID),s||(s=U9t.GetInstance(i.DataID)),null!=s&&(i.Datas.length>1&&0==s.RetainRoleDataExLastParams&&i.Datas.pop(),s.UpdateRoleDataResponse(i,e)),s&&s.ZhanFaUpdateState&&e.UpdateState(i.DataID,i.Datas[0]);else{let t=i.DataID;if(uF.OPT_DATA_ADD_SPELL_EFFECT==t){if(i.Datas.length>0){let t=i.Datas[0];if(s=e.GetGeneralSkill(t),!s){let e=aai.GetSeat(i.Datas[1]);e&&(s=e.GetGeneralSkill(t))}s=s||U9t.GetInstance(t),s&&s.UpdateRoleDataResponse(i,e)}}else if(uF.OPT_DATA_DISCARD_IGNORE==t)e.DiscardIgnoreCards=i.Datas,e.PlayDiscardSound(i.Datas);else if(uF.OPT_DATA_REMOVE_SPELL_EFFECT==t){let t=i.Datas[0];if(s=e.GetGeneralSkill(t),!s){let e=aai.GetSeat(i.Datas[1]);e&&(s=e.GetGeneralSkill(t))}s=s||U9t.GetInstance(t),s&&s.UpdateRoleDataResponse(i,e,!0)}else if(uF.OPT_DATA_SET_COUNTRY==t){i.Datas.length&&(e.ForcedCountry=i.Datas[0]);let t=this.rm.GetRecord(PF.RECORD_TYPE_19,e.Index);t.datas=i.Datas,this.rm.AddRecord(t,!1),i.SeatID==aai.SelfSeatIndex&&(dt.I().event(MF.HIDE_SPELLSELECTOR),this.Ged.CloseWindow(\"SelectCountryNoBgWindow\")),aai.updateVirtualSkill()}else if(uF.OPT_DATA_GUOZHANSHIBING==t)e.SetShibing(i.Datas[0],!0);else if(uF.OPT_DATA_SET_SEX==t){e.Gender=i.Datas[0];let t=this.rm.GetRecord(PF.RECORD_TYPE_35,e.Index);t.datas=i.Datas,this.rm.AddRecord(t,!1)}else if(uF.OPT_DATA_ADD_NEW_SPELL==t){e.IsSelf&&this.Ged.CloseWindow(\"HuaShenCardWindow\"),aai.LastUseSpellMsg&&aai.LastUseSpellMsg.Spell&&aai.LastUseSpellMsg.Spell.OnAddSkillToGeneralEffectDeal(i);let t=[],s=i.Datas.shift(),h=i.Datas.shift(),r=i.Datas.splice(0,h),n=i.Datas.shift();n&&(t=[n]),i.Datas.shift();let a=i.Datas.shift();if(r&&r.length>0&&(r=r.filter((t=>ZGt.ALL_TRAITS.indexOf(t)<0)),h=r.length),e.AddSkill(s,h,r,t,a),a==ZGt.WUGU_FENGDENG&&(!aai.LastUseSpellMsg||aai.LastUseSpellMsg.SpellID!=ZGt.WUGU_FENGDENG||105!=aai.LastUseSpellMsg.EffectIndex)){let t=this.rm.GetRecord(PF.RECORD_TYPE_1,e.Index);t.skillID=ZGt.WUGU_FENGDENG,t.effectIndex=105,this.rm.AddRecord(t)}let l=m2i.IsWeaterSkill(r);l&&(e.UpdateState(sE.DATA_TIANHOU,l),dt.I().event(Ek.SELECT_WALLPAPER_WEATHER,l)),l=A2i.IsWeaterSkill(r),l&&(e.UpdateState(sE.DATA_TIANHOU,l),dt.I().event(Ek.SELECT_WALLPAPER_WEATHER,l)),(e.GetSkill(ZGt.GANGSHU)||e.GetSkill(ZGt.GANGSHU2026))&&e.UpdateState(sE.DATA_GANGSHU,1,[0,0,0,0]),this.updateSkillChange(r);let o=!0;if(r&&r.length&&(r[0]!=ZGt.AI_SPELL_1334&&r[0]!=ZGt.AI_SPELL_1335||(o=!1)),o&&r[0]!=ZGt.JINLAN_BONUS_TRIGGER){let t=this.rm.GetRecord(PF.RECORD_TYPE_2,e.Index);t.skills=r,t.positive=!0,this.rm.AddRecord(t)}aai.updateVirtualSkill()}else if(uF.OPT_DATA_DEL_NEW_SPELL==t){let t=i.Datas.shift(),h=i.Datas.shift();aai.updateVirtualSkill(e.General,!0,i.Datas);for(let s=i.Datas.length-1;s>=0;s--)switch(i.Datas[s]){case ZGt.SHUANG_XIONG:case ZGt.SHUANG_XIONG_PO:case ZGt.JIAOZHAO_WUJIANG:case ZGt.LIHUN:e&&e.RoundState==IF.DEAL&&e.GetSkillUseCountInGame(i.Datas[s])>0&&(e.AddDelayDeleteSkill(t,h,i.Datas[s]),i.Datas.splice(s,1))}i.Datas.length>0&&i.Datas.forEach((t=>{s=e.GetGeneralSkill(t),s=s||U9t.GetInstance(t),s&&s.CleanStateWhenSkillRemove&&s.UpdateRoleDataResponse(i,e,!0)})),e.DeleteSkill(t,h,i.Datas);let r=m2i.IsWeaterSkill(i.Datas);if(r&&(aai.LastTriggerSpell instanceof m2i||(e.UpdateState(sE.DATA_TIANHOU,0),dt.I().event(Ek.REMOVE_WALLPAPER_WEATHER,r))),r=A2i.IsWeaterSkill(i.Datas),r&&(e.UpdateState(sE.DATA_TIANHOU,0),dt.I().event(Ek.REMOVE_WALLPAPER_WEATHER,r)),aai.IsPveRoguelike){let t=m2i.IsWeaterSkill2(i.Datas);t&&dt.I().event(Ek.REMOVE_WALLPAPER_WEATHER,t)}if(this.updateSkillChange(i.Datas),i.Datas[0]==ZGt.JINLAN_BONUS_TRIGGER){let t=this.rm.GetRecord(PF.RECORD_TYPE_31,e.Index),s=aai.IsU3d?\"“{0}”\":'\"{0}\"',h=U9t.GetInstance(i.Datas[0]);const r=this.rm.GetSeatHtmlName(e.SeatName),n=KOt.RECORD_LOSE+this.rm.GetColorString(lt.F(s,h.Name),this.rm.SkillColor);t.RecordStr=r+n,this.rm.AddRecord(t),R2i.lastRecordId=-1}else{let t=this.rm.GetRecord(PF.RECORD_TYPE_2,e.Index);t.skills=i.Datas,t.positive=!1,this.rm.AddRecord(t)}}else if(uF.OPT_DATA_UPDATE_NEW_SPELL==t){let t=i.Datas.shift(),s=i.Datas.shift(),h=i.Datas.filter((t=>ZGt.ALL_TRAITS.indexOf(t)<0));e.UpdateSkills(t,s,h),aai.updateVirtualSkill();let r=m2i.IsWeaterSkill(i.Datas);r&&(e.UpdateState(sE.DATA_TIANHOU,r),dt.I().event(Ek.SELECT_WALLPAPER_WEATHER,r)),r=A2i.IsWeaterSkill(i.Datas),r&&(e.UpdateState(sE.DATA_TIANHOU,r),dt.I().event(Ek.SELECT_WALLPAPER_WEATHER,r)),(e.GetSkill(ZGt.GANGSHU)||e.GetSkill(ZGt.GANGSHU2026))&&e.UpdateState(sE.DATA_GANGSHU,1,[0,0,0,0]),this.updateSkillChange(i.Datas)}else i.DataID!=uF.OPT_DATA_SET_XINSHENG_CHARACTER&&i.DataID!=uF.OPT_DATA_RESET_XINSHENG&&i.DataID!=uF.OPT_DATA_HUASHEN_USE&&i.DataID!=uF.OPT_DATA_REMOVE_XINSHENG||U9t.GetInstance(ZGt.HuaShen_SHAN).UpdateRoleDataResponse(i,e)}}",
+      "sha256": "5ef6307fbfbea28da4d0e192e5f89888ee9e30a1e92570e73f7f2e68ea78fda7"
+    },
+    "modelAdd": {
+      "offset": 2919147,
+      "source": "AddCardTag(t){t&&(this.tagArr1||(this.tagArr1=[]),this.tagArr1.indexOf(t)<0&&(this.tagArr1.push(t),this.tagArr1.sort(((t,i)=>t.localeCompare(i,\"zh-CN\")))))}",
+      "sha256": "9c88c2331a65fc4b770069a20d87d3c9a23a3953fa8a0657b46d482df2c5ed6c"
+    },
+    "managerGetSeat": {
+      "offset": 11967288,
+      "source": "GetSeat(t){return this.seats[t]}",
+      "sha256": "f17d844c4c3142cf714a1499a73448e47b9b997f4e7fc4cd6fe2c7e9839c3cb5"
+    },
+    "managerSelf": {
+      "offset": 11967571,
+      "source": "get SelfSeat(){return this.GetSeat(this.selfSeatIndex)}",
+      "sha256": "f98cd762457f2128edf169fdf9783e3b9da566df1efb434a2a651652aae5397a"
+    },
+    "managerOver": {
+      "offset": 11872647,
+      "source": "get IsGameOver(){return this.isGameOver}",
+      "sha256": "cc1c9e481d02dfdc8157b2c4e11177e854c83a3d7371f95f84594f11513492d1"
+    },
+    "handById": {
+      "offset": 22002494,
+      "source": "GetHandCard(t){let i=this.handCards.length;for(let s=0;s<i;s++)if(this.handCards[s].CardId==t)return this.handCards[s];return null}",
+      "sha256": "71c65cf99dcd68008f0cc2409db4b5130f32f15cb89ed799aa49113996e9870f"
+    },
+    "toolbarOrReplay": {
+      "offset": 11774420,
+      "source": "addGameToolOrReplay(){jri.I().IsReplaying?this.addReplayBar():this.addGameToolBar()}",
+      "sha256": "a394db7bae79ef820a9efc09ea03d764b8b4e568a64a4b3330fd05f5e36529de"
+    },
+    "containerSeat": {
+      "offset": 11697015,
+      "source": "get Seat(){return this.seat}",
+      "sha256": "d4de91edb6f9aa3fff18588ebbe43048bc86e9c96431053a5550622d282ae1d4"
+    }
+  },
+  "config": {
+    "character": {
+      "a": 751,
+      "b": "陆郁生",
+      "ai": "族",
+      "d": "ZuLuYuSheng",
+      "e": 50,
+      "f": "79",
+      "g": 3,
+      "h": 2,
+      "i": 3,
+      "j": 3872,
+      "k": 4018,
+      "l": 3696,
+      "p": 3,
+      "q": "20260605T180000",
+      "r": "9075101",
+      "y": "吴郡陆氏第三代，吴郡吴县人，陆绩之女。出生时陆绩正赴任郁林，因此得名郁生。陆绩死后，跟随兄弟返回吴县，为陆瑁抚养。",
+      "z": "可以转化首次使用的单目标锦囊，兼顾防御、控制与辅助能力。",
+      "aa": 1051,
+      "ab": "1429,1430",
+      "al": 1740,
+      "am": "true",
+      "ap": 800,
+      "aq": 240,
+      "ar": "20260706T000000",
+      "LordCardRate1": 45,
+      "LordCardRate2": 42,
+      "starMax": 4
+    },
+    "spell": {
+      "a": 3872,
+      "b": "3",
+      "c": "拾昔",
+      "d": "ShiXi",
+      "e": 0,
+      "g": 1,
+      "i": 2,
+      "o": "你首次使用一个花色的单目标普通锦囊牌时，记录牌名和花色。当你需要使用记录牌时，你可将所有对应花色的牌置入弃牌堆，视为使用之。",
+      "v": "可将一个花色所有牌置入弃牌堆，视为使用对应锦囊牌"
+    },
+    "names": [
+      {
+        "a": 4,
+        "b": "1",
+        "c": "顺手牵羊",
+        "d": "ShunShouQianYang",
+        "e": 0,
+        "i": 1,
+        "n": 0,
+        "o": "出牌阶段，对距离为1的一名区域里有牌的其他角色使用。你获得其区域里的一张牌。",
+        "v": "请选择一名角色，获得其一张牌",
+        "ai": "选中顺手牵羊→选择目标→点\"确定\"→点选牌（手牌、装备区里的牌）",
+        "aj": "出牌阶段，对对手使用。你获得其一张牌",
+        "al": "顺手",
+        "ax": "获得目标的一张牌！",
+        "ay": "选中顺手牵羊→选择目标→点\"确定\"→点选牌（手牌、装备或判定区里的牌）"
+      },
+      {
+        "a": 5,
+        "b": "1",
+        "c": "过河拆桥",
+        "d": "GuoHeChaiQiao",
+        "e": 0,
+        "i": 1,
+        "n": 0,
+        "o": "出牌阶段，对一名区域里有牌的其他角色使用。你弃置其区域里的一张牌。",
+        "v": "请选择一名角色，弃置其一张牌",
+        "ai": "选中过河拆桥→选择目标→点\"确定\"→点选牌（手牌、装备或判定区里的牌）",
+        "aj": "出牌阶段，对有牌的对手使用。你选择一项：1.弃置其装备区里的一张牌；2.观看其手牌并弃置其中的一张。",
+        "al": "过拆",
+        "ax": "弃置目标的一张牌！",
+        "ay": "选中过河拆桥→选择目标→点\"确定\"→点选牌（手牌、装备或判定区里的牌）"
+      },
+      {
+        "a": 6,
+        "b": "1",
+        "c": "五谷丰登",
+        "d": "WuGuFengDeng",
+        "e": 0,
+        "i": 1,
+        "o": "出牌阶段，对所有角色使用。你亮出牌堆顶与目标角色数等量张牌。每名目标角色获得其中一张牌。",
+        "v": "翻出{0}张牌，从你开始每人选一张获得",
+        "x": "出牌阶段，对所有角色使用。你亮出牌堆顶等同于目标角色数的牌。每名目标角色获得其中的一张。结算方向可选择",
+        "ag": "选中五谷丰登→点\"确定\"→选择结算方向",
+        "al": "五谷",
+        "ax": "每个存活的角色依次选择获得一张牌，你先选择！",
+        "ay": "选中五谷丰登→点\"确定\""
+      },
+      {
+        "a": 7,
+        "b": "1",
+        "c": "无中生有",
+        "d": "WuZhongShengYou",
+        "e": 0,
+        "i": 1,
+        "o": "出牌阶段，对你使用。你摸两张牌。",
+        "v": "你可摸两张牌",
+        "x": "出牌阶段，对你使用。若己方角色数：大于等于对方，你摸两张牌；小于对方，你摸三张牌。",
+        "al": "无中",
+        "ax": "你立即摸2张牌！",
+        "ay": "选中无中生有→点\"确定\""
+      }
+    ],
+    "abbreviation": {
+      "character": {
+        "field": [
+          {
+            "Long": "id",
+            "Short": "a"
+          },
+          {
+            "Long": "name",
+            "Short": "b"
+          },
+          {
+            "Long": "beizhuname",
+            "Short": "c"
+          },
+          {
+            "Long": "Class",
+            "Short": "d"
+          },
+          {
+            "Long": "exType",
+            "Short": "e"
+          },
+          {
+            "Long": "GeneralItemType",
+            "Short": "f"
+          },
+          {},
+          {
+            "Long": "country",
+            "Short": "g"
+          },
+          {
+            "Long": "gender",
+            "Short": "h"
+          },
+          {
+            "Long": "hp",
+            "Short": "i"
+          },
+          {
+            "Long": "spellId1",
+            "Short": "j"
+          },
+          {
+            "Long": "spellId2",
+            "Short": "k"
+          },
+          {
+            "Long": "spellId3",
+            "Short": "l"
+          },
+          {
+            "Long": "spellId4",
+            "Short": "m"
+          },
+          {
+            "Long": "spellId5",
+            "Short": "n"
+          },
+          {
+            "Long": "spellId6",
+            "Short": "o"
+          },
+          {
+            "Long": "Quality",
+            "Short": "p"
+          },
+          {
+            "Long": "GeneralEnable",
+            "Short": "q"
+          },
+          {
+            "Long": "GeneralShopID",
+            "Short": "r"
+          },
+          {
+            "Long": "Vip",
+            "Short": "s"
+          },
+          {
+            "Long": "Children",
+            "Short": "t"
+          },
+          {
+            "Long": "Parent",
+            "Short": "u"
+          },
+          {
+            "Long": "GeneralSkinParent",
+            "Short": "v"
+          },
+          {
+            "Long": "DefaultGeneralSkinAlone",
+            "Short": "w"
+          },
+          {
+            "Long": "WinnerWords",
+            "Short": "x"
+          },
+          {
+            "Long": "RoleDesc",
+            "Short": "y"
+          },
+          {
+            "Long": "RolePoint",
+            "Short": "z"
+          },
+          {
+            "Long": "GeneralSkillTechType",
+            "Short": "aa"
+          },
+          {
+            "Long": "AchIDList",
+            "Short": "ab"
+          },
+          {
+            "Long": "friends",
+            "Short": "ac"
+          },
+          {
+            "Long": "DefaultPainter",
+            "Short": "ad"
+          },
+          {
+            "Long": "SP",
+            "Short": "ae"
+          },
+          {
+            "Long": "initHp",
+            "Short": "af"
+          },
+          {
+            "Long": "Master",
+            "Short": "ag"
+          },
+          {
+            "Long": "Zhulianbihe",
+            "Short": "ah"
+          },
+          {
+            "Long": "SpecifyName",
+            "Short": "ai"
+          },
+          {
+            "Long": "SeatName",
+            "Short": "aj"
+          },
+          {
+            "Long": "ShowState",
+            "Short": "ak"
+          },
+          {
+            "Long": "rec",
+            "Short": "al"
+          },
+          {
+            "Long": "DianJiangEnable",
+            "Short": "am"
+          },
+          {
+            "Long": "CanClose",
+            "Short": "an"
+          },
+          {
+            "Long": "bangeneral",
+            "Short": "ao"
+          },
+          {
+            "Long": "officerPoint",
+            "Short": "ap"
+          },
+          {
+            "Long": "officerSPoint",
+            "Short": "aq"
+          },
+          {
+            "Long": "officerTime",
+            "Short": "ar"
+          },
+          {
+            "Long": "powerful",
+            "Short": "as"
+          },
+          {
+            "Long": "powerful2",
+            "Short": "at"
+          },
+          {
+            "Long": "AvatarUseId",
+            "Short": "au"
+          },
+          {
+            "Long": "AvatarUseId1",
+            "Short": "av"
+          },
+          {
+            "Long": "SoundUseID",
+            "Short": "aw"
+          },
+          {
+            "Long": "ShopItemAnotherID",
+            "Short": "ax"
+          },
+          {
+            "Long": "SuperDianJiang",
+            "Short": "ay"
+          },
+          {
+            "Long": "DianJiangShopID",
+            "Short": "az"
+          },
+          {
+            "Long": "ShowTime",
+            "Short": "ba"
+          },
+          {
+            "Long": "newGeneralDate",
+            "Short": "bb"
+          },
+          {
+            "Long": "yuanCountry",
+            "Short": "bc"
+          },
+          {
+            "Long": "xLine",
+            "Short": "bd"
+          },
+          {
+            "Long": "xLineM",
+            "Short": "be"
+          },
+          {
+            "Long": "shareG",
+            "Short": "bf"
+          },
+          {
+            "Long": "H5Class",
+            "Short": "bg"
+          },
+          {
+            "Long": "recNewZhu",
+            "Short": "bh"
+          },
+          {
+            "Long": "recNewZhong",
+            "Short": "bi"
+          },
+          {
+            "Long": "recNewFan",
+            "Short": "bj"
+          },
+          {
+            "Long": "recNewNei",
+            "Short": "bk"
+          },
+          {
+            "Long": "recNewHuanLe",
+            "Short": "bl"
+          },
+          {
+            "Long": "localRes",
+            "Short": "bm"
+          },
+          {
+            "Long": "lable1",
+            "Short": "bn"
+          },
+          {
+            "Long": "lable8",
+            "Short": "bo"
+          },
+          {
+            "Long": "lable9",
+            "Short": "bp"
+          },
+          {
+            "Long": "lable10",
+            "Short": "bq"
+          },
+          {
+            "Long": "lable2",
+            "Short": "br"
+          },
+          {
+            "Long": "lable3",
+            "Short": "bs"
+          },
+          {
+            "Long": "lable4",
+            "Short": "bt"
+          },
+          {
+            "Long": "lable5",
+            "Short": "bu"
+          },
+          {
+            "Long": "lable6",
+            "Short": "bv"
+          },
+          {
+            "Long": "lable7",
+            "Short": "bw"
+          },
+          {
+            "Long": "price",
+            "Short": "bx"
+          },
+          {
+            "Long": "LordCardRate1",
+            "Short": "by"
+          },
+          {
+            "Long": "LordCardRate2",
+            "Short": "bz"
+          },
+          {
+            "Long": "newgeneralisshow",
+            "Short": "ca"
+          },
+          {
+            "Long": "guanggaomode",
+            "Short": "cb"
+          },
+          {
+            "Long": "guanggaoskin",
+            "Short": "cc"
+          },
+          {
+            "Long": "yinwen",
+            "Short": "cd"
+          },
+          {
+            "Long": "YiBoYunTian",
+            "Short": "ce"
+          },
+          {
+            "Long": "SecondCountry",
+            "Short": "cf"
+          }
+        ]
+      },
+      "spell": {
+        "field": [
+          {
+            "Long": "id",
+            "Short": "a"
+          },
+          {
+            "Long": "type",
+            "Short": "b"
+          },
+          {
+            "Long": "name",
+            "Short": "c"
+          },
+          {
+            "Long": "Class",
+            "Short": "d"
+          },
+          {
+            "Long": "Range",
+            "Short": "e"
+          },
+          {
+            "Long": "OfflineType",
+            "Short": "f"
+          },
+          {
+            "Long": "AniType",
+            "Short": "g"
+          },
+          {
+            "Long": "Active",
+            "Short": "h"
+          },
+          {
+            "Long": "SkillType",
+            "Short": "i"
+          },
+          {
+            "Long": "AutoLaunch",
+            "Short": "j"
+          },
+          {
+            "Long": "UnskipWx",
+            "Short": "k"
+          },
+          {
+            "Long": "skillAnimation",
+            "Short": "l"
+          },
+          {
+            "Long": "DeriveSkills",
+            "Short": "m"
+          },
+          {
+            "Long": "effect",
+            "Short": "n"
+          },
+          {
+            "Long": "desc",
+            "Short": "o"
+          },
+          {
+            "Long": "SimplyDesc",
+            "Short": "p"
+          },
+          {
+            "Long": "GaiPan",
+            "Short": "q"
+          },
+          {
+            "Long": "JudgeTips",
+            "Short": "r"
+          },
+          {
+            "Long": "JudgeTipsM",
+            "Short": "s"
+          },
+          {
+            "Long": "PindianTip",
+            "Short": "t"
+          },
+          {
+            "Long": "ActiveTip",
+            "Short": "v"
+          },
+          {
+            "Long": "PassiveTip",
+            "Short": "u"
+          },
+          {
+            "Long": "DefensiveTip",
+            "Short": "w"
+          },
+          {
+            "Long": "DescribeNew3v3",
+            "Short": "x"
+          },
+          {
+            "Long": "Describe4v4",
+            "Short": "y"
+          },
+          {
+            "Long": "EffectDesc",
+            "Short": "z"
+          },
+          {
+            "Long": "DescribeGuo",
+            "Short": "aa"
+          },
+          {
+            "Long": "CanHalfShow",
+            "Short": "ab"
+          },
+          {
+            "Long": "AskTip",
+            "Short": "ac"
+          },
+          {
+            "Long": "MatrixType",
+            "Short": "ad"
+          },
+          {
+            "Long": "UseTip",
+            "Short": "ae"
+          },
+          {
+            "Long": "IconTip",
+            "Short": "af"
+          },
+          {
+            "Long": "OperationNew3v3",
+            "Short": "ag"
+          },
+          {
+            "Long": "EquipActiveTip",
+            "Short": "ah"
+          },
+          {
+            "Long": "OperationNew1v1",
+            "Short": "ai"
+          },
+          {
+            "Long": "DescribeNew1v1",
+            "Short": "aj"
+          },
+          {
+            "Long": "ResultTip",
+            "Short": "ak"
+          },
+          {},
+          {},
+          {
+            "Long": "SimpleName",
+            "Short": "al"
+          },
+          {
+            "Long": "dmgSpell",
+            "Short": "am"
+          },
+          {
+            "Long": "Properties",
+            "Short": "an"
+          },
+          {
+            "Long": "TargetType",
+            "Short": "ao"
+          },
+          {
+            "Long": "fix1",
+            "Short": "ap"
+          },
+          {
+            "Long": "fix2",
+            "Short": "aq"
+          },
+          {
+            "Long": "fix3",
+            "Short": "ar"
+          },
+          {
+            "Long": "noshow",
+            "Short": "as"
+          },
+          {
+            "Long": "MvpScoresParm",
+            "Short": "at"
+          },
+          {
+            "Long": "MvpScoresParm2",
+            "Short": "au"
+          },
+          {
+            "Long": "MvpScoresParm3",
+            "Short": "av"
+          },
+          {
+            "Long": "CanTake",
+            "Short": "aw"
+          },
+          {
+            "Long": "AssistantTips",
+            "Short": "ax"
+          },
+          {
+            "Long": "Operation",
+            "Short": "ay"
+          },
+          {
+            "Long": "StrategyTip",
+            "Short": "az"
+          },
+          {
+            "Long": "StageSkill",
+            "Short": "ba"
+          },
+          {
+            "Long": "shortdesc",
+            "Short": "bb"
+          }
+        ]
+      }
+    }
+  },
+  "roleEffectIds": {
+    "OPT_DATA_ADD_SPELL_EFFECT": 8,
+    "OPT_DATA_REMOVE_SPELL_EFFECT": 9
+  }
+}

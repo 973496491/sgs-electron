@@ -4,6 +4,8 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 const root = path.resolve(__dirname, "..");
 const definitions = [
+  { id: "shixi-client", file: "src/adapters/shixi-client.js", name: "createShiXiClient" },
+  { id: "shixi-tags", file: "src/features/shixi-tags.js", name: "createShiXiTags" },
   { id: "peixiu-client", file: "src/adapters/peixiu-client.js", name: "createPeiXiuClient" },
   { id: "peixiu-solver", file: "src/features/peixiu-solver.js", name: "createPeiXiuSolver" },
   { id: "peixiu-assist", file: "src/features/peixiu-assist.js", name: "createPeiXiuAssist" },

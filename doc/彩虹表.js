@@ -33705,6 +33705,27 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "已同步实际AppData/Roaming/SGSOL/三国杀打小抄.js并备份before-xin-you-yuan-di-tags-2026-10-08T14-26-06-824Z.bak，保留CRLF，需dom-ready重载。回退只恢复MoveType>1、原取名/mark调用，删除新增过滤与日志，保留既有来源标签及其他功能。"
     ]
   },
+  shiXiCardTags: {
+    title: "族陆郁生拾昔花色记录上牌 / 本人手牌标签",
+    verifiedAt: "2026-12-14",
+    sourceFile: "electron-next/resources/daxiaochao.user.js",
+    docFile: "doc/牌面标记链路.md",
+    searchKeywords: ["族陆郁生", "拾昔", "四字锦囊", "前两字", "[拾昔]无中", "对局停止", "开局重置", "resetForStart", "blockRetainedRecord", "MsgGamePlayCardNtf", "匹配3写入0", "记录失效", "失效原因", "acceptRecord", "trackRecordOwner", "OPT_DATA_ADD_SPELL_EFFECT", "本人座位与上下文未对齐", "scene.Manager", "上下文来源", "记录更新", "gameToolbar", "replayBar", "xc:shixi-diagnose", "拾昔标记", "核心诊断未接入", "detachedAt", "坚白", "无中生有", "sameRecord", "GetHandCard", "xcShiXiCardTags", "xcShiXiCardTagsToggle", "onShiXiChange", "卡牌标签设置", "751", "3872", "ShiXi", "flowerSkillMap", "CardFlower", "roleDataResponseDatas", "createShiXiClient", "createShiXiTags", "shixiCardTags", "零记录", "RECONNECT_CLEAR", "刷新后补回", "装备区未纳入", "协作卸载", "shixi-tags.cjs"],
+    decodedIndexes: { _0x3911: { "191": "start", "458": "end" }, _0x497b: { "492": "end", "749": "ready", "877": "MsgGamePlayCardNtf" }, _0x3812: { "281": "cardUis", "359": "SelfSeatUi", "661": "cardContainer", "682": "Card", "796": "TagArr1", "817": "SetCardUIRemark", "841": "spellDict", "915": "end", "973": "ServerProxy_StartGame", "1029": "skillOrStateDataChange", "1146": "cardLabelSwitch", "1268": "PrivateUpdateCardUis", "1322": "gamescene", "1424": "UpdateTag", "1523": "AddCardTag" } },
+    chain: [
+      "T17用户已确认标签可见。createShiXiClient.label 只缩写四字锦囊，前两字紧接 [拾昔]，如 [拾昔]无中。原生 Describe 和花色记录保留完整名称与 ID，不新增混淆索引。",
+      "T16现场 5 张匹配1写入0，失效原因为对局停止。ServerProxy_StartGame 后与 MsgGamePlayCardNtf → game.ready 均会 game.end(true)。重置改调 resetForStart，清 UI、任务与挂钩，保留归属复核。game.end(false) / Exit 才 stop。blockRetainedRecord 仅挡旧记录，recordKey 变化允许恢复，显式移除和零记录等单独保护。真实宿主修前复现，修后专项37与绘制15通过。",
+      "T15现场为 ready 但记录失效、匹配3写入0。原生分发既可为 3872 技能，也可为效果 8/9 且 Datas[0]=3872；9 是移除。acceptRecord 在本人实例更新后核对快照与 Map，invalid 按失效原因和旧快照阻止复用。trackRecordOwner 避免临时场景缺失误伤同局记录。修前两路径复现，修后拾昔33、可见牌34、绘制12通过，未捕获本局原始通知。早期 detachedAt 已替换。",
+      "T14现场确认。三处 GameContext 均缺，旧 not-ready 在 Map 读取前返回，状态去重导致更新无打印。普通 TableGameScene 改用 scene.Manager.SelfSeat 与本人 UI、cardContainer.Seat 交叉核对，要求 gameToolbar，排除 viewer/replayBar/扑克和冲突座位。当前状态含上下文来源，原生更新后独立打印记录更新。修前同条件失败、修后专项30及实绘11通过，账号重载后待验。",
+      "T13静态修正。bootstrap/game.ready/scene-switch/seat-ready/发将/重连/3872 → wake，停止后可重新激活。gamescene 门槛未通过时核对当前 scene。detachedAt 区分停用期间新旧原生记录。开调试窗口 openDebugFromButton → xc:shixi-diagnose → [拾昔标记] 当前状态，独立查询匹配/写入/可见标签节点，缺监听显示核心诊断未接入。关闭时不提前去重。game.reset/end stop，Exit dispose。",
+      "T12静态修正。坚白 addCardTag 与拾昔虚拟牌花色张数独立。game.start 激活，逻辑分发 GsCUpdateRoleDataExNtf 3872 合并刷新。resolveContext 按本人座位匹配门面/引擎/页面，GetHandCard(CardId).CardFlower 对照 flowerSkillMap（1→7 红桃无中生有）。SetCardUIRemark 后和 UpdateTag 前共用 sync，sameRecord 不把容器重建当换局。未实战。",
+      "T11追加，静态核对。cardLabelSwitch 齿轮 → xcCardLabelSettings → 族陆郁生 · 拾昔 xcShiXiCardTagsToggle。createCardMarkStack 保存 xcShiXiCardTags（默认开），change → onShiXiChange → shiXiTags.start。适配器 isEnabled 同时检查总开关和 cardMarkStack.shiXiEnabled，关只清拾昔，开重读当前 Map。syncControls 回填，cleanupControls 解绑。下列验证为追加前记录。",
+      "3872/ShiXi真实座位GetGeneralSkill实例的flowerSkillMap为唯一花色记录；原UpdateRoleDataResponse先执行，再请求刷新。Datas[2]计数、3起花色/牌名ID二元组，RetainRoleDataExLastParams=true，不剥尾、不重建记录。零记录、移除与基类Clear可能保留旧Map，显示失效门禁与初次roleDataResponseDatas零记录检测阻止复活；下一次完整正记录恢复。",
+      "createShiXiClient只读GameContext/SelfSeatUi/HandCards与宿主注入XC.initMap.spellDict[id].name。普通本人实际手牌按CardFlower(红桃1方块2黑桃3梅花4)，含手中装备；不看Activated，过滤扑克/观战/回放/额外/木牛/虚拟/装备区。缺配置跳过可诊断，不使用独立技能实例或无参laya.card。",
+      "addFrame/game.start/laya.skills/AddShunJiCardTags与总开关handler -> shiXiTags.start；game.reset/end stop、Exit dispose。唯一生产器在原生UpdateTag前补Card.AddCardTag，不另装SkillCardRemark；其原生收集只遍主副将等并非所有座位技能。原生重算后容器/座位事件用timer.delay(shixiCardTags)合并，依赖或配置最多20x250ms重试；epoch和scene/context/gameId/seat/container/skill隔离，旧任务不直接写新对象。",
+      "owned仅删除自有文字，Clear/clear/destroy嵌套抑制、UI换Card/移牌/关闭/失去技能/换局/RECONNECT_CLEAR/退出清理；协作卸载不覆盖后装方法。保留顺机弹雀炁及来源，显示沿原生槽/全部模式与字号背景。27隔离/真实宿主项和8原生Sei/Akt/dei+Laya绘制/真实点击项通过；未当前账号实战，T08因装备缩略布局未验证而暂不纳入。部署保留两端原版本/更新文案，具体备份回退见任务列表。"
+    ]
+  },
   cardFaceMarks: {
     title: "牌面标记 / 族荀攸百出与小抄已有标签挂钩",
     verifiedAt: "2026-11-14",

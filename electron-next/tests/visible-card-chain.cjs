@@ -135,6 +135,8 @@ function fixture() {
   // 势力面板有独立生命周期检查；可见牌用例只保留相邻接口。
   globalThis.aliveCountrySummary = { start() {}, onMessage() {} };
   globalThis.shaCountDisplay = { start() {}, stop() {}, onMessage() {} };
+  globalThis.shiXiWakeups = [];
+  globalThis.shiXiTags = { start() {}, wake(name) { shiXiWakeups.push(name); } };
   globalThis.selfGeneralNameVertical = { request() {} };
   globalThis.autoTasks = { beginMatch() {} };
   globalThis.handCards = { setMatchActive() {} };
@@ -414,6 +416,18 @@ if (!baseline) {
     assert.deepEqual(h.value('readKeys("s3").filter(key=>key>0)'), [7,22]);
     assert.equal(h.run('Zone.obj["5-2"].filter(card=>card.key===0).length'), 1,
       "the unrevealed hand slot must stay unknown");
+  });
+  test("ShiXi direct and effect notifications wake only the matching skill without changing visible cards", h => {
+    h.run(`
+      setHiddenHand(2,[7,14,22]);
+      for (const [DataID, Datas] of [[3872,[0,0,1,1,7]], [8,[3872,2,1,1,7]],
+        [9,[3872,2]], [8,[4025,2,1,1,7]], [9,[4025,2]], [10,[3872,2]]])
+        logic({ClassName:"GsCUpdateRoleDataExNtf",SeatID:2,IsSpell:DataID===3872,DataID,Datas});
+      flush();
+    `);
+    assert.deepEqual(h.value("shiXiWakeups"), Array(3).fill("GsCUpdateRoleDataExNtf"));
+    assert.deepEqual(h.value("Zone.shoupai(2)"), []);
+    assert(!h.context.logs.some(line => line.includes("event:error")));
   });
   test("ZuiFeng ignores other options, sent messages, invalid targets and suit-state data", h => {
     h.run(`

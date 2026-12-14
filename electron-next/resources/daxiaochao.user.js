@@ -14409,6 +14409,7 @@
       } catch (error) { gameClientInitialization.fail("client-seats-error", error); return false; }
     },
     skills() {
+      shiXiTags.start();
       var n, t, e, i, a, r, l, o, c;
       const u = _0x47c207;
       scheduleEightPveFigureOut("skills");
@@ -18149,6 +18150,7 @@
   }
   function AddShunJiCardTags() {
     cardMarkStack.start();
+    shiXiTags.start();
     var n, t, e, i, a, r, l;
     const o = _0x47c207,
       c = o(773),
@@ -18200,8 +18202,10 @@
     });
   }
   // Display-only extension: native card models and tag producers keep ownership of their arrays.
-  function createCardMarkStack({ window, document, storage, getClass, listUis, placeControl, log }) {
-    const storageKey = "xcAllCardMarks", fontKey = "xcCardLabelFontSize";
+  function createCardMarkStack({ window, document, storage, getClass, listUis, placeControl, log, onShiXiChange }) {
+    const storageKey = "xcAllCardMarks", fontKey = "xcCardLabelFontSize", shiXiKey = "xcShiXiCardTags";
+    let shiXiEnabled = true;
+    try { shiXiEnabled = storage.getItem(shiXiKey) !== "false"; } catch (_) {}
     let fontSize = null;
     const rowBases = new WeakMap(), rowMetrics = new WeakMap(), nativeFonts = new Map();
     let enabled = false, active = false, retryTimer = null, control = null, generation = 0;
@@ -18427,8 +18431,7 @@
     function setEnabled(value) {
       enabled = value === true;
       try { storage.setItem(storageKey, String(enabled)); } catch (_) {}
-      if (control) control.input.checked = enabled;
-      syncFontControls();
+      syncControls();
       cancelRetry();
       if (enabled) { active = true; ensureInstalled(); }
       else {
@@ -18439,15 +18442,17 @@
       }
       log("[全部卡牌标记] " + (enabled ? "开启" : "关闭，恢复原生显示"));
     }
-    function syncFontControls() {
+    function syncControls() {
       if (!control) return;
+      control.input.checked = enabled;
+      control.shiXiInput.checked = shiXiEnabled;
       control.fontInput.value = String(currentFontSize());
       control.fontOutput.textContent = currentFontSize() + " px";
     }
     function setFontSize(value) {
       fontSize = normalizeSize(value);
       try { storage.setItem(fontKey, fontSize === null ? "" : String(fontSize)); } catch (_) {}
-      syncFontControls();
+      syncControls();
       cancelRetry();
       active = true;
       if (needsHooks()) ensureInstalled();
@@ -18474,16 +18479,14 @@
     }
     function openSettings(owner) {
       if (control !== owner || !owner.caption.isConnected || !owner.dialog.isConnected) return;
-      owner.input.checked = enabled;
-      syncFontControls();
+      syncControls();
       if (!owner.dialog.open) owner.dialog.showModal();
       owner.caption.setAttribute("aria-expanded", "true");
     }
     function mountControls() {
       const source = document.getElementById("cardLabelSwitch");
       if (control?.container.isConnected && control.source === source && control.dialog.isConnected) {
-        control.input.checked = enabled;
-        syncFontControls();
+        syncControls();
         placeControl(control.container);
         return true;
       }
@@ -18506,21 +18509,24 @@
         <div class="dialog-content"><div id="xcAllCardMarksControl" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
         <span>全部卡牌标记</span><label class="switch" style="flex:0 0 56px"><input id="xcAllCardMarksToggle" type="checkbox" aria-label="显示全部卡牌标记"><span class="slider"></span><span class="status"></span></label></div>
         <p style="margin:12px 0 0;font-size:12px;line-height:1.6;color:#b6ab95">开启后，全部技能和来源标记依次向上叠加显示；关闭后恢复原有显示数量。</p>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px">
+        <label for="xcShiXiCardTagsToggle">族陆郁生 · 拾昔</label><label class="switch" style="flex:0 0 56px"><input id="xcShiXiCardTagsToggle" type="checkbox"><span class="slider"></span><span class="status"></span></label></div>
+        <p style="margin:12px 0 0;font-size:12px;line-height:1.6;color:#b6ab95">开启“卡牌标签”后，在自己的手牌上显示拾昔为该花色记录的锦囊名。</p>
         <div style="margin-top:16px"><label for="xcCardLabelFontSize">标签字号 <output id="xcCardLabelFontOutput"></output></label>
         <input id="xcCardLabelFontSize" type="range" min="6" max="24" step="1" style="display:block;width:100%;margin:10px 0" aria-label="标签字号（px）">
         <button id="xcCardLabelFontReset" type="button">恢复默认</button>
         <p style="margin:8px 0 0;font-size:12px;line-height:1.6;color:#b6ab95">单位 px，拖动立即生效并自动保存。默认：全部标记 12 px，原生标签 14 px。</p></div></div>`;
       const input = dialog.querySelector("#xcAllCardMarksToggle");
+      const shiXiInput = dialog.querySelector("#xcShiXiCardTagsToggle");
       const fontInput = dialog.querySelector("#xcCardLabelFontSize"), fontOutput = dialog.querySelector("#xcCardLabelFontOutput");
-      input.checked = enabled;
       caption.setAttribute("role", "button");
       caption.setAttribute("tabindex", "0");
       caption.setAttribute("aria-haspopup", "dialog");
       caption.setAttribute("aria-expanded", "false");
       caption.setAttribute("aria-controls", dialog.id);
-      const owner = { container, source, caption, dialog, input, fontInput, fontOutput, attributes, wasExpandable, removers: [] };
+      const owner = { container, source, caption, dialog, input, shiXiInput, fontInput, fontOutput, attributes, wasExpandable, removers: [] };
       control = owner;
-      syncFontControls();
+      syncControls();
       function listen(target, name, handler) {
         target.addEventListener(name, handler);
         owner.removers.push(() => target.removeEventListener(name, handler));
@@ -18539,6 +18545,13 @@
       listen(input, "change", event => {
         event.stopPropagation();
         if (control === owner && input.isConnected) setEnabled(input.checked);
+      });
+      listen(shiXiInput, "change", event => {
+        event.stopPropagation();
+        if (control !== owner || !shiXiInput.isConnected) return;
+        shiXiEnabled = shiXiInput.checked;
+        try { storage.setItem(shiXiKey, String(shiXiEnabled)); } catch (_) {}
+        onShiXiChange?.();
       });
       listen(fontInput, "input", event => {
         event.stopPropagation();
@@ -18575,15 +18588,443 @@
       }
       cleanupControls();
     }
-    return Object.freeze({ start, dispose, setEnabled, setFontSize, mountControls });
+    return Object.freeze({
+      start, dispose, setEnabled, setFontSize, mountControls,
+      get shiXiEnabled() { return shiXiEnabled; },
+      hasVisibleSkillLabel(ui, text) {
+        const record = records.get(ui);
+        const rows = record?.card === ui.Card ? record.skill : [ui.cardTagBtn, ui.cardTagBtn2];
+        return rows.some(row => row?.visible && !row.destroyed && row.label === text);
+      },
+    });
   }
   const cardMarkStack = createCardMarkStack({
+    onShiXiChange: () => shiXiTags.start('拾昔开关'),
     window, document, storage: localStorage,
     getClass: name => laya.class(name),
     listUis: () => [..._0x52c243().listCardUis(), ...(laya.gamescene?.SelfSeatUi?.cardContainer?.cardUis || [])],
     placeControl: container => settingsLayout.place(container),
     log: message => appendLocalSkinDebugLine(message),
   });
+  // BEGIN GENERATED MODULE: shixi-client
+  // Source: src/adapters/shixi-client.js; run npm run build:userscript. Do not edit this block.
+  const createShiXiClient = function createShiXiClient({ getLaya, getEngine, getPage, isEnabled, getSkillInfo, isMatchActive = () => true }) {
+    function resolveContext(laya, scene, seat, container) {
+      let allowManager = true;
+      // The facade can be unavailable or refer to a different game window.
+      for (const get of [() => laya?.class?.('GameContext'),
+        () => getEngine?.()?.Browser?.window?.GameContext, () => getPage?.()?.GameContext]) {
+        try {
+          const context = get();
+          const self = context?.SelfSeat;
+          if (seat && self === seat) return context;
+          if (self || context?.IsViewer || context?.IsMatchOB || context?.IsPokerDDZ || context?.IsViewerOrReplay?.())
+            allowManager = false;
+        } catch (_) {}
+      }
+      // On the desktop client all three exports can be missing. TableGameScene's own
+      // manager and hand container both point to the live seat even in that case.
+      const manager = scene?.Manager;
+      if (allowManager && seat && manager?.SelfSeat === seat && container?.Seat === seat &&
+          scene.SceneName === 'TableGameScene' && scene.gameToolbar && !scene.gameToolbar.destroyed)
+        return manager;
+      return null;
+    }
+    function currentScene(laya) {
+      // gamescene additionally depends on SceneManager.IsGameScene, which can lag a scene change.
+      for (const key of ['gamescene', 'scene']) {
+        try {
+          const scene = laya?.[key];
+          if (scene && !scene.destroyed && scene.SelfSeatUi && scene.Manager?.IsGameOver !== true)
+            return scene;
+        } catch (_) {}
+      }
+      return null;
+    }
+    function read() {
+      try {
+        const laya = getLaya(), scene = currentScene(laya), self = scene?.SelfSeatUi;
+        const container = self?.cardContainer, seat = self?.seat ?? self?.Seat ?? container?.Seat;
+        const context = resolveContext(laya, scene, seat, container);
+        const contextSource = !context ? 'none' : context === scene.Manager ? 'scene.Manager' : 'GameContext';
+        const frame = { scene, context, contextSource, seat, container, gameId: context?.LastGameID,
+          skill: seat?.GetGeneralSkill?.(3872), uis: Array.isArray(container?.cardUis) ? container.cardUis : [] };
+        if (!scene || scene.destroyed || !seat || !container || container.destroyed)
+          return { ...frame, reason: 'not-ready', detail: '等待本人座位或手牌容器' };
+        if (!context || seat.IsSelf !== true || (container.Seat && container.Seat !== seat))
+          return { ...frame, reason: 'not-ready', detail: '本人座位与上下文未对齐' };
+        if (!isMatchActive(scene, seat)) return { ...frame, reason: 'unsupported-scene', detail: '对局未开始或已结束' };
+        // Native viewer badge and replay toolbar are created by the scene even without GameContext.
+        if (self.viewer || scene.replayBar || context.IsPokerDDZ || context.IsViewer || context.IsMatchOB ||
+            context.IsViewerOrReplay?.() || frame.uis.some(ui => ui?.isPokerCardFace || ui?.IsPokerCardFace))
+          return { ...frame, reason: 'unsupported-scene', detail: '扑克、观战或回放' };
+        if (!isEnabled()) return { ...frame, reason: 'disabled' };
+        // GetGeneralSkill resolves only this seat. A late SkillCard.Seat must not hide its Map.
+        const owner = frame.skill?.Seat;
+        if (!frame.skill || (owner && owner !== seat))
+          return { ...frame, reason: 'no-skill', detail: owner ? '技能归属不符' : '本人未取得3872实例' };
+        const map = frame.skill.flowerSkillMap;
+        if (!map || typeof map.get !== 'function' || typeof map.forEach !== 'function')
+          return { ...frame, reason: 'map-not-ready' };
+        // The native base keeps the last Datas. A zero snapshot received before our
+        // hooks were installed also leaves ShiXi's old Map intact; never revive it.
+        const last = frame.skill.roleDataResponseDatas;
+        if (Array.isArray(last) && last.length >= 3 && last[2] === 0)
+          return { ...frame, map, reason: 'no-record' };
+        return { ...frame, map, reason: map.size ? 'ready' : 'no-record' };
+      } catch (error) { return { reason: 'not-ready', detail: '读取异常 ' + String(error?.message || error).slice(0, 140), uis: [] }; }
+    }
+    function label(frame, ui) {
+      const card = ui?.Card;
+      const cardId = Number(card?.CardId);
+      if (!frame.map || !frame.uis.includes(ui) || ui.destroyed || !card || card.IsVirtualCard ||
+          card.IsEmpty || !Number.isInteger(cardId) || cardId <= 0) return { text: '', reason: '非实体牌' };
+      // Native GetHandCard searches HandCards only. UI reconstruction can replace the model reference.
+      const hand = typeof frame.seat.GetHandCard === 'function'
+        ? frame.seat.GetHandCard(cardId)
+        : frame.seat.HandCards?.find(item => Number(item?.CardId) === cardId);
+      if (!hand?.IsInHand || hand.IsVirtualCard || hand.IsEmpty ||
+          (card.Seat && card.Seat !== frame.seat) || (hand.Seat && hand.Seat !== frame.seat))
+        return { text: '', reason: '未匹配本人手牌' };
+      const flower = Number(hand.CardFlower);
+      if (!Number.isInteger(flower) || flower < 1 || flower > 4) return { text: '', reason: '花色无效' };
+      const id = frame.map.get(flower);
+      if (!Number.isInteger(id) || id <= 0) return { text: '', reason: '花色未记录' };
+      let info;
+      try { info = getSkillInfo(id); } catch (_) {}
+      const name = typeof info?.name === 'string' ? info.name.trim() : '';
+      if (!name) return { text: '', reason: 'missing-name', id };
+      const chars = Array.from(name);
+      const labelName = chars.length === 4 ? chars.slice(0, 2).join('') : name;
+      return { text: '[拾昔]' + labelName };
+    }
+    return Object.freeze({ read, label, getSkillType: () => getLaya()?.class?.('ShiXi') });
+  };
+  // END GENERATED MODULE: shixi-client
+  // BEGIN GENERATED MODULE: shixi-tags
+  // Source: src/features/shixi-tags.js; run npm run build:userscript. Do not edit this block.
+  const createShiXiTags = function createShiXiTags({ client, schedule, cancel, events, isDebugEnabled = () => true,
+    getSettings = () => ({}), hasVisibleLabel = () => false, log = () => {} }) {
+    let active = false, frame = null, pending = null, epoch = 0, retries = 0, busy = false, lastStatus = '';
+    const owned = new Map(), hooks = [], clearing = new WeakMap();
+    const invalid = new WeakMap(), validFor = new WeakMap();
+    let recordOwner = null;
+    const diagnoseEvent = 'xc:shixi-diagnose';
+    let mounted = false, lastSource = '尚未启动', lastError = '';
+    function report(status) {
+      if (!isDebugEnabled() || status === lastStatus) return;
+      lastStatus = status;
+      try { log('[拾昔标记] ' + status, false, 'debug'); } catch (_) {}
+    }
+    function same(a, b) {
+      return !!a && !!b && ['scene','context','seat','container','skill','gameId'].every(k => a[k] === b[k]);
+    }
+    // A rebuilt hand container invalidates callbacks, but does not end the skill's record.
+    function sameRecord(a, b) {
+      if (!a || !b || a.seat !== b.seat || a.skill !== b.skill) return false;
+      if (a.gameId != null && b.gameId != null && a.gameId !== b.gameId) return false;
+      return a.scene === b.scene || (!!a.gameId && a.gameId === b.gameId);
+    }
+    function recordIdentity({ scene, seat, skill, gameId }) {
+      return { scene, seat, skill, gameId };
+    }
+    function trackRecordOwner(current) {
+      // A missing scene detaches UI hooks, but does not prove a skill or match change.
+      if (current.reason === 'not-ready' && !current.seat) return;
+      const previous = recordOwner;
+      if (previous && !sameRecord(previous, current) && !sameRecord(validFor.get(previous.skill), current))
+        blockRetainedRecord(previous.skill, '局内对象替换');
+      recordOwner = current.skill ? recordIdentity(current) : null;
+    }
+    function safe(fn) {
+      try { return fn(); }
+      catch (error) {
+        lastError = String(error?.message || error).slice(0, 160);
+        report('刷新异常 ' + lastError);
+      }
+    }
+    // Read-only snapshot: opening the debug panel never starts the feature or replays old logs.
+    function diagnose(event) {
+      if (!isDebugEnabled() || !event?.detail) return;
+      try {
+        const now = client.read(), recorded = [], skipped = {};
+        let matched = 0, written = 0, visible = 0, overflow = 0;
+        now.map?.forEach((id, suit) => recorded.push(suit + '→' + id));
+        if (now.reason === 'ready') for (const ui of now.uis) {
+          const { text, reason } = client.label(now, ui);
+          if (!text) { skipped[reason] = (skipped[reason] || 0) + 1; continue; }
+          matched++;
+          const slot = ui.Card?.TagArr1?.indexOf(text) ?? -1;
+          if (slot >= 0) written++;
+          if (hasVisibleLabel(ui, text)) visible++;
+          if (slot >= 2) overflow++;
+        }
+        event.detail.result = JSON.stringify({
+          已启动: active, 最近入口: lastSource, ...getSettings(),
+          状态: now.reason, 说明: now.detail, 场景: !!now.scene, 上下文: !!now.context, 上下文来源: now.contextSource,
+          本人: now.seat?.IsSelf === true, 技能实例: !!now.skill, 记录失效: invalid.has(now.skill), 失效原因: invalid.get(now.skill)?.reason,
+          花色与牌名ID: recorded, 手牌UI: now.uis.length, 匹配: matched, 写入: written, 可见标签节点: visible,
+          超出原生两槽: overflow, 跳过: skipped, 挂钩数: hooks.length, 待刷新: !!pending,
+          上次异常: lastError || undefined
+        });
+      } catch (error) { event.detail.result = '读取异常 ' + String(error?.message || error).slice(0, 160); }
+    }
+    function mount() {
+      if (mounted) return;
+      events?.addEventListener?.(diagnoseEvent, diagnose);
+      mounted = true;
+    }
+    // Native clear/stop can retain the same Map object. Keep a comparison key only
+    // while blocked. The current native Map remains the sole source of labels.
+    function recordKey(skill) {
+      const map = skill?.flowerSkillMap;
+      if (!map?.size || typeof map.get !== 'function') return '';
+      return [1, 2, 3, 4].map(suit => map.get(suit) || 0).join('/');
+    }
+    function invalidate(skill, reason) {
+      if (!skill) return;
+      invalid.set(skill, { reason, snapshot: skill.roleDataResponseDatas });
+    }
+    function blockRetainedRecord(skill, reason) {
+      // A lifecycle transition must not downgrade an explicit removal or zero record.
+      if (!skill || invalid.has(skill)) return;
+      const key = recordKey(skill);
+      if (key) invalid.set(skill, { reason, snapshot: skill.roleDataResponseDatas, key });
+    }
+    function confirmRecord(current) {
+      invalid.delete(current.skill);
+      validFor.set(current.skill, recordIdentity(current));
+    }
+    function acceptRecord(current, data) {
+      const { skill } = current, count = data?.[2], map = skill?.flowerSkillMap;
+      if (!Number.isInteger(count) || count < 1 || count > 4 || data.length < 3 + 2 * count ||
+          map?.size !== count) return;
+      for (let i = 0; i < count; i++) {
+        const suit = data[3 + 2 * i], id = data[4 + 2 * i];
+        if (!(id > 0) || map.get(suit) !== id) return;
+      }
+      confirmRecord(current);
+    }
+    function restoreUpdatedSkill(current) {
+      const { skill } = current, block = invalid.get(skill);
+      if (!block || current.reason !== 'ready') return;
+      // On some hosts the base response field is absent or reused between updates.
+      // For lifecycle blocks only, a changed native record is independent evidence.
+      if (block.key && recordKey(skill) !== block.key)
+        confirmRecord(current);
+      else if (skill.roleDataResponseDatas !== block.snapshot)
+        acceptRecord(current, skill.roleDataResponseDatas);
+    }
+    function remove(ui) {
+      const entry = owned.get(ui);
+      if (!entry) return false;
+      owned.delete(ui);
+      const tags = entry.card.TagArr1, index = Array.isArray(tags) ? tags.indexOf(entry.text) : -1;
+      if (index < 0) return false;
+      tags.splice(index, 1);
+      return true;
+    }
+    function clear(reason) {
+      for (const [ui, entry] of [...owned]) {
+        if (remove(ui) && ui.Card === entry.card && !ui.destroyed) safe(() => ui.UpdateTag());
+      }
+      report('清理 ' + reason);
+    }
+    function sync(ui, current = client.read()) {
+      if (busy || clearing.has(ui)) return;
+      const desired = active && current.reason === 'ready' && !invalid.has(current.skill)
+        ? client.label(current, ui) : { text: '' };
+      const previous = owned.get(ui), card = ui?.Card;
+      if (previous && (previous.card !== card || previous.text !== desired.text)) remove(ui);
+      if (desired.text && Array.isArray(card?.TagArr1) && typeof card.AddCardTag === 'function') {
+        // Never acquire another producer's equal label; remove only labels inserted here.
+        if (!card.TagArr1.includes(desired.text)) {
+          card.AddCardTag(desired.text);
+          owned.set(ui, { card, text: desired.text });
+        }
+      }
+    }
+    function wrap(target, name, before, after) {
+      if (!target || typeof target[name] !== 'function' || hooks.some(h => h.target === target && h.name === name)) return;
+      const descriptor = Object.getOwnPropertyDescriptor(target, name), original = target[name];
+      const h = { target, name, descriptor, live: true };
+      h.wrapper = function (...args) {
+        if (active && h.live && before) safe(() => before(this, args));
+        // Native return/throw/this/arguments are untouched. Cleanup also runs on a native throw.
+        try {
+          // Native seat/container prototype extensions may be installed after this instance.
+          const method = descriptor ? original : Object.getPrototypeOf(target)?.[name] ?? original;
+          const result = method.apply(this, args);
+          if (active && h.live && after) safe(() => after(this, args));
+          return result;
+        } finally {
+          if (name === 'Clear' || name === 'clear' || name === 'destroy') {
+            const depth = clearing.get(this) || 0;
+            if (depth <= 1) clearing.delete(this); else clearing.set(this, depth - 1);
+          }
+        }
+      };
+      safe(() => {
+        Object.defineProperty(target, name, { configurable: true, writable: true, value: h.wrapper });
+        hooks.push(h);
+      });
+    }
+    function attach(current) {
+      const skillTarget = current.skill ?? safe(() => client.getSkillType())?.prototype;
+      wrap(skillTarget, 'UpdateRoleDataResponse', null, (skill, args) => {
+        const now = client.read();
+        if (skill !== now.skill || args[1] !== now.seat) return;
+        // Both the direct spell and OPT_DATA_ADD_SPELL_EFFECT reach this exact instance.
+        const msg = args[0], data = msg?.Datas;
+        const removed = args[2] === true || (!msg?.IsSpell && msg?.DataID === 9);
+        if (removed) invalidate(skill, '移除');
+        else if (data?.[2] === 0) invalidate(skill, '零记录');
+        else acceptRecord(now, data);
+        request();
+        // Report the native update even when it leaves the same number of labelled cards.
+        if (isDebugEnabled()) {
+          const count = skill.flowerSkillMap?.size ?? 0;
+          log('[拾昔标记] 记录更新 来源=' + now.contextSource + ' 状态=' + now.reason +
+            ' 类型=' + (removed ? '移除' : msg?.IsSpell ? '技能' : '效果') +
+            ' 花色数=' + count + ' 失效=' + invalid.has(skill), false, 'debug');
+        }
+      });
+      wrap(skillTarget, 'Clear', skill => { invalidate(skill, '技能清理'); request(); });
+      for (const ui of current.uis || []) {
+        let target = ui;
+        while (target && !Object.prototype.hasOwnProperty.call(target, 'UpdateTag')) target = Object.getPrototypeOf(target);
+        wrap(target, 'UpdateTag', item => sync(item));
+        for (const name of ['Clear','clear','destroy']) wrap(target, name, item => {
+          clearing.set(item, (clearing.get(item) || 0) + 1); remove(item);
+        });
+      }
+      // Instance hooks coexist with the existing prototype shunJi wrappers.
+      for (const name of ['skillOrStateDataChange','PrivateUpdateCardUis']) wrap(current.container, name, null, request);
+      // Native SetCardUIRemark resets TagArr1. Restore just this card before its caller draws it.
+      wrap(current.seat, 'SetCardUIRemark', null, (seat, [card]) => {
+        if (!card || busy) return;
+        const now = client.read();
+        if (seat !== now.seat) return;
+        const ui = now.uis.find(item => item?.Card === card);
+        if (ui) sync(ui, now);
+        request();
+      });
+      for (const name of ['RemoveSkill','RemoveGeneralSkill','Clear','ReconnectClear'])
+        wrap(current.seat, name, null, request);
+      wrap(current.seat, 'event', (seat, args) => {
+        if (args[0] === 'RECONNECT_CLEAR' && current.skill) {
+          invalidate(current.skill, '重连清理');
+        }
+      }, request);
+    }
+    function unhook() {
+      for (const h of hooks.splice(0).reverse()) {
+        h.live = false;
+        if (h.target[h.name] === h.wrapper) {
+          if (h.descriptor) Object.defineProperty(h.target, h.name, h.descriptor);
+          else delete h.target[h.name];
+        }
+      }
+    }
+    function flush() {
+      if (!active || busy) return;
+      const current = client.read();
+      if (!same(frame, current)) trackRecordOwner(current);
+      if (frame && !same(frame, current)) {
+        busy = true; clear('对象替换'); busy = false;
+        unhook(); epoch++; pending = null; cancel();
+        retries = 0;
+      }
+      frame = current;
+      restoreUpdatedSkill(current);
+      if (current.reason === 'disabled' || current.reason === 'unsupported-scene') {
+        epoch++; pending = null; cancel();
+      }
+      attach(current);
+      busy = true;
+      try {
+        for (const [ui, entry] of [...owned]) if (!current.uis.includes(ui) || ui.Card !== entry.card || current.reason !== 'ready' || invalid.has(current.skill)) {
+          if (remove(ui) && ui.Card === entry.card && !ui.destroyed) safe(() => ui.UpdateTag());
+        }
+      } finally { busy = false; }
+      for (const ui of current.uis) {
+        safe(() => sync(ui, current));
+        safe(() => ui.UpdateTag());
+      }
+      const ready = current.reason === 'ready' && !invalid.has(current.skill);
+      const missing = ready && current.uis.some(ui => client.label(current, ui).reason === 'missing-name');
+      if (ready) {
+        const count = current.uis.filter(ui => owned.has(ui)).length, suits = [];
+        current.map.forEach((id, suit) => suits.push(suit));
+        report((missing ? 'missing-name 等待配置' : '刷新完成') +
+          ' 记录花色=' + suits.join(',') + ' 手牌=' + current.uis.length + ' 已标=' + count);
+      } else {
+        report(current.reason === 'ready' ? 'no-record 已失效 ' + invalid.get(current.skill)?.reason :
+          [current.reason, current.detail].filter(Boolean).join(' '));
+      }
+      if (['not-ready','map-not-ready'].includes(current.reason) || missing) {
+        if (++retries <= 20) request(250);
+      } else retries = 0;
+    }
+    function request(delay = 0) {
+      if (!active || pending) return;
+      const job = { epoch, frame: client.read() }; pending = job;
+      schedule(() => {
+        if (!active || pending !== job || epoch !== job.epoch) return;
+        pending = null;
+        if (!same(job.frame, client.read())) { request(); return; }
+        safe(flush);
+      }, typeof delay === 'number' ? delay : 0);
+    }
+    function start(source = '手牌刷新') {
+      if (!active) { active = true; retries = 0; }
+      lastSource = source;
+      safe(flush);
+    }
+    function wake(source) {
+      if (!mounted) return;
+      if (!active) { active = true; retries = 0; }
+      lastSource = source;
+      safe(request);
+    }
+    function detach(reason) {
+      active = false; epoch++; pending = null; cancel();
+      clear(reason); unhook(); frame = null; lastError = '';
+    }
+    function resetForStart() {
+      // Both ServerProxy_StartGame and game.ready call game.end(true). The current
+      // scene may already hold this match's ShiXi records. Recheck the owner on wake.
+      detach('开局重置');
+    }
+    function stop() {
+      blockRetainedRecord(recordOwner?.skill, '对局停止');
+      recordOwner = null;
+      detach('退出');
+    }
+    function dispose() {
+      stop();
+      if (mounted) events?.removeEventListener?.(diagnoseEvent, diagnose);
+      mounted = false;
+    }
+    return Object.freeze({ mount, start, wake, request, resetForStart, stop, dispose });
+  };
+  // END GENERATED MODULE: shixi-tags
+  const shiXiTags = createShiXiTags({
+    client: createShiXiClient({ getLaya: () => laya,
+      getEngine: () => Laya, getPage: () => window,
+      isEnabled: () => !!globalConfig.cardLabelSwitch && cardMarkStack.shiXiEnabled !== false,
+      isMatchActive: (scene, seat) => !game.isPassed && (!!game.isGameStart ||
+        (scene.Manager?.SelfSeat === seat && scene.Manager.gameStartPlay === true)),
+      getSkillInfo: id => window.XC?.initMap?.spellDict?.[id] }),
+    events: window, isDebugEnabled: () => !!window.XC?.isDebug,
+    hasVisibleLabel: (ui, text) => cardMarkStack.hasVisibleSkillLabel(ui, text),
+    getSettings: () => ({ 卡牌标签: !!globalConfig.cardLabelSwitch, 拾昔开关: cardMarkStack.shiXiEnabled,
+      开局: !!game.isGameStart, 已结束: !!game.isPassed }),
+    schedule: (callback, delay) => timer.delay('shixiCardTags', callback, delay),
+    cancel: () => timer.clear('shixiCardTags'),
+    log: (text, force, channel) => appendLocalSkinDebugLine(text, force, channel),
+  });
+  shiXiTags.mount();
   const _0x287c73 = 3793,
     _0x2cbd20 = [
       _0x47c207(472),
@@ -21065,6 +21506,7 @@
               const t = l;
               null == a || a(), _0x37c403(n);
               const e = this[t(780)][t(756)](this, arguments);
+              shiXiTags.wake("scene-switch");
               shaCountDisplay.onSceneReady("scene-switch");
               cardEffectsFeature?.refresh();
               peiXiuAssist.resume("scene-switch");
@@ -26502,6 +26944,8 @@
           window.__xcResetLocalSkinSelections?.();
           handCards.setMatchActive(false);
           xinYouCardTags.reset();
+          if (n) shiXiTags.resetForStart();
+          else shiXiTags.stop();
           selfGeneralNameVertical.reset();
           shaCountDisplay.stop(n ? "game.reset" : "game.end");
           cardEffectsFeature?.suspend();
@@ -26541,6 +26985,7 @@
           closeAutoShouQiDialog("reset");
           cancelEightPveFigureOut("room.ready");
           this[i(458)](!0);
+          shiXiTags.wake("game.ready");
           shaCountDisplay.start("game.ready");
           peiXiuAssist.resume("game-ready");
           resetAdvancedFeatureTrial(), (room[i(259)] = n);
@@ -26614,6 +27059,7 @@
             hideOrderContainer(room[n(339)]),
             Zone[n(361)](),
             handCards.setMatchActive(true));
+          shiXiTags.start('game.start');
         },
         enter(n, t, e) {
           var i, a, r, l, o, c, u, f, x, v, s, z, d;
@@ -27231,6 +27677,8 @@
         },
       },
     );
+  // The timer, game proxy and settings are now initialized, even if panel creation is delayed.
+  shiXiTags.wake("bootstrap");
   function _0x5d6d() {
     const n = [
       "u2nLBMvoyw1L",
@@ -33682,6 +34130,7 @@
     window.__xcResetLocalSkinSelections?.();
     xinYouCardTags.reset();
     autoTasks.dispose();
+    shiXiTags.dispose();
     cardMarkStack.dispose();
     secKillPanel.dispose();
     cardEffectsFeature.dispose();
@@ -34697,6 +35146,7 @@
     const previous = new Map(UI.seatUIs.map(entry => [entry.seatID, entry]));
     window.__xcTenYearNative?.onSeatReady?.();
     selfGeneralNameVertical.request();
+    shiXiTags.wake("seat-ready");
     shaCountDisplay.onSceneReady("seat-ready");
     cardEffectsFeature?.refresh();
     peiXiuAssist.resume("seat-ready");
@@ -34902,6 +35352,7 @@
     return Object.freeze({ mount, dispose });
   })();
   function addFrame() {
+    shiXiTags.mount();
     shaCountDisplay.mount();
     deckVisibilityPanel.start();
     const n = _0x41a3d0;
@@ -35068,6 +35519,7 @@
     seatOverlay.start();
     deckVisibilityPanel.mountControls();
     quanYuDisplay.mountControls();
+    shiXiTags.start('addFrame');
     cardMarkStack.start();
     cardMarkStack.mountControls();
     aliveCountrySummary.mount();
@@ -35089,6 +35541,7 @@
       i !== l(312) &&
       o[l(122)][l(381)] !== l(531)
         ? ((globalConfig[i] = c),
+          i === 'cardLabelSwitch' && shiXiTags.start(),
           i == l(214)
             ? (document[l(259)](l(435))[l(580)][l(255)] = l(c ? 651 : 315))
             : i == l(305)
@@ -38447,6 +38900,11 @@
       } = n;
       if (
         (rn || (rn = n[J(583)] || n[J(417)]()),
+        ((rn === "GsCUpdateRoleDataExNtf" && (
+          Number(n.DataID ?? an?.DataID ?? un ?? an?.SpellID) === 3872 ||
+          ([8, 9].includes(Number(n.DataID ?? an?.DataID)) && Number((vn ?? an?.Datas)?.[0]) === 3872))) ||
+          rn === "MsgReconnectGame" || rn === "MsgGameDealCharacter" || rn === "SmsgGameSetCharacter") &&
+          shiXiTags.wake(rn),
         aliveCountrySummary.onMessage(rn, ln),
         shaCountDisplay.onMessage(rn),
         peiXiuAssist.onMessage(rn),
@@ -42458,6 +42916,10 @@
         true,
         "debug",
       );
+      const shiXiRequest = { result: "" };
+      window.dispatchEvent(new CustomEvent("xc:shixi-diagnose", { detail: shiXiRequest }));
+      appendLocalSkinDebugLine("[拾昔标记] 当前状态 " +
+        (shiXiRequest.result || "核心诊断未接入"), false, "debug");
       const ratingRequest = { source: "debug-open", handled: false };
       window.dispatchEvent(new CustomEvent("xc:selection-ratings-diagnose", { detail: ratingRequest }));
       if (!ratingRequest.handled)

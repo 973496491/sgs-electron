@@ -23,6 +23,14 @@
 
 本文只针对 **OL**。
 
+## 拾昔技能效果通知（2026-12-14）
+
+同份 12 月 13 日明文的 uF 常量 OPT_DATA_ADD_SPELL_EFFECT=8、OPT_DATA_REMOVE_SPELL_EFFECT=9。已归档 ServerProxy_GsCUpdateRoleDataExNtf 的非 IsSpell 分支按 Datas[0] 查技能，8 普通调用 UpdateRoleDataResponse，9 传移除标志 true。两条路径使用原生分发方法复现并加入拾昔用例，常量存于 shixi-native-20261213.json 的 roleEffectIds。该证据说明可达路径，不证明某局实际包的类型。无新下载或解包。
+
+## 拾昔手牌 / TableGameScene 本人座位（2026-12-14）
+
+12 月 14 日 21:28 实际微端的门面、引擎和页面 GameContext 出口同时不可用。复用下节 12 月 13 日普通版主程序明文，按同一 SHA256 复核。TableGameScene 的 Manager 通过 SelfSeat → GetSeat(selfSeatIndex) 取本人，cardContainer.Seat 返回绑定座位。addGameToolOrReplay 在普通局创建 gameToolbar，回放创建 replayBar，SelfSeatUi 在观战时创建 viewer。相关方法与偏移补入 `electron-next/tests/fixtures/shixi-native-20261213.json`，viewer 创建见明文偏移 18479238。未新增解包或扩展 WASM 分支。现场诊断、适配限制和回归结果见牌面标记链路 T14，修后未当前账号实测。
+
 ## 个性设置气泡 / 本地显示定向核查（2026-12-13，仅调查）
 
 - 后续开发按[本地气泡开发任务列表](本地气泡开发任务列表.md)的T01～T12依次实施与回写；当前仅建档，未开始代码处理，原生分析证据与未验证边界仍见本节及架构表。

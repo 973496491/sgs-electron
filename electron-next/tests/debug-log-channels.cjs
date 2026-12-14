@@ -292,6 +292,8 @@ test('opening the real debug panel never requests or prints countdown diagnostic
     assert(!h.run(`/出牌读秒/.test(getLocalSkinDebugState().panelEl.textContent)`));
     assert(!h.run(`debugEvents.includes('xc:play-countdown-diagnose')`));
     assert(h.run(`debugEvents.includes('xc:selection-ratings-diagnose')`));
+    assert(h.run(`debugEvents.includes('xc:shixi-diagnose')`));
+    assert(h.run(`getLocalSkinDebugState().panelBody.textContent.includes('[拾昔标记] 当前状态 核心诊断未接入')`));
     assert(h.run(`/调试窗口已打开/.test(getLocalSkinDebugState().panelBody.textContent)`));
   }
 });
@@ -389,6 +391,15 @@ test('actual card-theme host log callbacks use the normal debug channel with API
   h.run('drain();');
   assert(h.run(`getLocalSkinDebugState().panelBody.textContent.includes('[卡面主题]')`));
   assert(!h.run(`getLocalSkinDebugState().responseBody.textContent.includes('[卡面主题]')`));
+});
+test('ShiXi real host diagnostics retain explicit debug classification with API off', h => {
+  h.run(`setApi(false);(function(){
+    const timer={delay(){},clear(){}};
+    ${slice('  // BEGIN GENERATED MODULE: shixi-client', '  const _0x287c73 =')}
+    shiXiTags.start();shiXiTags.start();shiXiTags.dispose();
+  })();drain();`);
+  assert(h.run(`getLocalSkinDebugState().panelBody.textContent.includes('[拾昔标记]')`));
+  assert(!h.run(`getLocalSkinDebugState().responseBody.textContent.includes('[拾昔标记]')`));
 });
 process.stdout.write(`${passed} passed, ${failed} failed\n`);
 process.exitCode = failed ? 1 : 0;
