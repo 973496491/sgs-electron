@@ -53,19 +53,19 @@ function setup(){
  check(root.mouseEnabled===false&&root.mouseThrough===true,'animation layer does not intercept game clicks');
  check(Math.abs(root.scaleX-172/700)<1e-9&&root.x===72.5,'one coordinate transform respects native half-card clipping');
  check(h.avatar.skinTex.visible===false,'mounted animation hides the static fallback to prevent duplicate figures at smaller scales');
- h.owner.setScale(80);
+ h.owner.setScale(h.avatar,80);
  check(Math.abs(root.scaleX-172/700*0.8)<1e-9 && root.x===72.5 && h.avatar.children[0]===root && h.instances.length===2,
   'dynamic overall zoom transforms the existing background and role root without replaying or downloading');
- h.owner.setScale(150);h.owner.setScale(80);
+ h.owner.setScale(h.avatar,150);h.owner.setScale(h.avatar,80);
  check(Math.abs(root.scaleX-172/700*0.8)<1e-9,'dynamic repeated adjustments use the saved unscaled bounds');
- const beforePan={x:root.x,y:root.y,scale:root.scaleX};h.owner.setTransform({x:17,y:-12});
+ const beforePan={x:root.x,y:root.y,scale:root.scaleX};h.owner.setTransform(h.avatar,{x:17,y:-12});
  check(root.x===beforePan.x+17 && root.y===beforePan.y-12 && root.scaleX===beforePan.scale && h.avatar.children[0]===root,
   'dynamic pan translates the combined role/background root in logical pixels without changing scale or player');
- h.owner.setTransform({x:-4,y:9});h.owner.setTransform({x:17,y:-12});
+ h.owner.setTransform(h.avatar,{x:-4,y:9});h.owner.setTransform(h.avatar,{x:17,y:-12});
  check(root.x===beforePan.x+17 && root.y===beforePan.y-12,'dynamic repeated pan starts from reference bounds and never accumulates');
- check(!h.owner.setTransform({x:NaN}) && !h.owner.setTransform({z:1}),'invalid transform updates leave current display unchanged');
- h.owner.setTransform({x:0,y:0});
- h.owner.setScale(100);
+ check(!h.owner.setTransform(h.avatar,{x:NaN}) && !h.owner.setTransform(h.avatar,{z:1}),'invalid transform updates leave current display unchanged');
+ h.owner.setTransform(h.avatar,{x:0,y:0});
+ h.owner.setScale(h.avatar,100);
  h.owner.visible(h.avatar,false);check(root.visible===false,'native ShowSkeleton visibility can hide the layer');
  check(h.avatar.skinTex.visible===true,'native animation hide restores static fallback visibility');
  h.block(true);check(!root.destroyed&&h.owner.status().players===1&&root.visible===false,'attack-effects blocking preserves idle player and native visibility');
@@ -88,9 +88,36 @@ function setup(){
  check(completed.instances.every(t=>t.destroyed)&&completed.avatar.children.length===0,'detach between load completion and Promise continuation releases ready-but-uncommitted templates');
  const invisible=setup();invisible.owner.attach(()=>{});invisible.owner.show(invisible.avatar,spec,()=>true);invisible.owner.visible(invisible.avatar,false);invisible.load();await flush();
  check(invisible.avatar.children[0].visible===false,'native hide before loading remains effective after asynchronous mounting');invisible.owner.detach();
- const earlyScale=setup();earlyScale.owner.attach();earlyScale.owner.show(earlyScale.avatar,spec,()=>true);earlyScale.owner.setTransform({scale:75,x:-8,y:10});earlyScale.load();await flush();
+ const earlyScale=setup();earlyScale.owner.attach();earlyScale.owner.show(earlyScale.avatar,spec,()=>true);earlyScale.owner.setTransform(earlyScale.avatar,{scale:75,x:-8,y:10});earlyScale.load();await flush();
  check(Math.abs(earlyScale.avatar.children[0].scaleX-172/700*0.75)<1e-9 && earlyScale.avatar.children[0].x===64.5 && earlyScale.avatar.children[0].y===96,
   'zoom and pan changed during loading apply together when the asynchronous animation mounts');earlyScale.owner.detach();
+ const pair=setup(), second=setup().avatar;
+ pair.owner.attach();
+ let scale=125;
+ pair.owner.show(pair.avatar,spec,()=>true,()=>({scale,x:-12,y:0}));
+ pair.owner.show(second,spec,()=>true,()=>({scale:85,x:8,y:0}));
+ pair.load();scale=150;await flush();
+ const firstLayer=pair.avatar.children[0], secondLayer=second.children[0];
+ check(pair.instances.length===2 && firstLayer.x===60.5 && secondLayer.x===80.5 &&
+   Math.abs(firstLayer.scaleX/secondLayer.scaleX-150/85)<1e-9,'shared templates read distinct latest settings at mount');
+ pair.owner.setTransform(pair.avatar,{x:14,scale:90});pair.owner.visible(pair.avatar,false);
+ check(firstLayer.x===86.5 && secondLayer.x===80.5 && secondLayer.visible && !second.skinTex.visible &&
+   pair.avatar.skinTex.visible,'one hidden or moved player leaves the other unchanged');
+ pair.owner.stop(pair.avatar);
+ check(!secondLayer.destroyed && !second.skinTex.visible,'one stop does not release peer');pair.owner.detach();
+ const race=setup();race.owner.attach();
+ const alt={...spec,id:99999,resource:'99999'};
+ race.owner.show(race.avatar,spec,()=>true,()=>({x:1}));
+ race.owner.show(race.avatar,alt,()=>true,()=>({x:2}));
+ race.owner.show(race.avatar,spec,()=>true,()=>({x:3}));
+ race.instances.slice(0,2).forEach(t=>t.emit('complete'));await flush();
+ const winner=race.avatar.children[0];race.instances.slice(2).forEach(t=>t.emit('complete'));await flush();
+ check(race.avatar.children.length===1 && winner===race.avatar.children[0] && winner.x===75.5,
+   'A-B-A rejects late B and first A even when isCurrent returns true');race.owner.detach();
+ const fallback=setup();fallback.owner.attach();fallback.owner.show(fallback.avatar,spec,()=>true);
+ fallback.instances[0].emit('error');await flush();
+ check(fallback.avatar.skinTex.visible && !fallback.avatar.children.length && !fallback.owner.status().players,
+   'failed animation leaves fallback visible');fallback.owner.detach();
  const originallyHidden=setup();originallyHidden.avatar.skinTex.visible=false;originallyHidden.owner.attach();originallyHidden.owner.show(originallyHidden.avatar,spec,()=>true);originallyHidden.load();await flush();originallyHidden.owner.detach();
  check(originallyHidden.avatar.skinTex.visible===false,'cleanup preserves a static fallback that was originally hidden');
  const bad=setup();const failed=bad.owner.prepare(spec);bad.instances[0].names=['attack'];bad.load();await assert.rejects(failed,/缺少待机/);await flush();

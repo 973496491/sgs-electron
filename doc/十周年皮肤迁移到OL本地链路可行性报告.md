@@ -1,6 +1,8 @@
 # 十周年皮肤迁移到 OL 本地链路可行性报告
 
-> 2026-11-21最新显示设置：按用户后续要求合入“本地皮肤”齿轮浮层，并增加静态/动态各自的水平、垂直平移；最新入口/验收见第21节，第20节保留第一轮独立缩放入口记录。版本仍保持1.0.15。
+> 2026-12-15　本人武将牌悬停齿轮、按皮肤 ID 保存及验收进度见第 24 节，工程与实装按用户要求使用 1.0.25。
+
+> 2026-11-21 历史显示设置　按用户后续要求合入“本地皮肤”齿轮浮层，并增加静态/动态各自的水平、垂直平移；当时入口/验收见第21节，第20节保留第一轮独立缩放入口记录。版本仍保持1.0.15。
 
 > 第1～8节保留最初只读调查的结论和边界。用户随后授权修改并同步，指定用于 OL 吕玲绮；已实施状态及验证步骤见第9节。
 
@@ -846,6 +848,8 @@ attach启用待机，detach停止骨骼、取消加载/超时、销毁模板，�
 
 ## 22. 每个皮肤独立参数：可行性与工作量（2026-11-21，仅报告，未实施）
 
+> **后续开发请以第 24 节为准。** 本节保留早期评估。2026-12-15 已确定入口移至本人武将牌，按十周年皮肤 ID 保存，取代本节保留面板齿轮、按素材共享及动静分设的建议。
+
 用户要求先不改代码，评估每皮肤单独保存参数。本轮只读核对当前源码及既有测试，以下为建议方案与估算，不代表已新增配置、接口或运行能力。范围按当前十周年本人头像的缩放/水平平移/垂直平移，不自动扩大到OL原生皮肤。
 
 ### 22.1 当前基础与需要改动的边界
@@ -916,3 +920,143 @@ attach启用待机，detach停止骨骼、取消加载/超时、销毁模板，�
 | 三国杀打小抄.js | 92EAD3623339DC4CAEF9AC3BB71833B51EEF80693DA92A6FC6C2DEFECB6D94A4 |
 
 未写用户配置或账号数据，未重启客户端、热注入当前页面、发布云端或生成asar。文件已部署；用户自行重载游戏页面或重开客户端后加载，当前游戏内视觉效果待验收。
+
+## 24. 本人武将牌悬停齿轮与按十周年皮肤 ID 独立保存（2026-12-15，已实现，待游戏内验收）
+
+**当前行为**　开启本地皮肤并穿戴十周年皮肤后，移到本人武将牌，在右下角点齿轮。浮层显示皮肤名称和数字 ID。每次调整自动保存，恢复仅影响该 ID。原设置面板保留开关与说明。24.2 记录接入前快照，24.5 记录实际实现与验证。
+
+### 24.1 确认的交互与范围
+
+1. 小抄设置面板保留「本地皮肤」开关及说明，移除旁边的齿轮和说明文字打开浮层的行为。
+2. 鼠标移入局内本人武将牌、原生显示玩家名字时，检查该头像当前穿戴的皮肤。仅十周年皮肤在牌面右下角显示齿轮。移出、切回 OL、关闭本地皮肤、其他玩家或无法确定来源时隐藏。鼠标从牌面移到齿轮时应能正常点击。
+3. 点击齿轮时重新确认当前十周年皮肤 ID，打开现有「本地皮肤设置」浮层。移向浮层时允许齿轮隐藏，已打开的浮层保持可用。继续使用滑条、数字输入、实时预览、自动保存和恢复默认。建议在标题下显示皮肤名称和 ID，便于核对调整对象。
+4. 同一客户端的所有登录账号共享显示参数。同一皮肤 ID 跨账号、跨武将版本共用一份设置。不同 ID 独立保存，即使同名或共用素材也各自独立。沿用原浮层中的静态、动态控件和六字段结构，无需用户先选形态，也不另建两套配置或入口。
+
+### 24.2 已核实的入口与身份链
+
+原生依据为 `tmp/bubble-audit-20261213/main.js`，SHA-256 与 [OL 指南](sanguosha.md) 12 月 13 日普通版主程序记录一致。以下类名对应本次快照，接入时按当前对象和方法核对。
+
+| 位置 | 已核实的链路 | 后续接入要点 |
+|---|---|---|
+| 本人武将牌 | `Isi.createStateContainer` 在 `stateContainer` 注册 `ROLL_OVER / ROLL_OUT`，经 `seatOverHandler / seatOutHandler` 调用 `otherTopManager.OnSomeTextureOver / OnSomeTextureOut`。本人相关的 `WIs` 在父类处理后切换 `playerNameBg / playerNameTxt.visible` | 复用本人悬停时机，保留原生名字与换肤按钮。浮层目标取本人头像，不依赖原生换肤按钮是否可见。 |
+| 点击与布局 | 同一个 `stateContainer` 还注册了 `CLICK → seatClickHandler` | 齿轮放在固定操作层，按可见牌框右下角定位，避开姓名、血量和其他按钮。仅齿轮命中区拦截按下、抬起和点击，避免触发选座。勿挂到会缩放、平移或隐藏的 `skinTex` 或动画根节点。 |
+| 原设置入口 | 主脚本 `settingsLayout` 给 `localSkinThemeLabel` 添加 SVG，`addFrame / waitForCardBackSwitch` 经 `__xcTenYearNative.mountSettings` 绑定说明文字的点击和键盘事件 | 只撤掉本地皮肤这一项的装饰和旧事件。将浮层创建、打开与旧标签解耦，避免重建设置面板后齿轮再次出现，保留其他设置的齿轮。 |
+| 选肤与穿戴 | `ten-year-native.js` 中 `entries → __xcTenYearEntry → bindView.itemClick → validate → setChoice` 保存来源。本人渲染通过 `SelfSeatUi.seatAvatar → avatarChoice(avatar) → choice(generalCard.CardId)` 取得当前行 | 借鉴[十周年台词绑定](十周年台词获取与迁移分析.md)读取实际穿戴来源。沿用按账号和武将保存的 `xcTenYearMergedSkins.v1` 选肤记录，只让显示参数跨账号共享。不要读取 OL 载体 `skinID=0`、悬停候选卡或上次打开的分页。 |
+
+### 24.3 配置与渲染方案
+
+- **唯一索引**　从选中行取 `row[9]?.id ?? row[0]`，校验为正整数后转成十进制字符串。静态行直接带数字 ID，动态行的 `row[0]` 是 `dynamic:源ID`。例如动态条目 `dynamic:700201` 应写到 `700201`，不能写到配对静态图 `500201`。本次核对静态 3396 条、动态 553 条，共 3949 个不同的有效数字 ID。后续目录更新时应复查冲突。保留 `artKey` 原有的素材去重用途。
+- **存储归属**　由 `ten-year-native` 维护本机独立配置表，键名 `xcTenYearDisplayBySkin.v1`。每个 ID 保存一份完整的 `static / staticX / staticY / dynamic / dynamicX / dynamicY`。账号、武将、素材 ID 和形态均不参与组合索引。首次实际修改才创建记录，保留原有参数范围与步进。
+- **旧值与恢复**　逐字段按“该 ID 的记录 → 旧全局 `xcTenYearDisplayScale.v1` → 100% 与位移 0”读取。原配置只作兼容默认值。恢复默认仅删除当前 ID 的记录并重新读取继承值。旧全局值若为 120%，恢复后应显示 120%，同步修正原按钮中固定写明 100% 的文案。存储失败保留原值，回显并提示。
+- **浮层与渲染**　让 `renderSettings / setDisplaySettings`、静态 `fit`、动画挂载 `showDynamic → dynamic.show` 和即时调整 `applyDynamicSettings → setTransform → resize` 使用同一选中 ID 的有效配置。保留第 21 节的原图适配、居中裁切和动画底图恢复。动态加载期间的静态回退图取该记录的静态字段，动画取动态字段。调整时不重新选肤、发送协议、下载素材或重启动画。
+- **动态播放器**　`ten-year-dynamic.js` 的 `player.transform` 由每个头像的播放器单独持有，异步挂载和重排时经 `readTransform` 取最新值。模板和纹理仍共享。
+
+### 24.4 生命周期、验收与回退
+
+- 沿 `attach / sync / onSeatReady` 幂等绑定本人座位。换肤成功后即使鼠标未移动也要刷新齿轮与参数。点击和保存前复核当前场景、座位、账号及穿戴 ID。目标变化时关闭旧浮层并废弃旧回调，防止延迟输入写错皮肤。账号只用于识别当前穿戴和隔离旧会话。
+- 换局、座位重建、关闭功能及 `detach / Exit → unmountSettings` 时移除自有监听和齿轮、关闭浮层、释放旧对象，保留持久偏好。原生回调和其他功能挂钩应继续可用。
+- 已更新 `electron-next/tests/settings-grid.cjs` 中旧齿轮的断言。结合 `ten-year-native.cjs`、`ten-year-dynamic.cjs` 验证 A→B→A、跨账号同 ID、同素材不同 ID、旧值继承、单项恢复、保存失败、加载乱序、动态回退和换局清理。回归选肤与台词绑定互不影响。
+- 局内重点验收本人悬停时姓名与齿轮同步、移到齿轮不闪退、点击不选中自己、半牌及界面缩放不遮挡、切回 OL 立即隐藏、重载后按 ID 恢复。源码核查尚不能确认右下角最终坐标和事件命中效果。
+- 回退时成组恢复旧面板入口、全局参数读取及播放器行为，忽略新增独立配置表即可。保留旧全局值、选肤与语音绑定记录。
+
+### 24.5 本人武将牌齿轮与单皮肤设置任务执行列表（2026-12-15）
+
+**T01～T13 已执行并同步，T14 待实战。复查发现的 4 条遗漏已修复，修前记录见 24.7，修复和验证见 24.8。** 各项下方记录验证方式与证据。按用户追加要求，T13 统一使用 1.0.25，保留各端的更新说明。
+
+#### 第一阶段　确认穿戴目标与配置读写
+
+- [x] **T01 固定基线与样例。** 核对工程和实际加载位置的版本、更新说明、已有差异及发布映射。选取静态 A、动态 B、B 的配对静态图和 OL 原生皮肤，记录各自来源。复核目录数字 ID 唯一性，保留同素材不同 ID、同 ID 跨武将和跨账号的测试样例。
+  - 2026-12-15　核对 F:/Game/SGSOL/resources/app/main.js 与 script/electron_frame.js 的 dom-ready → read-local-script → %APPDATA%/SGSOL/三国杀打小抄.js，release-files.json 已映射主脚本与两个 modules/features 模块。工程 1.0.26「优化牌堆记录面板」，实装 1.0.25「添加冥将卡牌特效、新增猪猪侠卡面」，主脚本归一换行后仅两个版本标记及说明不同，两模块字节一致。SHA-256 见 tmp/seat-gear-20261215/baseline.json。两目录 3396+553 条共 3949 个唯一正整数 ID。马云騄（OL 346）静态 A 随兄入蜀 244001、动态 B 舐伤伴君 744001、配对静态 544001，OL 原生对照用默认 0（回归另用原生桶 34601）。同素材异 ID 用张角 103301/1505801，同 ID 用关羽 2/界关羽 300 与模拟账号 123/999。
+- [x] **T02 统一当前目标查询。** 在 `ten-year-native.js` 复用 24.2 的本人头像与选肤查询，供悬停、打开、保存、恢复和渲染共用。验证 `dynamic:700201` 取到 `700201`，不会落到 `500201` 或 OL 默认值 `0`。来源不明、非本人、功能关闭时均不提供可编辑目标。
+  - 2026-12-15　ten-year-native.js 的 targetFor → choice 校验场景、账号、本人座位、头像与 CardId，动态先取 row[9].id。tests/ten-year-native.cjs 实测 dynamic:700201 只生成 700201，未知、他人和停用均拒绝写入。
+- [x] **T03 实现按 ID 读取。** 按 24.3 解析六字段及旧配置，检查缺失、损坏、越界和旧版仅有倍率的记录。只悬停、打开或关闭浮层均不写存储。换账号或武将后，同一 ID 读到相同参数，选肤和台词偏好仍按各自原有规则读取。
+  - 2026-12-15　readTable / normalize / displayFor 逐字段继承旧值，倍率 50～200 步进 5，位移 ±200 步进 1。原生专项验证旧双倍率、坏字段、越界、损坏 JSON、同素材不同 ID、换账号及换将。settings-grid.cjs 验证打开和关闭零写入。
+- [x] **T04 实现保存与单项恢复。** 首次修改按当前有效值补齐六字段，仅写当前 ID。验证旧默认 120%、A 调为 150%、B 调为 85% 后，恢复 A 得到 120%，B 保持 85%。模拟写入失败，确认保存和恢复均保留上次有效值，控件与画面一致并提示失败。
+  - 2026-12-15　commitDisplay 在写入成功后才更新缓存与画面。原生专项 A 150% → B 85% → A 150% → 恢复 A 120%，B 85% 不变。原生和 Chromium 专项模拟配额失败，保存与恢复都回显旧值并通知。整表 JSON 无法解析时只读继承值，拒绝覆盖损坏表。
+
+#### 第二阶段　接通渲染和现有浮层（依赖 T02～T04）
+
+- [x] **T05 接入静态显示。** 让 `fit` 在图片加载、`ShowType / ClearFilter`、换肤和即时调整时读取当前 ID 的参数。验证全牌和半牌均按原图重算，连续调整不累乘，裁切框、姓名、血量和点击区保持原位。
+  - 2026-12-15　fit 从纹理尺寸和 scrollRect 重算，原生专项覆盖 loadSkinComplete、ShowType 半牌、ClearFilter 和连续平移缩放。仅改变 skinTex，姓名、血量与原生框实际遮挡留 T14。
+- [x] **T06 隔离动态播放器。** 在 `ten-year-native.js` 与 `ten-year-dynamic.js` 接通按头像取值的接口，覆盖首次挂载、加载中修改、重排、隐藏、失败回退及停止。验证两实例互不影响，快速 A→B→A 后迟到的 B 回调无效，B 的底图和动画分别使用 B 同一记录里的对应字段。
+  - 2026-12-15　showDynamic 传入当前身份检查和 readTransform，setTransform(avatar, values) 只重排目标。原生专项检查 B 的静态 110% 和动态 85% 分开生效。播放器专项验证双实例共享模板、挂载前改值、A→B→A 迟到、失败、隐藏和停止恢复底图。
+- [x] **T07 复用设置浮层。** 将 `xcTenYearScaleDialog` 的创建、打开、回显和关闭从旧标签事件中拆出。点击时按当前目标填值，保留原控件、步进、实时预览、自动保存和单项恢复。验证未打开小抄设置面板也能唤起浮层，反复打开只存在一份，调整不触发换肤、协议发送、素材重载或动画重启。
+  - 2026-12-15　openSettings 从 window.document 创建唯一 xcTenYearScaleDialog，closeSettings 销毁旧节点。settings-grid.cjs 在设置面板创建前打开、重复点击、回显名称及 ID，验证滑条、数字、Esc 和恢复。原生专项比较请求、发送和挂载次数，调整未增加次数。
+
+#### 第三阶段　迁移齿轮并处理生命周期（依赖 T05～T07）
+
+- [x] **T08 接入本人牌面悬停。** 沿 24.2 的原生悬停事件，在固定操作层按可见牌框右下角放置齿轮。验证十周年 A、B 悬停显示，移出隐藏，OL 和他人牌面无齿轮。指针从牌面移入按钮时保持可点击，打开后移向浮层仍能操作。
+  - 2026-12-15　syncGear 在本人 stateContainer 下放置 24×24 的 xcTenYearSeatGear，ROLL_OVER / ROLL_OUT 控制显隐。按头像父层的可见宽高换算到固定操作层，距右下各 4 个逻辑像素，避免两倍缩放时半牌偏移。Chromium 覆盖静动态、他人与 OL。tests/ten-year-dynamic-electron.cjs 使用真实 Laya、模拟座位复测两倍缩放全牌和半牌命中、移入按钮及移向浮层。
+- [x] **T09 隔离点击并撤掉旧入口。** 仅在齿轮命中区处理按下、抬起和点击，复核目标后调用 T07。确认点齿轮不会选中自己，其他区域仍可选座和原生换肤。移除 `settingsLayout` 对本地皮肤的齿轮装饰及旧标签点击、键盘绑定，核查 `addFrame / waitForCardBackSwitch` 重建后不再补回，原开关和其他齿轮照常工作。
+  - 2026-12-15　仅按钮 MOUSE_DOWN / MOUSE_UP / CLICK 停止传播，按下和点击核对目标。隔离 TouchManager 点齿轮选座 0 次，点其余牌面 1 次。主脚本 settingsLayout、addFrame 和 waitForCardBackSwitch 均已撤下旧入口，Chromium 重建后开关、说明及其他齿轮通过，原生换肤窗口回归通过。
+- [x] **T10 处理切换与清理。** 沿 `attach / sync / onSeatReady / setChoice` 刷新当前目标，鼠标静止时换肤也要更新。保存和恢复前复核会话与穿戴 ID。验证换将、切回 OL、切账号、换局、座位重建、关闭及退出后旧输入失效，重复初始化无重复监听，`detach / Exit` 清理自有节点和回调且保留偏好。
+  - 2026-12-15　setChoice / sync / onSeatReady / ShowType 刷新穿戴目标。settings-grid 验证静止切换、账号、换局、重建、过期输入与按下后换账号，detach 和 Exit → unmountSettings 移除自己的监听、齿轮及浮层。跨场景释放播放器和过期头像引用，保留偏好。
+
+#### 第四阶段　回归、交付与实测（依赖 T01～T10）
+
+- [x] **T11 补齐自动化回归。** 在 `electron-next/tests/` 更新 `settings-grid.cjs` 的旧入口断言，保留对浮层输入和重建的覆盖。扩展 `ten-year-native.cjs`、`ten-year-dynamic.cjs` 覆盖 T02～T10，补本人座位悬停及点击事件测试。回归 `native-skin-tabs.cjs`、`local-skin-response-order.cjs` 和 `ten-year-voice-bindings.cjs`，记录实际通过项与未覆盖项。
+  - 2026-12-15　离线通过 ten-year-native 180、ten-year-dynamic 42、settings-grid 30、native-skin-tabs 42、local-skin-response-order 19、ten-year-voice-bindings、skin-effect-block 52、userscript-version 7。证据在 tmp/seat-gear-20261215/source-*.txt。electron.json 为隔离 Electron 10.4.5 + OL Laya + 744001 实绘和模拟座位事件，未进入游戏对局。
+- [x] **T12 装配与文档核验。** 在 `electron-next` 执行 `npm run build:userscript` 和 `npm run check:userscript`，确认真实注入链调用新入口。按实际实现更新本节、架构表和手工彩虹表索引。从仓库根目录执行 `node --check electron-next/resources/daxiaochao.user.js`、`node --check doc/彩虹表.js`，用 `rg` 核对入口、存储键及回退关键词。
+  - 2026-12-15　build:userscript、check:userscript、主脚本和彩虹表 node --check、git diff --check 均通过。rg 核对真实 runLocalSkinEnableInline → nativeSkinTabs.attach → extension.attach → onSeatReady → syncGear、存储键和回退记录。架构表对应章节与 manualLookupNotes.tenYearMergedStaticSkins 已更新。按用户追加要求将工程 1.0.26 调整为 1.0.25，实装沿用 1.0.25，两端各自原更新说明保留。
+- [x] **T13 同步与回退准备。** T11、T12 通过后按 `rules.md` 的“修改后同步游戏环境”执行。核对加载入口及映射，统一版本 1.0.25，保留各端更新说明和用户配置，持锁检查事务、备份并原子替换相关模块与主脚本。记录目标、备份、哈希及部署副本验证结果。按 24.4 保留成组回退路径，不重启、不热注入、不生成 asar。
+  - 2026-12-15　隔离安装、实装及备份逐文件 SHA-256 复核通过。实装 %APPDATA%/SGSOL，备份与回退见 24.6。实际主脚本 node --check 通过，部署模块回归 ten-year-native 180、ten-year-dynamic 42、ten-year-voice-bindings 通过。实际主脚本模板配合同哈希模块通过 settings-grid 30，响应顺序 19 通过。
+- [ ] **T14 游戏内验收。** 页面重新加载后，用 T01 样例验证姓名与齿轮同步、右下角无遮挡、半牌及界面缩放下点击准确、无误选座。完成 A→B→A、恢复 A、切回 OL、跨账号同 ID、重载和换局检查。记录实际模式、皮肤 ID、预期与实见值。尚未进入对局时保留本项未勾选。
+
+  - 2026-12-15　未重载游戏页面或进入对局，无实际模式及实见值。隔离引擎使用模拟座位，遮挡、实际选座、跨账号重载与换局仍待实战核验。
+
+### 24.6 同步与成组回退（2026-12-15）
+
+工程与游戏环境均为 1.0.25。沿 T01 实际入口，按 release-files.json 既有映射执行隔离安装后，在 `%APPDATA%/SGSOL` 持 `.xiaochao-install.lock` 复核事务与源、目标哈希，备份后原子替换两模块、主脚本，最后写回字节一致的版本记录。完成后无遗留事务。未改账号、用户配置或 asar，未重启、未热注入。
+
+| 相对目标路径 | 部署 SHA-256 |
+|---|---|
+| `modules/features/ten-year-native.js` | `a763e115ede26b0d5013fad8d269641b05bbac1087fe68cc76d60da7aea3ecc3` |
+| `modules/features/ten-year-dynamic.js` | `6702aa073c1113dde8772bdc358fc01e6c95f7210abcfa4409d206dab300d3f4` |
+| `三国杀打小抄.js` | `3a1f2ef26b5741546586b9c11a83de31d791df0c41f662da1ae2ecb76930b1b9` |
+| `version.json` | `ee6b6f090fef5d09d8bb9041e66a9b9de9e590dcec6fed51806e94cf38846544` |
+
+工程主脚本 SHA-256 为 `9df7ddec59abec4f04b425f4482533b9021237c92663e0e5c628d1a0c6acbab2`。归一换行后与实装仅原有更新说明 `_0x378fb5` 不同。两模块与工程逐字节一致。原始哈希、安装结果及实装回归见 `tmp/seat-gear-20261215/{baseline.json,sync-trial.json,sync-live.json,live-*.txt}`。
+
+回退备份为 `tmp/seat-gear-20261215/backup-live-20261215-214438-245391/`。核对 records.json 和当前哈希，按相同锁和安装事务成组恢复两模块、主脚本与版本记录，再复查备份哈希。旧入口忽略 xcTenYearDisplayBySkin.v1，保留旧全局默认、选肤及台词偏好。
+
+### 24.7 部署后链路复查（2026-12-15，修复前记录）
+
+下表保留修复前证据，处理结果见 24.8。24.5 的勾选记录首轮验收范围。追加检查使用当时实装的 1.0.25，主脚本、两个模块及版本记录 SHA-256 与 24.6 一致。下列现象均由离线方法或隔离引擎复现，未进入真实对局。优先排查副将渲染回归及误选座。
+
+| 关联任务 | 复现条件和结果 | 缺口与补验方向 |
+|---|---|---|
+| T02、T05、T06、T11 | **国战副将渲染回归**。在同一本人座位下构造主头像和 `SelfSeatUi.fuSeatUI.seatAvatar`。副将 716 选 154901，旧模块请求 154901.png，当前模块落到模拟原生 OL/0。去掉 SelfSeatUi 后两版均命中十周年，解释了现有双将测试为何通过。 | `targetFor` 把 `ui.seatAvatar !== avatar` 同时用于编辑和渲染。恢复本人副将渲染时需明确识别 fuSeatUI，不能放开所有同座头像。副将原生操作层为 operateContainer，且 rLs 隐藏姓名。是否增加副将编辑入口应与恢复原有渲染分开。 |
+| T08、T09 | **跨区域松手误触**。普通点击齿轮选座回调 0 次，普通点击牌面 1 次。从齿轮按下移到牌面松开，反向再做一次，各额外触发 1 次座位 CLICK。 | OL Laya `TouchManager.onMouseUp` 在起止节点不同时对共同祖先派发点击，子节点 stopPropagation 未收到这次 CLICK。需覆盖两种方向，保留普通选座。原生处于 activated 时可能选中自己，未在实战确认。 |
+| T05、T10 | **清空头像与迟到回调**。浮层打开时执行 clearSkin / Reset，齿轮和浮层在下一次 sync 前仍在。清空后旧纹理成功回调可重填，若失败且进入 loadDefaultSkin，会读取已置空的 generalCard.CardId。 | 只有 destroy 立即卸载入口。clearSkin / Reset 目前只停播放器，未使待收图片和目标会话失效。旧版也能复现纹理问题。应验证清空、重用及旧输入，并避免对临时 removeSkeleton 一律清掉偏好。 |
+| T03、T05、T10 | **同图跨账号加载中断**。复用头像，123 和 999 都选 522401。在首张图片返回前切换账号并调用 onSeatReady，总请求仍为 1，旧回调被账号检查拒绝，纹理为空。 | 旧版同样可复现。onSeatReady 用 LastRequest URL 去重，loadSkinComplete 还校验账号和场景。需按当前有效请求判断是否补载，保留跨账号共享显示参数及旧回调隔离。 |
+
+证据可查 `tmp/seat-gear-review-20261215/identity.cjs` 和 `identity.json`（实装与 24.6 备份对照），`events.cjs` 和 `events.json`（隔离 Electron 10.4.5、OL Laya、模拟座位）。原生结构来自 `tmp/bubble-audit-20261213/main.js` 的 cns、Ne、rLs、UP，实际事件分派依据 `tmp/ten-year-mingzhaoyun-20261212/ol/laya.core.min.js`。本次未改运行代码、版本或部署文件。
+
+### 24.8 四条遗漏链路修复（2026-12-15，1.0.25）
+
+功能归 `electron-next/src/features/ten-year-native.js`，沿原有装配与注入入口生效。保留选肤、台词及显示参数的存储格式和原生协议。
+
+| 复查项 | 实现与边界 | 修后证据 |
+|---|---|---|
+| 国战副将 | `sync / onSeatReady → renderAvatars` 补入 `SelfSeatUi.fuSeatUI.seatAvatar`。targetFor 对照本人座位及主、副头像对象，副将取自己的 CardId 和 operateContainer，不接受同座其他临时头像。fit、showDynamic 取各自皮肤的六字段。编辑入口仍绑定主将 stateContainer，未给原生隐藏姓名的副将增设按钮。 | 静态副将不再落入 OL，动态 744001 的底图 544001 按 125% 显示，动画 85%。调整主将不改变不同 ID 的副将。副将被移除后旧播放器身份检查失败。 |
+| 齿轮与牌面跨区松手 | `syncGear` 仅包装本人 stateContainer 实例的 event，记录按下和松开所在区域。Laya 复用同一个事件对象向共同祖先派发 CLICK / DOUBLE_CLICK 时过滤跨区手势，常规点击沿原链。下一次按下重置状态。unmountSettings 用 releaseDispatch 协作卸载，保留后来安装的包装器。 | 真实 OL Laya 的 TouchManager 模拟点击。直接点齿轮开窗且选座 0 次，直接点牌面 1 次，两个方向跨区各 0 次，紧接着再点牌面 1 次。两倍缩放全牌、半牌命中与卸载恢复通过。 |
+| 清空与迟到回调 | 本人 clearSkin / Reset 立即隐藏该头像齿轮、关闭对应浮层，撤销图片请求、停止播放器并释放自有裁切。destroy 另卸载入口。临时 removeSkeleton 保留当前图片请求和偏好。loadSkin 调原方法期间临时绑定本次 loadSkinComplete，原生取得回调引用后立即恢复描述符。回调先对照请求对象和当前穿戴身份。 | 清空与重置均在下一轮 sync 前关闭旧界面。复用后重新出现齿轮，旧输入无效。旧图片成功或失败均不能复写新图、清除新选择或在空头像上触发默认图加载。 |
+| 同图跨账号或换局 | requests 为按头像索引的 WeakMap。onSeatReady 按 sameTarget 比较场景、账号、座位、UI、容器、头像、武将与来源行，替代 URL 去重。新请求对象使旧同图回调失效。 | 账号 123 → 999 或替换场景，复用同头像及 522401。在途时连续两次 onSeatReady 只补发 1 次。旧回调在新图之前、之后到达均无效，新图正常适配。 |
+
+**离线验证**　ten-year-native.cjs 205 项，ten-year-dynamic.cjs 42 项，settings-grid.cjs 30 项，native-skin-tabs.cjs 42 组，local-skin-response-order.cjs 19 项，ten-year-voice-bindings.cjs、skin-effect-block.cjs 52 项及 userscript-version.cjs 7 项通过。证据在 `tmp/seat-gear-fix-20261215/source-*.txt` 和 `electron.json`。其中 ten-year-dynamic-electron.cjs 使用隔离 Electron 10.4.5、真实 Laya 引擎和 744001 素材，座位由测试构造。
+
+**T14 仍待局内验收**　补验国战本人副将静态与动态显示，实际可选座时两种跨区松手，换将清空和重建，加载中切账号或换局。保持原有姓名与齿轮、遮挡和原生换肤检查。
+
+#### 24.8.1 部署与回退
+
+2026-12-15　工程和实装保持 1.0.25。复核第 24.5 节 T01 的加载入口和 release-files.json 原映射，build:userscript、check:userscript、主脚本和彩虹表语法及文档关键词检查通过。隔离安装后在 `%APPDATA%/SGSOL` 持安装锁核对原始哈希与事务，备份后原子写入以下文件。版本记录按安装顺序最后写回，字节不变。未更换 ten-year-dynamic.js，未改账号配置、重启、热注入或生成 asar。
+
+| 实装相对路径 | 复核后的 SHA-256 |
+|---|---|
+| `modules/features/ten-year-native.js` | `13ea264941355a9bb2abe3103e29cd8f82291e241ebe16fff3d1b6f194efaf13` |
+| `三国杀打小抄.js` | `1d65582ffcbad3c0f43afc12ab446ba6085d5e187a035694f9ec71a5bb00f293` |
+| `version.json` | `ee6b6f090fef5d09d8bb9041e66a9b9de9e590dcec6fed51806e94cf38846544` |
+
+工程主脚本 SHA-256 为 `4aa50dfca7034141078c82cdad94f4a71cbcd67dd930d229d84f925606dc0440`，归一换行后与实装仅各自原有的更新说明不同。实装主脚本 node --check、原生专项 205、动态 42、台词绑定、主脚本模板和同哈希模块设置 30、响应顺序 19 均通过。部署模块在隔离 Electron 中复测两个方向误选座次数均为 0，紧接着的牌面点击为 1，清空与重用均通过。原复现脚本确认副将请求 154901.png，旧图无法重填且无空对象异常，同图换账号请求从 1 次增至 2 次。该脚本只投递了旧图回调，最新图片成功显示由原生专项另测。
+
+证据在 `tmp/seat-gear-fix-20261215/` 的 sync-trial.json、sync-live.json、live-identity.json、live-electron.json 和 live-*.txt。回退本轮使用 `tmp/seat-gear-fix-20261215/backup-live-20261215-220237-330184/`，按 records.json 和当前哈希复核后，经相同锁和安装事务恢复 ten-year-native.js、主脚本及同版本记录。部署和备份哈希已核对，无遗留事务。第 24.6 节备份对应更早的旧面板入口。

@@ -4,7 +4,8 @@ const fs=require('fs'),path=require('path'),assert=require('assert').strict,{spa
 const engine=process.argv[2],assets=path.resolve(process.argv[3]||'');
 assert(engine&&fs.existsSync(path.join(engine,'laya.ani.min.js')),'Pass extracted official core/ani engine scripts');
 const skinID=Number(process.argv[4]||744001);
-const create=require('../src/features/ten-year-dynamic'),spec=require('../src/features/ten-year-dynamic-catalog')().find(r=>r[9].id===skinID)?.[9];
+const feature=name=>require(process.env.XC_TEN_YEAR_ROOT ? path.join(process.env.XC_TEN_YEAR_ROOT,'modules/features',name) : '../src/features/'+name);
+const create=feature('ten-year-dynamic'),spec=feature('ten-year-dynamic-catalog')().find(r=>r[9].id===skinID)?.[9];
 assert(spec,'Skin must be in the dynamic catalog');
 assert(spec.layers.every(layer=>fs.existsSync(path.join(assets,spec.resource,layer.file))),'Pass downloaded real SK/PNG asset directory');
 const host='F:/Game/SGSOL',probe=fs.mkdtempSync('F:/Game/xc-ten-year-dynamic-'),appDir=path.join(probe,'resources/app');
@@ -28,6 +29,60 @@ avatar.skinTex=new Laya.Sprite();avatar.skinTex.graphics.drawRect(0,0,146,172,'#
 let blocked=true;window.__xcIsSkinEffectsBlocked=()=>blocked;
 const capture=name=>{const bytes=Buffer.from(Laya.stage.drawToCanvas(600,450,0,0).toBase64('image/png').split(',')[1],'base64');
  require('fs').writeFileSync(require('path').join(${JSON.stringify(appDir)},name+'.png'),bytes);return require('crypto').createHash('sha256').update(bytes).digest('hex');};
+function verifySeatGear() {
+ const createNative=${feature('ten-year-native').toString()};
+ const state=new Laya.Sprite(), name={visible:false}, E=Laya.Event, touch=Laya.TouchManager.I;
+ state.size(292,344);state.pos(200,100);Laya.stage.addChild(state);
+ const ui={seatAvatar:avatar,stateContainer:state,otherTopManager:{playerNameTxt:name}};
+ const ctx={scene:{SelfSeatUi:ui},selfSeat:avatar.seat,account:123};
+ const saved=new Map([['xcTenYearMergedSkins.v1','{"123":{"346":"244001"}}']]);
+ avatar.generalCard={CardId:346};avatar.loadSkin=()=>{};
+ avatar.clearSkin=()=>{avatar.generalCard=null;};
+ avatar.Reset=()=>{avatar.clearSkin();avatar.seat=null;};
+ let seatClicks=0;
+ state.on(E.ROLL_OVER,state,()=>name.visible=true);state.on(E.ROLL_OUT,state,()=>name.visible=false);
+ state.on(E.CLICK,state,()=>seatClicks++);
+ const initialDispatch=state.event;
+ const feature=createNative({window,storage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},catalog:{generals:[],skins:[[244001,'244001','随兄入蜀']]},
+   getContext:()=>ctx,getAvatars:()=>[avatar]});
+ feature.attach();feature.sync();
+ const gear=state.getChildByName('xcTenYearSeatGear');
+ const hit=(x,y)=>{let result;Laya.MouseManager.instance.check(state,x,y,node=>result=node);return result;};
+ touch.onMouseMove(state,55);
+ const full=gear.visible&&name.visible&&hit(476,428)===gear;
+ avatar.scrollRect=new Laya.Rectangle(36,0,73,172);feature.sync();
+ const half=hit(330,428)===gear&&hit(476,428)===state;
+ touch.onMouseMove(gear,55);
+ const over=gear.visible&&name.visible;
+ touch.onMouseDown(gear,55,true);touch.onMouseUp(gear,55,true);
+ touch.onMouseMove(Laya.stage,55);
+ const opened=!!document.querySelector('#xcTenYearScaleDialog')&&!name.visible&&!gear.visible&&!seatClicks;
+ touch.onMouseDown(state,55,true);touch.onMouseUp(state,55,true);
+ document.querySelector('[data-close]').click();
+ touch.onMouseMove(state,56);touch.onMouseMove(gear,56);
+ const direct=seatClicks;
+ touch.onMouseDown(gear,56,true);touch.onMouseMove(state,56);touch.onMouseUp(state,56,true);
+ const fromGear=seatClicks-direct;
+ touch.onMouseDown(state,56,true);touch.onMouseMove(gear,56);touch.onMouseUp(gear,56,true);
+ const toGear=seatClicks-direct-fromGear;
+ touch.onMouseMove(state,56);touch.onMouseDown(state,56,true);touch.onMouseUp(state,56,true);
+ const nextClick=seatClicks-direct-fromGear-toGear;
+ const dialog=()=>document.getElementById('xcTenYearScaleDialog');
+ const cleared=[];
+ for(const action of ['clearSkin','Reset']){
+   touch.onMouseMove(gear,56);touch.onMouseDown(gear,56,true);touch.onMouseUp(gear,56,true);
+   const stale=dialog().querySelector('input');
+   avatar[action]();
+   const hidden=!gear.visible&&!dialog();
+   avatar.generalCard={CardId:346};avatar.seat=ctx.selfSeat;
+   feature.onSeatReady();stale.value='155';stale.dispatchEvent(new Event('input'));
+   cleared.push(hidden&&gear.visible&&!saved.has('xcTenYearDisplayBySkin.v1'));
+ }
+ feature.detach();
+ const clean=gear.destroyed&&!dialog()&&initialDispatch===state.event;
+ state.destroy(true);
+ return {full,half,over,opened,direct,fromGear,toGear,nextClick,cleared,clean};
+}
 window.run=async()=>{
  const before=capture('before');player.attach(()=>player.show(avatar,spec,()=>true));
  await player.prepare(spec);player.show(avatar,spec,()=>true);await sleep(350);
@@ -35,14 +90,14 @@ window.run=async()=>{
  const layer=avatar.getChildByName('xcTenYearDynamic');
  const transform=layer&&{scale:layer.scaleX,x:layer.x,y:layer.y,layers:layer.numChildren};
  const fallbackHidden=avatar.skinTex.visible===false;
- player.setScale(80);const scaledTransform={scale:layer.scaleX,x:layer.x,y:layer.y};const scaled=capture('scaled-80');
- player.setScale(150);player.setScale(80);const stableScale=layer.scaleX===scaledTransform.scale;
+ player.setScale(avatar,80);const scaledTransform={scale:layer.scaleX,x:layer.x,y:layer.y};const scaled=capture('scaled-80');
+ player.setScale(avatar,150);player.setScale(avatar,80);const stableScale=layer.scaleX===scaledTransform.scale;
  const sameLayerAfterScale=avatar.getChildByName('xcTenYearDynamic')===layer;
- player.setTransform({x:18,y:-13});const pannedTransform={scale:layer.scaleX,x:layer.x,y:layer.y};const panned=capture('panned-right18-up13');
- player.setTransform({x:-7,y:5});player.setTransform({x:18,y:-13});
+ player.setTransform(avatar,{x:18,y:-13});const pannedTransform={scale:layer.scaleX,x:layer.x,y:layer.y};const panned=capture('panned-right18-up13');
+ player.setTransform(avatar,{x:-7,y:5});player.setTransform(avatar,{x:18,y:-13});
  const stablePan=layer.x===pannedTransform.x&&layer.y===pannedTransform.y&&avatar.getChildByName('xcTenYearDynamic')===layer;
- player.setTransform({x:0,y:0});
- player.setScale(100);
+ player.setTransform(avatar,{x:0,y:0});
+ player.setScale(avatar,100);
  window.dispatchEvent(new Event('xc-skin-effects-change'));await sleep(100);const withBlock=capture('attack-blocked');
  const sameLayerWhileBlocked=avatar.getChildByName('xcTenYearDynamic')===layer;
  player.visible(avatar,false);await sleep(100);const hidden=capture('native-hidden');
@@ -51,7 +106,7 @@ window.run=async()=>{
  blocked=false;window.dispatchEvent(new Event('xc-skin-effects-change'));await sleep(100);
  const sameLayerAfterUnblock=avatar.getChildByName('xcTenYearDynamic')===layer;
  player.detach();await sleep(100);const disposed=capture('disposed');
- return {before,first,second,scaled,panned,pannedTransform,stablePan,withBlock,hidden,restored,disposed,fallbackHidden,fallbackRestoredOnHide,scaledTransform,stableScale,sameLayerAfterScale,sameLayerWhileBlocked,sameLayerAfterUnblock,mounted,after:player.status(),transform,logs,errors:window.errors};
+ return {gear:verifySeatGear(),before,first,second,scaled,panned,pannedTransform,stablePan,withBlock,hidden,restored,disposed,fallbackHidden,fallbackRestoredOnHide,scaledTransform,stableScale,sameLayerAfterScale,sameLayerWhileBlocked,sameLayerAfterUnblock,mounted,after:player.status(),transform,logs,errors:window.errors};
 };`);
 fs.writeFileSync(path.join(appDir,'main.js'),`
 const {app,BrowserWindow,protocol}=require('electron'),fs=require('fs'),path=require('path');
@@ -78,6 +133,7 @@ child.on('exit',()=>{
  clearTimeout(timer);const r=JSON.parse(fs.readFileSync(path.join(appDir,'result.json'),'utf8'));
  process.stdout.write(JSON.stringify({probe,...r})+'\n');
  assert(!r.error,r.error);assert.deepEqual(r.errors,[]);
+ assert.deepEqual(r.gear,{full:true,half:true,over:true,opened:true,direct:1,fromGear:0,toGear:0,nextClick:1,cleared:[true,true],clean:true});
  assert.equal(r.mounted.players,1);assert.equal(r.transform.layers,spec.layers.length);
  assert(r.fallbackHidden&&r.fallbackRestoredOnHide,'real engine static layer is hidden during playback and restored on native hide');
  assert(Math.abs(r.scaledTransform.scale/r.transform.scale-0.8)<0.000001&&r.stableScale&&r.sameLayerAfterScale,'real engine overall scaling preserves the player and does not accumulate transforms');

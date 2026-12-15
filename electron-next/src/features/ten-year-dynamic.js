@@ -2,7 +2,7 @@
 module.exports = function createTenYearDynamic({ window, log = () => {} }) {
   const BASE = 'https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/dynamic/';
   const templates = new Map(), players = new Map();
-  let attached = false, transform = { scale: 100, x: 0, y: 0 };
+  let attached = false;
   const engine = () => window.Laya || window.laya;
   const templateKey = spec => spec.resource + ':' + spec.layers.map(layer => layer.file + '@' + (layer.version || '')).join(',');
   function trim(protectedKey) {
@@ -78,37 +78,36 @@ module.exports = function createTenYearDynamic({ window, log = () => {} }) {
     const p = players.get(avatar);
     if (!p?.root || !p.bounds) return;
     const box = avatar.scrollRect || { x: 0, y: 0, width: avatar.width || 146, height: avatar.height || 172 };
+    const transform = p.transform;
     const scale = Math.max(box.width / p.bounds.width, box.height / p.bounds.height) * transform.scale / 100;
     p.root.scale(scale, scale);
     p.root.pos((box.x || 0) + box.width / 2 - (p.bounds.x + p.bounds.width / 2) * scale + transform.x,
       (box.y || 0) + box.height / 2 - (p.bounds.y + p.bounds.height / 2) * scale + transform.y);
     syncFallback(p);
   }
-  function setScale(value) {
-    return setTransform({ scale: value });
+  function setScale(avatar, value) {
+    return setTransform(avatar, { scale: value });
   }
-  function setTransform(values) {
-    if (!values || Object.keys(values).some(key => !['scale', 'x', 'y'].includes(key) || !Number.isFinite(values[key]))) return false;
-    const next = { ...transform };
-    for (const [key, value] of Object.entries(values)) next[key] = key === 'scale' ?
+  function setTransform(avatar, values) {
+    const player = players.get(avatar);
+    if (!player || !values || Object.keys(values).some(key =>
+      !['scale', 'x', 'y'].includes(key) || !Number.isFinite(values[key]))) return false;
+    if (avatar.destroyed || avatar.seat?.IsDead || !player.isCurrent()) { stop(avatar); return false; }
+    for (const [key, value] of Object.entries(values)) player.transform[key] = key === 'scale' ?
       Math.max(50, Math.min(200, Math.round(value / 5) * 5)) : Math.max(-200, Math.min(200, Math.round(value)));
-    transform = next;
-    for (const [avatar, player] of players) {
-      if (avatar.destroyed || avatar.seat?.IsDead || !player.isCurrent()) stop(avatar);
-      else resize(avatar);
-    }
+    resize(avatar);
     return true;
   }
-  function show(avatar, spec, isCurrent) {
+  function show(avatar, spec, isCurrent, readTransform) {
     // This module only plays portrait idle. The existing skin-effects blocker
     // suppresses attack/skill effects and deliberately preserves native idle.
     if (!attached || avatar.destroyed || avatar.seat?.IsDead) { stop(avatar); return; }
     const old = players.get(avatar);
-    if (old?.id === spec.id && old.isCurrent()) { resize(avatar); return; }
+    if (old?.id === spec.id && old.isCurrent()) { setTransform(avatar, readTransform?.() || {}); return; }
     stop(avatar);
-    const player = { id: spec.id, templateKey: templateKey(spec), isCurrent }; players.set(avatar, player);
+    const player = { id: spec.id, templateKey: templateKey(spec), isCurrent, transform: { scale: 100, x: 0, y: 0 } }; players.set(avatar, player);
     prepare(spec).then(layers => {
-      if (players.get(avatar) !== player || !attached || avatar.destroyed || !isCurrent()) {
+      if (players.get(avatar) !== player || !attached || avatar.destroyed || avatar.seat?.IsDead || !isCurrent()) {
         if (players.get(avatar) === player) stop(avatar); return;
       }
       const Laya = engine(), root = player.root = new Laya.Sprite();
@@ -124,7 +123,7 @@ module.exports = function createTenYearDynamic({ window, log = () => {} }) {
       if (!(bounds.width > 0 && bounds.height > 0)) throw Error('动态可视区域为空');
       player.bounds = { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
       if (avatar.skinTex) player.fallback = { node: avatar.skinTex, visible: avatar.skinTex.visible, hidden: false };
-      avatar.addChild(root); resize(avatar);
+      avatar.addChild(root); setTransform(avatar, readTransform?.() || {});
       log('待机已挂载：' + spec.id + '，' + layers.map(layer => layer.file).join('+'));
     }).catch(error => {
       if (players.get(avatar) !== player) return;

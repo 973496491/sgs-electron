@@ -23,6 +23,12 @@
 
 本文只针对 **OL**。
 
+## 国战本人副将头像与点击事件（2026-12-15，仅复查）
+
+12 月 13 日普通版快照 `tmp/bubble-audit-20261213/main.js` 中，国战 cns 的主头像沿用 g2i / Isi，副将为 `fuSeatUI = new Ne(...)`。General_SkinChanged 经 `fuSeatUI.SetSKin(seat.SkinItem2ID)` 进入副将的 `seatAvatar.SetSkin`。Ne 使用 operateContainer，rLs.OnSomeTextureOver 在父类处理后隐藏玩家名。勿将其他座位的 seatAvatarFu 或主头像半牌测试当作本人副将覆盖证明。UP.clearSkin 清空 generalCard，Reset 还清空 seat。OL Laya 的 TouchManager.onMouseUp 会在按下与松开目标不同时向共同祖先派发点击。隔离复现与修复见[迁移报告第 24.7～24.8 节](十周年皮肤迁移到OL本地链路可行性报告.md)。
+
+同一快照中 UP.loadSkin 直接把 this.loadSkinComplete 函数引用传给 rMt.GetResByUrl。命中缓存时同步回调，未命中则由 loadItem 保存 compFunc、thisObject 和 args。同一 URL 可以有多条请求，单独匹配 URL 无法区分切账号或头像重用前后的回调。OL Laya 的 TouchManager.sendEvents 在同一次松手及后续合成点击中复用事件对象。
+
 ## OL 座位技能和阵亡配音（2026-12-15，仅调查）
 
 本地快照 `tmp/ten-year-mingzhaoyun-20261212/ol/main.js` 可搜连续的 `PlaySkillSound(t,i,s)`、`PlaySkillHurtSound(t,i)`、`PlayDeadSound(t)`。普通技能先取 `GetSoundUrl`，再可能被 `GetSeatGeneralVoiceUrl` 覆盖或进入延时队列，部分 getter 检查 `SoundSets.GeneralClose`。伤害调用 `GetHurtSoundUrl(this,i)`，事件在座位方法第二参。阵亡先读 `DeadSoundUrl`，本人主副将有重选分支。与外部工具箱的对照及未验项见[十周年台词获取与迁移分析](十周年台词获取与迁移分析.md)。本次没有改动 OL 解包流程或进行游戏内播放验证。

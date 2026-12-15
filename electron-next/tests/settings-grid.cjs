@@ -23,7 +23,42 @@ async function browserChecks() {
   const originalIds=Array.from(document.querySelectorAll('[id]'),n=>n.id);
   const originalShouQi=document.getElementById('autoSQKSwitch');
   const saved=new Map(),storage={getItem:k=>saved.get(k)||null,setItem:(k,v)=>saved.set(k,v)};
-  const tenYear=createTenYear({window,storage,catalog:{generals:[],skins:[]},getContext:()=>null,getAvatars:()=>[]});
+  const E={ROLL_OVER:'over',ROLL_OUT:'out',MOUSE_DOWN:'down',MOUSE_UP:'up',CLICK:'click'};
+  class Sprite {
+    constructor(){this.handlers=new Map();this.graphics={drawCircle(){},drawPoly(){}};}
+    size(){} pos(x,y){Object.assign(this,{x,y});}
+    on(type,owner,fn){assert(!this.handlers.has(type),'duplicate listener');this.handlers.set(type,fn);}
+    off(type,owner,fn){if(this.handlers.get(type)===fn)this.handlers.delete(type);}
+    emit(type){let stopped=false;this.handlers.get(type)?.({stopPropagation(){stopped=true;}});return stopped;}
+    addChild(node){this.gear=node;node.parent=this;}
+    destroy(){this.destroyed=true;this.parent.gear=null;}
+    globalToLocal(p){return p;}
+  }
+  const createState=()=>Object.assign(new Sprite(),{parent:{}});
+  const state=createState(),seat={},avatar={seat,generalCard:{CardId:346},loadSkin(){},parent:{localToGlobal:p=>p},
+    x:0,y:0,pivotX:0,pivotY:0,scaleX:1,scaleY:1,width:146,height:172};
+  const ui={seatAvatar:avatar,stateContainer:state},ctx={scene:{SelfSeatUi:ui},selfSeat:seat,account:123};
+  saved.set('xcTenYearMergedSkins.v1',JSON.stringify({123:{346:'244001',2:'dynamic:700201'},999:{346:'244001'}}));
+  const displayKey='xcTenYearDisplayBySkin.v1';
+  let fail=false,alerts=0;
+  const tenYear=createTenYear({window:{document,Laya:{Event:E,Sprite,Point:class{constructor(x,y){Object.assign(this,{x,y});}}}},
+    storage:{getItem:storage.getItem,setItem(k,v){if(fail)throw Error('quota');storage.setItem(k,v);}},notify:()=>alerts++,
+    catalog:{generals:[],skins:[[244001,'244001','随兄入蜀']]},dynamicCatalog:[['dynamic:700201','500201','动态·飞龙在天',,,,,,,{id:700201}]],
+    getContext:()=>ctx,getAvatars:()=>[avatar]});
+  const dialogNode=()=>document.getElementById('xcTenYearScaleDialog');
+  function clickGear(){
+    const node=ui.stateContainer;
+    node.emit('over');
+    assert(node.gear.visible&&['down','up','click'].every(type=>node.gear.emit(type)),'gear absorbs pointer events');
+    node.emit('out');assert(!node.gear.visible&&dialogNode()?.isConnected,'pointer leaves for dialog');
+  }
+  tenYear.attach();tenYear.sync();
+  check('self seat opens settings before mounting the grid, with no storage writes',()=>{
+    clickGear();clickGear();
+    assert(dialogNode().textContent.includes('随兄入蜀 · ID 244001')&&!saved.has(displayKey));
+    dialogNode().dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+    assert(!dialogNode()&&!saved.has(displayKey));
+  });
   window.__xcTenYearNative=tenYear;
   const general=()=>document.getElementById('xcSettingsGeneral'), blocking=()=>document.getElementById('xcSettingsBlocking');
   const setting=()=>general().closest('.setting');
@@ -58,33 +93,53 @@ async function browserChecks() {
     }
   }
   mount();await next();
-  check('local-skin gear opens display settings without an extra toggle or enabling skin',()=>{
-    const input=document.getElementById('localSkinThemeSwitch'),caption=document.getElementById('localSkinThemeLabel'),dialog=document.getElementById('xcTenYearScaleDialog');
-    const before=input.checked;
-    assert(caption.querySelector('.xc-settings-gear svg')&&dialog.hidden&&!document.getElementById('xcTenYearScaleToggle'));
-    caption.querySelector('.xc-settings-gear').click();assert(!dialog.hidden&&dialog.getBoundingClientRect().width>200,'visible display dialog');
-    assert(input.checked===before,'gear does not toggle local skin');
+  check('caption is inert and the seat gear opens independent live controls',()=>{
+    const input=document.getElementById('localSkinThemeSwitch'),caption=document.getElementById('localSkinThemeLabel'),before=input.checked;
+    caption.click();caption.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+    assert(!caption.querySelector('.xc-settings-gear')&&!dialogNode()&&input.checked===before);
+    clickGear();const dialog=dialogNode();
     const range=document.getElementById('xcTenYearScale-static'),number=document.getElementById('xcTenYearScale-dynamic-number');
     range.value='150';range.dispatchEvent(new Event('input',{bubbles:true}));
     number.value='80';number.dispatchEvent(new Event('change',{bubbles:true}));
     assert(tenYear.getScales().static===150&&tenYear.getScales().dynamic===80,'independent live inputs');
     assert(document.getElementById('xcTenYearScale-static-number').value==='150'&&document.getElementById('xcTenYearScale-dynamic').value==='80','paired inputs synchronized');
-    assert(JSON.parse(saved.get('xcTenYearDisplayScale.v1')).dynamic===80,'preferences saved');
+    assert(JSON.parse(saved.get(displayKey))[244001].dynamic===80,'preferences saved');
     number.value='';number.dispatchEvent(new Event('change'));assert(number.value==='80','empty input restores preference');
     const x=document.getElementById('xcTenYearScale-staticX'),y=document.getElementById('xcTenYearScale-dynamicY-number');
     x.value='17';x.dispatchEvent(new Event('input'));y.value='-12';y.dispatchEvent(new Event('change'));
     assert(tenYear.getDisplaySettings().staticX===17&&tenYear.getDisplaySettings().dynamicY===-12,'independent static/dynamic pan controls save immediately');
-    dialog.querySelector('[data-close]').click();assert(dialog.hidden&&caption.getAttribute('aria-expanded')==='false'&&input.checked===before,'close preserves local skin state');
-    input.disabled=true;caption.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
-    assert(!dialog.hidden&&input.disabled&&input.checked===before,'locked local skin still allows keyboard access to settings');
-    dialog.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));assert(dialog.hidden,'escape closes settings');input.disabled=false;
+    fail=true;range.value='180';range.dispatchEvent(new Event('input'));dialog.querySelector('[data-reset]').click();fail=false;
+    assert(alerts===2&&range.value==='150'&&number.value==='80','failed save/reset restores controls');
+    dialog.querySelector('[data-close]').click();assert(!dialogNode()&&input.checked===before,'close preserves local skin state');
   });
-  check('local-skin delayed caption layout keeps the gear handler and never changes native switch state',()=>{
-    const input=document.getElementById('localSkinThemeSwitch'),caption=document.getElementById('localSkinThemeLabel'),before=input.checked;
+  check('delayed layout never restores old gear or keyboard entry',()=>{
+    const input=document.getElementById('localSkinThemeSwitch'),caption=document.getElementById('localSkinThemeLabel');
     layoutLocalSkinButton(input.closest('label.switch'),document.getElementById('cardBackThemeSwitch'));
-    caption.querySelector('.xc-settings-gear').click();
-    assert(!document.getElementById('xcTenYearScaleDialog').hidden&&input.checked===before,'new gear markup still reaches the caption owner');
-    document.getElementById('xcTenYearScaleDialog').querySelector('[data-close]').click();
+    caption.click();caption.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true}));
+    assert(!caption.querySelector('.xc-settings-gear')&&!dialogNode());
+  });
+  check('stationary hover, account, general, OL, seat rebuild, scene and stale events',()=>{
+    clickGear();const stale=document.getElementById('xcTenYearScale-static'),snapshot=saved.get(displayKey);
+    state.emit('over');avatar.generalCard.CardId=2;tenYear.sync();assert(state.gear.visible&&!dialogNode());
+    clickGear();assert(dialogNode().textContent.includes('700201'));
+    stale.value='200';stale.dispatchEvent(new Event('input'));assert(saved.get(displayKey)===snapshot);
+    state.emit('over');avatar.generalCard.CardId=9;tenYear.sync();assert(!state.gear.visible&&!dialogNode());
+    avatar.generalCard.CardId=346;tenYear.sync();assert(state.gear.visible);
+    clickGear();const reset=dialogNode().querySelector('[data-reset]');ctx.account=999;reset.click();
+    assert(!dialogNode()&&saved.get(displayKey)===snapshot);
+    tenYear.sync();clickGear();assert(document.getElementById('xcTenYearScale-static').value==='150');
+    const delayed=dialogNode().querySelector('[data-reset]');
+    ui.stateContainer=createState();delayed.click();assert(!dialogNode()&&saved.get(displayKey)===snapshot);
+    tenYear.sync();assert(!state.gear&&!state.handlers.size&&!dialogNode());
+    clickGear();ctx.scene={SelfSeatUi:ui};tenYear.sync();assert(!dialogNode());
+    ui.stateContainer.emit('over');ui.stateContainer.gear.emit('down');
+    ctx.account=123;ui.stateContainer.gear.emit('up');ui.stateContainer.gear.emit('click');
+    assert(!dialogNode()&&!ui.stateContainer.gear.visible,'changed account cancels pending press');
+    tenYear.sync();
+    avatar.seat={};ui.stateContainer.emit('over');assert(!ui.stateContainer.gear.visible);
+    avatar.seat=seat;ctx.account=123;tenYear.sync();
+    clickGear();tenYear.detach();assert(!dialogNode()&&!ui.stateContainer.gear&&!ui.stateContainer.handlers.size);
+    tenYear.attach();tenYear.sync();
   });
   check('real startup chain creates a visible debug switch and reaches the hand-panel bridge without retired modules',()=>{
     const debug=document.getElementById('localSkinDebugSwitch'),grid=document.getElementById('xcSettingsTrailing');
@@ -109,10 +164,10 @@ async function browserChecks() {
       assert(Math.abs(after[0]-before[0]-3)<0.05&&Math.abs(before[2]-after[2]-3)<0.05,'outer buttons move inward 3px '+id);
     }
   });
-  const gearIds=['skinPaperSwitch','cardBackThemeSwitch','effectBlockSwitch','handSortPanelSwitch','xcDeckVisibilityToggle','localSkinThemeSwitch'];
+  const gearIds=['skinPaperSwitch','cardBackThemeSwitch','effectBlockSwitch','handSortPanelSwitch','xcDeckVisibilityToggle'];
   function assertGears(hitTest=false){
     for(const id of gearIds){
-      const item=document.getElementById(id).closest('.xc-settings-flow-item'),caption=item.querySelector(id==='localSkinThemeSwitch'?'#localSkinThemeLabel':'.explanation');
+      const item=document.getElementById(id).closest('.xc-settings-flow-item'),caption=item.querySelector('.explanation');
       const icons=caption.querySelectorAll('.xc-settings-gear svg');
       assert(icons.length===1,'one explicit gear for '+id);
       const rect=icons[0].getBoundingClientRect();assert(rect.width>=11&&rect.height>=11,'visible vector gear for '+id);
@@ -124,7 +179,7 @@ async function browserChecks() {
       }
     }
   }
-  check('original settings and local-skin captions have visible clickable vector gears',()=>assertGears(true));
+  check('remaining settings keep clickable vector gears',()=>assertGears(true));
   check('wallpaper, card theme and effect-block gear clicks use original popup handlers',()=>{
     initCardThemePopup();_0x310ee8();_0x5fdac7();
     for(const [id,dialogId] of [['skinPaperSwitch','wallpaperDialog'],['cardBackThemeSwitch','cardThemeDialog'],['effectBlockSwitch','blockEffectDialog']]){
@@ -232,6 +287,7 @@ async function browserChecks() {
   check('repeated installs keep unique controls and stable normal-flow styles',()=>{
     assert(ordered(general()).map(n=>n.querySelector('input').id).join(',')===generalIDs&&ordered(blocking()).length===5);assert(styles===ordered(general()).concat(ordered(blocking())).map(n=>n.getAttribute('style')).join('|'));
     assertGears();
+    assert(!document.querySelector('#localSkinThemeLabel .xc-settings-gear')&&!dialogNode());
     assertDescriptions();
     assertHoverDescriptions();
   });
@@ -253,15 +309,16 @@ async function browserChecks() {
     assertGrid(general());assertGrid(blocking());assert(ordered(general()).map(n=>n.querySelector('input').id).join(',')===generalIDs&&ordered(blocking()).length===5);
     const ids=Array.from(setting().querySelectorAll('input[id]'),n=>n.id);assert(ids.length===new Set(ids).size);
     assertGears();
+    assert(!document.querySelector('#localSkinThemeLabel .xc-settings-gear')&&!dialogNode());
     assertDescriptions();
     assertHoverDescriptions();
   });
   check('scale settings rebuild preserves preferences and rejects stale detached handlers',()=>{
-    const stale=document.getElementById('xcTenYearScale-static'),old=tenYear.getScales();
+    tenYear.sync();clickGear();const stale=document.getElementById('xcTenYearScale-static'),old=tenYear.getScales();
     const nativeSwitch=document.getElementById('localSkinThemeSwitch');
     tenYear.unmountSettings();
     assert(nativeSwitch.isConnected&&!document.getElementById('xcTenYearScaleDialog'),'settings cleanup preserves local-skin control');
-    tenYear.mountSettings({document,placeControl:settingsLayout.place});
+    tenYear.sync();clickGear();
     stale.value='200';stale.dispatchEvent(new Event('input'));
     assert(tenYear.getScales().static===old.static&&document.getElementById('xcTenYearScale-dynamic-number').value==='80');
     assert(!document.getElementById('xcTenYearScaleToggle')&&document.querySelectorAll('#xcTenYearScaleDialog').length===1);
@@ -277,7 +334,7 @@ async function browserChecks() {
   check('dispose removes owned dynamic controls and no callbacks recreate them',()=>{
     for(const id of ['handSortPanelSwitch','xcTopMarqueeToggle','xcSkinEffectToggle','xcDeckVisibilityToggle','xcQuanYuDisplayToggle'])assert(!document.getElementById(id),id);
   });
-  mount();setting().scrollIntoView();document.getElementById('localSkinThemeLabel').click();await next();
+  mount();setting().scrollIntoView();tenYear.sync();clickGear();await next();
   check('scale dialog stays centered in the viewport after settings scroll',()=>{
     const rect=document.getElementById('xcTenYearScaleDialog').getBoundingClientRect();
     assert(Math.abs(rect.left+rect.width/2-document.documentElement.clientWidth/2)<1&&Math.abs(rect.top+rect.height/2-document.documentElement.clientHeight/2)<1,'viewport center '+JSON.stringify({x:rect.x,y:rect.y,w:rect.width,h:rect.height}));

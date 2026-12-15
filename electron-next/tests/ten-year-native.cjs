@@ -51,12 +51,15 @@ function setup(options = {}) {
       this.scrollRect = options.nativeClip === false ? null : { x: 0, y: 0, width: 146, height: 172 };
       this.needShowChangeAni = false;
     }
+    clearSkin() { this.skinTex.texture=null;this.generalCard=null; }
+    Reset() { this.clearSkin();this.seat=null; }
+    ClearFilter() { this.skinTex.pos(0,0); }
     addRuntimeResRecord() {} removeSkeleton() { this.removed = true; }
     getXline() { return 0; } SetSkin(id) { this.skinItemID=id;this.loadSkin('OL/' + id); }
     loadDefaultSkin() { this.loadSkin('OL/default'); }
   }
   Avatar.prototype.loadSkin = new Function('ZOt','pei','Zsi', 'return ({' + native.avatarLoadSkin + '}).loadSkin')(
-    { GetResByUrl(url, receiver, callback) { requests.push({ url, resolve(dimensions = {}) { callback.call(receiver, { url, width: 876, height: 632, ...dimensions }); } }); } },
+    { GetResByUrl(url, receiver, callback) { requests.push({ url, fail() { callback.call(receiver,null,url); }, resolve(dimensions = {}) { callback.call(receiver, { url, width: 876, height: 632, ...dimensions }); } }); } },
     class { pos() {} }, { I: () => ({ ShowLoadingTips() {}, CloseTips() {} }) });
   Avatar.prototype.addChild = function () {};
   Avatar.prototype.loadSkinComplete = new Function('Zsi', 'return ({' + native.avatarLoadSkinComplete + '}).loadSkinComplete')(
@@ -436,11 +439,21 @@ function setup(options = {}) {
   await view.itemList.find(i=>i.skinData?.__xcTenYearEntry).click();
   early.setAvatars([early.avatar]);early.extension.onSeatReady();
   check(early.requests.at(-1).url.includes('/10/pc/'), 'avatar created after choosing receives persisted preference');
-  const second=new (early.avatar.constructor)(early.seat,716);second.loadSkin('OL/second');
+  const second=new (early.avatar.constructor)(early.seat,716);
+  early.ctx.scene.SelfSeatUi={seatAvatar:early.avatar,fuSeatUI:{seatAvatar:second,operateContainer:{}}};
+  second.loadSkin('OL/second');
   check(early.requests.at(-1).url.includes('/10/pc/'), 'new avatar of same native class covered by prototype hook');
   early.seat.GeneralId=8;early.seat.General2Id=716;early.avatar.generalCard.CardId=8;
   early.avatar.loadSkin('OL/primary');check(early.requests.at(-1).url==='OL/primary', 'other general on same self seat keeps its own choice');
   second.loadSkin('OL/secondary');check(early.requests.at(-1).url.includes('/10/pc/'), 'secondary general resolves its own CardId preference');
+  early.requests.at(-1).resolve();
+  const countBefore=early.requests.length;
+  early.extension.sync();early.extension.onSeatReady();
+  check(early.requests.length===countBefore && second.skinTex.texture.url.includes('/10/pc/'),
+    'deputy survives ready and sync without reloading');
+  const foreign=new (early.avatar.constructor)(early.seat,716);
+  foreign.loadSkin('OL/unrelated');
+  check(early.requests.at(-1).url==='OL/unrelated','only explicit deputy slot may share self seat');
   const replay=setup({data:early.data});replay.open(716);replay.extension.onSeatReady();
   check(replay.requests.at(-1).url.includes('/10/pc/'), 'same account preference restored');
   replay.ctx.account=999;replay.avatar.loadSkin('OL/account');
@@ -468,6 +481,116 @@ function setup(options = {}) {
   const calls=[];
   const player={attach(){},detach(){calls.push('detach');},reset(){},stop(){},status(){return {};},
     prepare:async spec=>{calls.push(['prepare',spec.id]);},show:(avatar,spec,current)=>{calls.push(['show',spec.id,current()]);}};
+  const displayKey='xcTenYearDisplayBySkin.v1', choiceKey='xcTenYearMergedSkins.v1', oldKey='xcTenYearDisplayScale.v1';
+  const ids=[...catalog.skins,...dynamics].map(r=>r[9]?.id??r[0]);
+  check(ids.every(i=>Number.isSafeInteger(i)&&i>0)&&new Set(ids).size===ids.length,'unique numeric source IDs across catalogs');
+  const prefs=JSON.stringify({123:{2:'dynamic:700201',300:'dynamic:700201',8:'103301',9:'1505801',10:'invalid'},
+    999:{300:'dynamic:700201'}});
+  const data=new Map([[choiceKey,prefs],[oldKey,'{"static":120,"dynamic":90}']]);
+  const opts={data,dynamicCatalog:dynamics,dynamic:player};
+  const sharing=setup(opts), api=sharing.extension;
+  sharing.avatar.generalCard.CardId=2;
+  check(!data.has(displayKey)&&api.getScales().static===120,'reading never creates a display table');
+  check(api.setDisplaySettings({dynamic:85}) && JSON.parse(data.get(displayKey))[700201].static===120 &&
+    Object.keys(JSON.parse(data.get(displayKey))[700201]).length===6 && Object.keys(JSON.parse(data.get(displayKey))).join()==='700201',
+    'numeric dynamic ID alone owns all fields, never carrier zero or static 500201');
+  sharing.avatar.generalCard.CardId=300;sharing.ctx.account=999;api.sync();
+  check(api.getScales().dynamic===85 && data.get(choiceKey)===prefs,'different account and general share one ID without migrating choices');
+  sharing.ctx.account=123;sharing.avatar.generalCard.CardId=8;
+  api.setScales({static:150});sharing.avatar.generalCard.CardId=9;
+  check(api.getScales().static===120,'same art across distinct original IDs stays independent');
+  sharing.avatar.generalCard.CardId=10;check(!api.setScales({static:110}),'unknown source has no editable target');
+  sharing.avatar.generalCard.CardId=2;sharing.setAvatars([sharing.other]);
+  check(!api.resetDisplaySettings(),'foreign avatar cannot reset');sharing.setAvatars([sharing.avatar]);
+  api.detach();check(!api.setScales({static:105}),'disabled feature cannot edit');
+  const damaged=setup({data:new Map([[choiceKey,prefs],[oldKey,'{"static":120}'],
+    [displayKey,'{"103301":{"static":"bad","dynamic":999,"staticX":-800,"dynamicY":2.4}}']])});
+  const repaired=damaged.extension.getDisplaySettings();
+  check(repaired.static===120&&repaired.dynamic===200&&repaired.staticX===-200&&repaired.dynamicY===2,
+    'invalid fields inherit, valid numbers clamp and round independently');damaged.extension.detach();
+  const invalid=setup({data:new Map([[choiceKey,prefs],[oldKey,'bad'],[displayKey,'{']])});
+  check(invalid.extension.getScales().static===100&&!invalid.extension.setScales({static:125})&&invalid.data.get(displayKey)==='{',
+    'malformed table falls back without a destructive overwrite');invalid.extension.detach();
+
+  const transforms=[], mounts=[];
+  const tracked={...player,show:(a,s,current,read)=>mounts.push({a,s,current,read}),
+    setTransform:(a,t)=>transforms.push({a,t})};
+  const session={dynamicCatalog:dynamics,dynamic:tracked,buckets:{[horse]:[34601]},
+    data:new Map([[oldKey,'{"static":120,"dynamic":120}']])};
+  const ab=setup(session), controls=ab.extension;
+  const pick=async id=>{
+    const {view}=ab.open(horse);
+    await view.itemList.find(i=>i.skinData?.__xcTenYearEntry===id).click();
+    ab.requests.at(-1).resolve();return view;
+  };
+  await pick('244001');
+  controls.setScales({static:150});ab.avatar.ClearFilter();
+  check(ab.avatar.skinTex.height===258&&ab.avatar.skinTex.y===-43,'A reflows at 150 percent after native ClearFilter');
+  const bView=await pick('dynamic:744001'), requestCount=ab.requests.length, mountCount=mounts.length;
+  controls.setDisplaySettings({static:110,dynamic:85,dynamicX:13});
+  const mounted=mounts.at(-1);
+  check(mounted.current()&&mounted.read().scale===85&&transforms.at(-1).a===ab.avatar&&transforms.at(-1).t.x===13&&
+    Math.abs(ab.avatar.skinTex.height-189.2)<0.01 && !JSON.parse(ab.data.get(displayKey))[544001],
+    'B fallback and asynchronous player both read B fields');
+  check(ab.requests.length===requestCount&&bView.sent.length===1&&mounts.length===mountCount,'editing B neither reselects nor restarts nor sends');
+  await pick('244001');
+  check(!mounted.current()&&ab.avatar.skinTex.height===258,'A-B-A rejects stale B and restores A');
+  session.failStorage=true;
+  check(!controls.setScales({static:160})&&!controls.resetDisplaySettings()&&controls.getScales().static===150&&ab.avatar.skinTex.height===258,
+    'failed save and reset leave A preview intact');
+  session.failStorage=false;
+  check(controls.resetDisplaySettings()&&controls.getScales().static===120&&!JSON.parse(ab.data.get(displayKey))[244001]&&
+    JSON.parse(ab.data.get(displayKey))[744001].dynamic===85&&ab.data.get(oldKey)==='{"static":120,"dynamic":120}',
+    'only A resets to 120, B remains 85, legacy defaults stay intact');
+  controls.detach();
+  const deputyMounts=[];
+  const dual=setup({data:new Map([[choiceKey,JSON.stringify({123:{8:'522401',346:'dynamic:744001'}})],
+    [displayKey,JSON.stringify({744001:{static:125,dynamic:85}})]]),dynamicCatalog:dynamics,
+    dynamic:{...player,show:(avatar,spec,current,read)=>deputyMounts.push({avatar,current,read})}});
+  const deputy=new dual.avatar.constructor(dual.seat,346);
+  dual.ctx.scene.SelfSeatUi={seatAvatar:dual.avatar,fuSeatUI:{seatAvatar:deputy,operateContainer:{}}};
+  dual.seat.General2Id=346;dual.extension.onSeatReady();
+  const deputyRequest=dual.requests.find(r=>r.url.includes('544001.png'));
+  check(deputyRequest,'late deputy enumerated even before native SetSkin');
+  deputyRequest.resolve();
+  const mountedDeputy=deputyMounts.at(-1);
+  check(mountedDeputy.avatar===deputy&&mountedDeputy.current()&&mountedDeputy.read().scale===85&&Math.abs(deputy.skinTex.height-215)<1e-6,
+    'deputy fallback and dynamic player use deputy settings');
+  dual.extension.setScales({static:145});
+  check(JSON.parse(dual.data.get(displayKey))[522401].static===145&&Math.abs(deputy.skinTex.height-215)<1e-6,
+    'main editor stays on main avatar');
+  dual.ctx.scene.SelfSeatUi.fuSeatUI=null;dual.extension.sync();
+  check(!mountedDeputy.current(),'removed deputy invalidates pending player');dual.extension.detach();
+
+  const switching=()=>setup({data:new Map([[choiceKey,JSON.stringify({123:{8:'522401'},999:{8:'522401'}})]])});
+  for(const action of ['account','scene','clearSkin','Reset']){
+    const e=switching(), first=e.requests[0], av=e.avatar;
+    if(action==='account') e.ctx.account=999;
+    else if(action==='scene') e.ctx.scene={};
+    else {
+      av[action]();first.resolve();first.fail();
+      check(!av.skinTex.texture&&e.requests.length===1,action+' rejects late success and failure before reuse');
+      av.seat=e.seat;av.generalCard={CardId:8};
+    }
+    e.extension.onSeatReady();e.extension.onSeatReady();
+    check(e.requests.length===2&&e.requests[1].url===first.url,action+' starts exactly one fresh request even for identical URL');
+    first.resolve({width:333});first.fail();
+    check(!av.skinTex.texture&&e.extension.choice(8)?.[0]===522401,action+' stale same-URL callbacks do not touch new choice or image');
+    e.requests[1].resolve();
+    first.resolve({width:222});first.fail();
+    check(e.extension.choice(8)?.[0]===522401&&!Object.hasOwn(av,'loadSkinComplete'),
+      action+' keeps latest choice and restores original callback descriptor');
+    check(av.skinTex.texture?.width===876&&av.skinTex.height===172,action+' accepts latest image');
+    e.extension.detach();
+  }
+  const cached=switching();
+  const beforeCache=cached.avatar.loadSkinComplete;
+  cached.avatar.loadSkin('OL/replaced');
+  const pending=cached.requests.at(-1);
+  cached.avatar.removeSkeleton();pending.resolve();
+  check(cached.avatar.skinTex.texture?.url===pending.url&&cached.avatar.loadSkinComplete===beforeCache,
+    'temporary skeleton removal keeps valid pending static image and callback');
+  cached.extension.detach();
   const listEnv=setup({dynamicCatalog:dynamics,dynamic:player});
   const fullRows=new Map([...catalog.skins,...dynamics].map(row=>[String(row[0]),row]));
   let filteredPagesOK=true, hiddenStaticResources=0;

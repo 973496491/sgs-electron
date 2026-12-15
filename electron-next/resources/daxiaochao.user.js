@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         三国杀打小抄
 // @namespace    https://xxxxxxxxxxxxxx/scripts/448004
-// @version      1.0.26
+// @version      1.0.25
 // @author       小麦 孤独尊
 // @description  打小抄支持网页版和微端，微端文件请加群 830137048
 // @icon         https://xxxxxxxxxxxx/bfs/new_dyn/17ec41a0ca79633b77399065ab80da3f2138912.png
@@ -27,7 +27,7 @@
   "use strict";
 
   // Synchronized from electron-next/version.json by npm run build:userscript.
-  const XIAOCHAO_VERSION = "1.0.26";
+  const XIAOCHAO_VERSION = "1.0.25";
 
   // Hand off once to the installed main-process module; navigation leaves no renderer callbacks behind.
   function bootstrapLocalReleaseUpdates() {
@@ -35311,10 +35311,9 @@
       if (description && item.getAttribute('data-tooltip') !== description) item.setAttribute('data-tooltip', description);
       if (description && control !== item && control.hasAttribute('data-tooltip') && control.getAttribute('data-tooltip') !== description)
         control.setAttribute('data-tooltip', description);
-      if (["skinPaperSwitch", "cardLabelSwitch", "cardBackThemeSwitch", "effectBlockSwitch", "handSortPanelSwitch", "xcDeckVisibilityToggle", "localSkinThemeSwitch", "xcPeiXiuToggle"].includes(input.id)) {
-        const label = item.querySelector(input.id === 'localSkinThemeSwitch' ? '#localSkinThemeLabel' : '.explanation');
+      if (["skinPaperSwitch", "cardLabelSwitch", "cardBackThemeSwitch", "effectBlockSwitch", "handSortPanelSwitch", "xcDeckVisibilityToggle", "xcPeiXiuToggle"].includes(input.id)) {
+        const label = item.querySelector('.explanation');
         if (label) {
-          if (input.id === 'localSkinThemeSwitch') label.style.cursor = 'pointer';
           if (!label.classList.contains("xc-settings-gear-caption")) label.classList.add("xc-settings-gear-caption");
           if (!label.querySelector(".xc-settings-gear")) {
             const gear = document.createElement("span");
@@ -35521,7 +35520,6 @@
     settingsLayout.mount();
     peiXiuAssist.start();
     peiXiuAssist.mount();
-    window.__xcTenYearNative?.mountSettings({ document, placeControl: settingsLayout.place });
     _0x2a327f(), _0x4484c9(), _0x1b8c7a(), drawChatFace();
     _0x408e48.basic.forEach(config => _0x13a41d(config));
     secKillPanel.mount();
@@ -44082,7 +44080,7 @@
   const createTenYearDynamic = function createTenYearDynamic({ window, log = () => {} }) {
     const BASE = 'https://web.sanguosha.com/10/pc/res/assets/runtime/general/big/dynamic/';
     const templates = new Map(), players = new Map();
-    let attached = false, transform = { scale: 100, x: 0, y: 0 };
+    let attached = false;
     const engine = () => window.Laya || window.laya;
     const templateKey = spec => spec.resource + ':' + spec.layers.map(layer => layer.file + '@' + (layer.version || '')).join(',');
     function trim(protectedKey) {
@@ -44158,37 +44156,36 @@
       const p = players.get(avatar);
       if (!p?.root || !p.bounds) return;
       const box = avatar.scrollRect || { x: 0, y: 0, width: avatar.width || 146, height: avatar.height || 172 };
+      const transform = p.transform;
       const scale = Math.max(box.width / p.bounds.width, box.height / p.bounds.height) * transform.scale / 100;
       p.root.scale(scale, scale);
       p.root.pos((box.x || 0) + box.width / 2 - (p.bounds.x + p.bounds.width / 2) * scale + transform.x,
         (box.y || 0) + box.height / 2 - (p.bounds.y + p.bounds.height / 2) * scale + transform.y);
       syncFallback(p);
     }
-    function setScale(value) {
-      return setTransform({ scale: value });
+    function setScale(avatar, value) {
+      return setTransform(avatar, { scale: value });
     }
-    function setTransform(values) {
-      if (!values || Object.keys(values).some(key => !['scale', 'x', 'y'].includes(key) || !Number.isFinite(values[key]))) return false;
-      const next = { ...transform };
-      for (const [key, value] of Object.entries(values)) next[key] = key === 'scale' ?
+    function setTransform(avatar, values) {
+      const player = players.get(avatar);
+      if (!player || !values || Object.keys(values).some(key =>
+        !['scale', 'x', 'y'].includes(key) || !Number.isFinite(values[key]))) return false;
+      if (avatar.destroyed || avatar.seat?.IsDead || !player.isCurrent()) { stop(avatar); return false; }
+      for (const [key, value] of Object.entries(values)) player.transform[key] = key === 'scale' ?
         Math.max(50, Math.min(200, Math.round(value / 5) * 5)) : Math.max(-200, Math.min(200, Math.round(value)));
-      transform = next;
-      for (const [avatar, player] of players) {
-        if (avatar.destroyed || avatar.seat?.IsDead || !player.isCurrent()) stop(avatar);
-        else resize(avatar);
-      }
+      resize(avatar);
       return true;
     }
-    function show(avatar, spec, isCurrent) {
+    function show(avatar, spec, isCurrent, readTransform) {
       // This module only plays portrait idle. The existing skin-effects blocker
       // suppresses attack/skill effects and deliberately preserves native idle.
       if (!attached || avatar.destroyed || avatar.seat?.IsDead) { stop(avatar); return; }
       const old = players.get(avatar);
-      if (old?.id === spec.id && old.isCurrent()) { resize(avatar); return; }
+      if (old?.id === spec.id && old.isCurrent()) { setTransform(avatar, readTransform?.() || {}); return; }
       stop(avatar);
-      const player = { id: spec.id, templateKey: templateKey(spec), isCurrent }; players.set(avatar, player);
+      const player = { id: spec.id, templateKey: templateKey(spec), isCurrent, transform: { scale: 100, x: 0, y: 0 } }; players.set(avatar, player);
       prepare(spec).then(layers => {
-        if (players.get(avatar) !== player || !attached || avatar.destroyed || !isCurrent()) {
+        if (players.get(avatar) !== player || !attached || avatar.destroyed || avatar.seat?.IsDead || !isCurrent()) {
           if (players.get(avatar) === player) stop(avatar); return;
         }
         const Laya = engine(), root = player.root = new Laya.Sprite();
@@ -44204,7 +44201,7 @@
         if (!(bounds.width > 0 && bounds.height > 0)) throw Error('动态可视区域为空');
         player.bounds = { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height };
         if (avatar.skinTex) player.fallback = { node: avatar.skinTex, visible: avatar.skinTex.visible, hidden: false };
-        avatar.addChild(root); resize(avatar);
+        avatar.addChild(root); setTransform(avatar, readTransform?.() || {});
         log('待机已挂载：' + spec.id + '，' + layers.map(layer => layer.file).join('+'));
       }).catch(error => {
         if (players.get(avatar) !== player) return;
@@ -44243,23 +44240,34 @@
     const percent = value => typeof value === 'number' && Number.isFinite(value) ?
       Math.max(50, Math.min(200, Math.round(value / 5) * 5)) : 100;
     const offset = value => typeof value === 'number' && Number.isFinite(value) ? Math.max(-200, Math.min(200, Math.round(value))) : 0;
-    let display = { static: 100, dynamic: 100, staticX: 0, staticY: 0, dynamicX: 0, dynamicY: 0 }, settings = null;
-    try {
-      const stored = JSON.parse(storage.getItem(SCALE_STORAGE));
-      display = Object.fromEntries(Object.keys(display).map(key => [key,
-        key === 'static' || key === 'dynamic' ? percent(stored?.[key]) : offset(stored?.[key])]));
-    } catch (_) {}
-    function applyDynamicSettings() {
-      if (typeof dynamic?.setTransform === 'function') dynamic.setTransform({ scale: display.dynamic, x: display.dynamicX, y: display.dynamicY });
-      else dynamic?.setScale?.(display.dynamic);
+    const DISPLAY_STORAGE = 'xcTenYearDisplayBySkin.v1';
+    const defaults = { static: 100, dynamic: 100, staticX: 0, staticY: 0, dynamicX: 0, dynamicY: 0 };
+    let settings = null, hover = null;
+    function readTable(key) {
+      const value = JSON.parse(storage.getItem(key) || '{}');
+      return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
     }
-    applyDynamicSettings();
+    function normalize(values, fallback) {
+      const result = { ...fallback };
+      for (const key of Object.keys(defaults)) {
+        if (Number.isFinite(values?.[key]))
+          result[key] = key === 'static' || key === 'dynamic' ? percent(values[key]) : offset(values[key]);
+      }
+      return result;
+    }
+    let inherited = defaults, displays = {};
+    try { inherited = normalize(readTable(SCALE_STORAGE), defaults); } catch (_) {}
+    try { displays = readTable(DISPLAY_STORAGE); } catch (_) {}
+    function displayFor(target) {
+      return normalize(target && displays[target.id], inherited);
+    }
     const generals = new Map(catalog.generals.map(row => [row[0], { family: row[1], label: row[2] }]));
     const rows = new Map([...catalog.skins, ...dynamicCatalog].map(row => [String(row[0]), row]));
     const artKey = row => row[9] ? 'dynamic:' + row[9].resource : 'static:' + row[1];
     const views = new WeakMap(), boundViews = new Set(), avatarHooks = new Map(), checked = new Map(), renderedAvatars = new Set();
     const pendingImages = new Set();
     const fitMasks = new Map();
+    const requests = new WeakMap();
     let active = false, saved = {}, avatarScene, avatarAccount;
     let voiceObserver = null;
     function observeVoice(listener) {
@@ -44279,6 +44287,7 @@
       const next = { ...saved, [owner]: { ...saved[owner] } };
       if (row) next[owner][gid] = String(row[0]); else delete next[owner][gid];
       storage.setItem(STORAGE, JSON.stringify(next)); saved = next;
+      refreshGear();
       voiceObserver?.();
     }
     function urls(row) {
@@ -44476,18 +44485,48 @@
       });
       if (destroyUndo) state.undo.push(destroyUndo);
     }
-    function avatarChoice(avatar) {
-      const c = context();
-      if (!active || !c.scene || !c.selfSeat || avatar.seat !== c.selfSeat) return null;
-      return choice(Number(avatar.generalCard?.CardId), c);
+    // Only the primary portrait exposes the editor. Guozhan Ne owns a separate
+    // portrait for rendering, with its own card, native container and transforms.
+    function renderAvatars(c = context()) {
+      const avatars = getAvatars() || [], fu = c.scene?.SelfSeatUi?.fuSeatUI;
+      const deputy = !fu?.destroyed && fu?.seatAvatar;
+      return deputy && !deputy.destroyed && !avatars.includes(deputy) ? [...avatars, deputy] : avatars;
+    }
+    function targetFor(avatar = getAvatars()?.[0]) {
+      const c = context(), owner = account(c), seat = c.selfSeat, ui = c.scene?.SelfSeatUi;
+      if (!active || !c.scene || !owner || !seat || seat.IsSelf === false || !avatar || avatar.destroyed ||
+          ui?.destroyed || avatar.seat !== seat) return null;
+      if (!ui && !getAvatars()?.includes(avatar)) return null;
+      const deputy = ui && ui.seatAvatar !== avatar;
+      if (deputy && (ui.fuSeatUI?.destroyed || ui.fuSeatUI?.seatAvatar !== avatar)) return null;
+      const container = deputy ? ui.fuSeatUI.operateContainer : ui?.stateContainer;
+      if (container?.destroyed) return null;
+      const gid = Number(avatar.generalCard?.CardId), row = choice(gid, c);
+      const id = row?.[9]?.id ?? row?.[0];
+      if (!Number.isSafeInteger(id) || id <= 0) return null;
+      return { scene: c.scene, owner, seat, ui, container, avatar, gid, row, id: String(id) };
+    }
+    function avatarChoice(avatar) { return targetFor(avatar)?.row || null; }
+    function sameTarget(a, b) {
+      return !!a && !!b && a.scene === b.scene && a.owner === b.owner && a.seat === b.seat &&
+        a.ui === b.ui && a.container === b.container && a.avatar === b.avatar && a.gid === b.gid && a.row === b.row;
+    }
+    function dynamicTransform(target) {
+      const value = displayFor(target);
+      return { scale: value.dynamic, x: value.dynamicX, y: value.dynamicY };
+    }
+    function applyDynamicSettings(target) {
+      if (target.row[9]) dynamic?.setTransform?.(target.avatar, dynamicTransform(target));
     }
     function showDynamic(avatar, row) {
-      if (!row?.[9]) { dynamic?.stop(avatar); return; }
-      const c = context(), scene = c.scene, owner = account(c);
-      dynamic?.show(avatar, row[9], () => avatarChoice(avatar) === row &&
-        context().scene === scene && account() === owner);
+      const target = targetFor(avatar);
+      if (!row?.[9] || target?.row !== row) { dynamic?.stop(avatar); return; }
+      dynamic?.show(avatar, row[9], () => sameTarget(target, targetFor(avatar)), () => dynamicTransform(target));
     }
     function fit(avatar) {
+      const target = targetFor(avatar);
+      if (!target) return;
+      const display = displayFor(target);
       const texture = avatar.skinTex, image = texture?.texture || texture?.source;
       if (!texture || !(image?.width > 0 && image?.height > 0)) return;
       const width = avatar.width || 146, height = avatar.height || 172;
@@ -44516,6 +44555,13 @@
         avatar.__xcTenYearFitWarned = true; log('裁切区域不可用，暂按完整图显示');
       }
     }
+    function resetFit(avatar) {
+      releaseFitMask(avatar);
+      avatar.__xcTenYearFitted = false;
+      if (avatar.destroyed) return;
+      avatar.skinTex?.size?.(avatar.width || 146, avatar.height || 172);
+      avatar.skinTex?.pos?.(0, 0);
+    }
     function releaseFitMask(avatar) {
       const record = fitMasks.get(avatar);
       if (!record) return;
@@ -44529,15 +44575,20 @@
       if (!active) return;
       voiceObserver?.();
       const current = context();
+      const avatars = renderAvatars(current);
+      syncGear(current);
+      for (const avatar of renderedAvatars) {
+        if (!avatar.destroyed && avatar.seat === current.selfSeat && avatars.includes(avatar)) continue;
+        dynamic?.stop(avatar);
+        if (avatar.__xcTenYearFitted) resetFit(avatar);
+        renderedAvatars.delete(avatar); requests.delete(avatar);
+      }
       if (avatarScene !== current.scene || avatarAccount !== account(current)) {
         dynamic?.reset();
         for (const records of avatarHooks.values()) for (const release of [...records.values()].reverse()) release();
         avatarHooks.clear(); avatarScene = current.scene; avatarAccount = account(current);
-        for (const avatar of renderedAvatars) if (avatar.destroyed || avatar.seat !== current.selfSeat) {
-          releaseFitMask(avatar); renderedAvatars.delete(avatar);
-        }
       }
-      for (const avatar of getAvatars() || []) {
+      for (const avatar of avatars) {
         // The class prototype also covers avatars created later in this scene. Each call checks
         // the exact current self seat/CardId; other players never receive this resource override.
         const add = (name, handler, guard = false) => {
@@ -44549,23 +44600,30 @@
           if (release) { records.set(name, release); avatarHooks.set(holder, records); }
         };
         add('loadSkin', function (original, args) {
-          const row = avatarChoice(this);
+          const target = targetFor(this);
+          if (this === hover?.avatar) refreshGear();
           dynamic?.stop(this);
-          if (row) renderedAvatars.add(this);
-          if (row) {
-            this.__xcTenYearIssuedURLs ||= new Set(); this.__xcTenYearIssuedURLs.add(urls(row).big);
-            this.__xcTenYearRequestScene = context().scene;
-            this.__xcTenYearRequestAccount = account();
+          requests.delete(this);
+          if (!target) {
+            if (this.__xcTenYearFitted) resetFit(this);
+            return original.apply(this, args);
           }
-          this.__xcTenYearLastRequest = row ? urls(row).big : null;
-          if (row) args[0] = urls(row).big;
-          else if (this.__xcTenYearFitted) {
-            releaseFitMask(this);
-            this.skinTex?.size?.(this.width || 146, this.height || 172);
-            this.skinTex?.pos?.(0, 0); this.__xcTenYearFitted = false;
-          }
-          if (this.__xcTenYearIssuedURLs) this.__xcTenYearExpectedURL = args[0];
-          return original.apply(this, args);
+          renderedAvatars.add(this);
+          const url = urls(target.row).big;
+          args[0] = url;
+          this.__xcTenYearIssuedURLs ||= new Set(); this.__xcTenYearIssuedURLs.add(url);
+          requests.set(this, target);
+          // UP.loadSkin passes this.loadSkinComplete by reference to GetResByUrl.
+          // Capture this invocation, including cache hits, without changing native arguments.
+          const restore = wrap(this, 'loadSkinComplete', function (complete, result) {
+            if (requests.get(this) !== target || !sameTarget(target, targetFor(this))) return;
+            return complete.apply(this, result);
+          }, true);
+          try { return original.apply(this, args); }
+          catch (error) {
+            if (requests.get(this) === target) requests.delete(this);
+            throw error;
+          } finally { restore?.(); }
         });
         add('SetSkin', function (original, args) {
           const row = avatarChoice(this);
@@ -44575,22 +44633,29 @@
           return this.loadSkin(urls(row).big);
         });
         add('loadSkinComplete', function (original, args) {
-          const row = avatarChoice(this), url = typeof args[1] === 'string' ? args[1] : args[0]?.url;
-          if (url && this.__xcTenYearIssuedURLs?.has(url) && (this.destroyed ||
-            this.__xcTenYearRequestScene !== context().scene || this.__xcTenYearRequestAccount !== account())) return;
-          // Native resource callbacks can arrive after a different selection/scene. Ignore stale
-          // ten-year textures, and ignore old OL textures while a ten-year choice is active.
-          if (url && ((row && url !== urls(row).big) ||
-            (!row && this.__xcTenYearIssuedURLs?.has(url) && url !== this.__xcTenYearExpectedURL))) return;
+          const target = targetFor(this), row = target?.row, url = typeof args[1] === 'string' ? args[1] : args[0]?.url;
+          if (url && this.__xcTenYearIssuedURLs?.has(url) &&
+              !sameTarget(requests.get(this), target)) return;
+          if (url && row && url !== urls(row).big) return;
           if (row && !args[0]) {
+            requests.delete(this);
             try { setChoice(Number(this.generalCard?.CardId), null); } catch (_) {}
             log('原生纹理加载失败，恢复OL默认图：' + row[2]);
           }
           const result = original.apply(this, args);
-          if (row) { this.removeSkeleton?.(); fit(this); this.__xcTenYearFitted = true; showDynamic(this, row); }
+          if (row && args[0] && sameTarget(target, targetFor(this))) { this.removeSkeleton?.(); fit(this); this.__xcTenYearFitted = true; showDynamic(this, row); }
           return result;
         }, true);
         for (const name of ['removeSkeleton', 'clearSkin', 'Reset', 'destroy', 'SetGray']) add(name, function (original, args) {
+          if (name === 'clearSkin' || name === 'Reset' || name === 'destroy') {
+            requests.delete(this);
+            renderedAvatars.delete(this);
+            if (this.__xcTenYearFitted) resetFit(this);
+            if (this === hover?.avatar) {
+              if (name === 'destroy') unmountSettings();
+              else { hover.pressed = null; hover.gear.visible = false; closeSettings(); }
+            }
+          }
           dynamic?.stop(this); return original.apply(this, args);
         });
         add('ShowSkeleton', function (original, args) {
@@ -44599,6 +44664,7 @@
         for (const name of ['ShowType', 'ClearFilter']) add(name, function (original, args) {
           const result = original.apply(this, args), row = avatarChoice(this);
           if (row && this.__xcTenYearFitted) fit(this);
+          if (this === hover?.avatar) refreshGear();
           showDynamic(this, row); return result;
         });
       }
@@ -44609,16 +44675,20 @@
     }
     function onSeatReady() {
       sync();
-      for (const avatar of getAvatars() || []) {
-        const row = avatarChoice(avatar);
-        if (row && avatar.__xcTenYearLastRequest !== urls(row).big) {
+      for (const avatar of renderAvatars()) {
+        const target = targetFor(avatar), row = target?.row;
+        if (row && !sameTarget(requests.get(avatar), target)) {
           avatar.removeSkeleton?.(); avatar.loadSkin(urls(row).big);
-        } else if (row) showDynamic(avatar, row);
+        } else if (row) {
+          if (avatar.__xcTenYearFitted) fit(avatar);
+          showDynamic(avatar, row);
+        }
         else dynamic?.stop(avatar);
       }
     }
     function detach() {
       active = false;
+      unmountSettings();
       dynamic?.detach();
       for (const cancel of [...pendingImages]) cancel();
       checked.clear();
@@ -44632,11 +44702,9 @@
       avatarHooks.clear();
       avatarScene = null; avatarAccount = null;
       for (const avatar of renderedAvatars) {
-        releaseFitMask(avatar);
+        requests.delete(avatar);
+        resetFit(avatar);
         if (avatar.destroyed || avatar.seat !== context().selfSeat) continue;
-        avatar.skinTex?.size?.(avatar.width || 146, avatar.height || 172); avatar.skinTex?.pos?.(0, 0);
-        avatar.__xcTenYearFitted = false; avatar.__xcTenYearLastRequest = null;
-        avatar.__xcTenYearExpectedURL = null;
         const reload = avatar.QuickSetSkin || avatar.SetSkin;
         reload?.call(avatar, Number(avatar.skinItemID) || 0);
       }
@@ -44644,75 +44712,160 @@
     }
     function renderSettings() {
       if (!settings) return;
+      const display = displayFor(settings.target);
       for (const [key, inputs] of Object.entries(settings.inputs)) {
         inputs.range.value = inputs.number.value = String(display[key]);
       }
     }
     function setScales(values) {
-      if (!values || Object.keys(values).some(key => !['static', 'dynamic'].includes(key) ||
-        typeof values[key] !== 'number' || !Number.isFinite(values[key]))) return false;
+      if (!values || Object.keys(values).some(key => !['static', 'dynamic'].includes(key))) return false;
       return setDisplaySettings(values);
     }
-    function setDisplaySettings(values) {
-      if (!values || Object.keys(values).some(key => !Object.prototype.hasOwnProperty.call(display, key) ||
-        typeof values[key] !== 'number' || !Number.isFinite(values[key]))) return false;
-      const next = { ...display };
-      for (const [key, value] of Object.entries(values)) next[key] = key === 'static' || key === 'dynamic' ? percent(value) : offset(value);
-      try { storage.setItem(SCALE_STORAGE, JSON.stringify(next)); }
-      catch (error) {
+    function setDisplaySettings(values, target = targetFor()) {
+      if (!values || !Object.keys(values).length || Object.keys(values).some(key =>
+        !Object.prototype.hasOwnProperty.call(defaults, key) || !Number.isFinite(values[key]))) return false;
+      return commitDisplay(target, values);
+    }
+    function commitDisplay(target, values) {
+      if (!sameTarget(target, targetFor())) return false;
+      try {
+        const next = readTable(DISPLAY_STORAGE);
+        if (values) next[target.id] = normalize(values, normalize(next[target.id], inherited));
+        else delete next[target.id];
+        storage.setItem(DISPLAY_STORAGE, JSON.stringify(next));
+        displays = next;
+      } catch (error) {
         log('显示设置保存失败：' + error.message); notify('本地皮肤显示设置保存失败，保留原设置'); renderSettings(); return false;
       }
-      display = next;
-      applyDynamicSettings();
-      if (active) for (const avatar of getAvatars() || []) {
-        if (avatarChoice(avatar) && avatar.__xcTenYearFitted) fit(avatar);
+      for (const avatar of renderAvatars()) {
+        const current = targetFor(avatar);
+        if (current?.id !== target.id) continue;
+        if (avatar.__xcTenYearFitted) fit(avatar);
+        applyDynamicSettings(current);
       }
       renderSettings(); return true;
     }
-    function unmountSettings() {
-      const old = settings; settings = null;
-      if (!old) return;
-      old.caption.removeEventListener('click', old.click);
-      old.caption.removeEventListener('keydown', old.keydown);
-      for (const [key, value] of Object.entries(old.attributes)) {
-        if (value === null) old.caption.removeAttribute(key); else old.caption.setAttribute(key, value);
+    // Keep the button inside the native hover ancestry, outside both transformed art layers.
+    function createGear(Laya) {
+      const gear = new Laya.Sprite();
+      gear.name = 'xcTenYearSeatGear'; gear.size(24, 24);
+      gear.mouseEnabled = true; gear.visible = false;
+      const ink = '#ffe1a3', bg = '#30251c', teeth = [];
+      for (let i = 0; i < 32; i++) {
+        const angle = i * Math.PI / 16, radius = i % 4 < 2 ? 9 : 7;
+        teeth.push(Math.cos(angle) * radius, Math.sin(angle) * radius);
       }
-      old.dialog.remove();
+      gear.graphics.drawCircle(12, 12, 11, bg, ink, 1);
+      gear.graphics.drawPoly(12, 12, teeth, ink);
+      gear.graphics.drawCircle(12, 12, 3.5, bg);
+      return gear;
     }
-    function mountSettings({ document, placeControl = () => {} } = {}) {
-      const grid = document?.getElementById('xcSettingsGeneral');
-      const caption = document?.getElementById('localSkinThemeLabel');
-      const control = document?.getElementById('localSkinThemeSwitch')?.closest('.xc-settings-flow-item');
-      if (!grid?.isConnected || !control?.isConnected || !caption?.isConnected) return;
-      if (settings?.control === control && settings.caption === caption && settings.dialog.isConnected) {
-        placeControl(settings.control); return;
+    function refreshGear() {
+      const target = targetFor();
+      if (settings && (!sameTarget(settings.target, target) || !settings.dialog.isConnected)) closeSettings();
+      if (!hover || hover.gear.destroyed) return;
+      const { container, gear, avatar, ui } = hover;
+      gear.visible = false;
+      if (!hover.inside || !target || target.avatar !== avatar || target.ui !== ui || target.container !== container ||
+          target.scene !== hover.scene || target.owner !== hover.owner || target.seat !== hover.seat ||
+          container.visible === false || avatar.visible === false || ui.otherTopManager?.playerNameTxt?.visible === false) return;
+      const box = avatar.scrollRect || avatar;
+      // OL scales the avatar but resizes the hit container. Laya.toParentPoint
+      // subtracts scrollRect.x after scaling, so use the visible box in its parent.
+      if (!avatar.parent || !container.parent) return;
+      const corner = new hover.Laya.Point(avatar.x + (box.width - avatar.pivotX) * avatar.scaleX,
+        avatar.y + (box.height - avatar.pivotY) * avatar.scaleY);
+      const pos = container.globalToLocal(avatar.parent.localToGlobal(corner));
+      if (!(pos.x >= 28 && pos.y >= 28)) return;
+      gear.pos(Math.round(pos.x) - 28, Math.round(pos.y) - 28);
+      gear.visible = true;
+    }
+    function unmountSettings() {
+      closeSettings();
+      if (!hover) return;
+      const old = hover; hover = null;
+      for (const [node, type, handler] of old.listeners) if (!node.destroyed) node.off(type, old, handler);
+      old.releaseDispatch?.();
+      if (!old.gear.destroyed) old.gear.destroy(true);
+    }
+    function syncGear(c) {
+      const ui = c.scene?.SelfSeatUi, container = ui?.stateContainer, avatar = ui?.seatAvatar;
+      const Laya = window.Laya || window.laya;
+      if (hover && (hover.scene !== c.scene || hover.ui !== ui || hover.container !== container ||
+          hover.avatar !== avatar || hover.seat !== c.selfSeat || hover.owner !== account(c) ||
+          container?.destroyed || avatar?.destroyed || hover.gear.destroyed || hover.gear.parent !== container)) unmountSettings();
+      if (!hover && container?.on && !container.destroyed && avatar && !avatar.destroyed && avatar.seat === c.selfSeat &&
+          c.selfSeat && Laya?.Sprite && Laya.Point && Laya.Event) {
+        const gear = createGear(Laya), E = Laya.Event;
+        const binding = hover = { scene: c.scene, ui, container, avatar, owner: account(c), seat: c.selfSeat,
+          gear, Laya, inside: ui.otherTopManager?.playerNameTxt?.visible === true, listeners: [] };
+        const listen = (node, type, fn) => {
+          const handler = event => { if (hover === binding) fn(event); };
+          binding.listeners.push([node, type, handler]); node.on(type, binding, handler);
+        };
+        container.addChild(gear);
+        listen(container, E.ROLL_OVER, () => { binding.inside = true; refreshGear(); });
+        listen(container, E.ROLL_OUT, () => { binding.inside = false; gear.visible = false; });
+        // Laya sends a cross-target click directly to the common ancestor, bypassing
+        // the gear. Filter only the same release's synthetic click on this container.
+        let downOnGear = false, crossed = null;
+        binding.releaseDispatch = wrap(container, 'event', function (dispatch, args) {
+          const [type, event] = args;
+          if (type === E.MOUSE_DOWN) { downOnGear = false; crossed = null; binding.pressed = null; }
+          if (type === E.MOUSE_UP) {
+            crossed = downOnGear ? event : null;
+            downOnGear = false; binding.pressed = null;
+          }
+          if (crossed && crossed === event && (type === E.CLICK || type === E.DOUBLE_CLICK)) {
+            event.stopPropagation(); return false;
+          }
+          return dispatch.apply(this, args);
+        });
+        listen(gear, E.MOUSE_DOWN, event => {
+          event.stopPropagation(); downOnGear = true; crossed = null; binding.pressed = targetFor();
+        });
+        listen(gear, E.MOUSE_UP, event => {
+          event.stopPropagation(); crossed = downOnGear ? null : event; downOnGear = false;
+        });
+        if (E.DOUBLE_CLICK) listen(gear, E.DOUBLE_CLICK, event => event.stopPropagation());
+        listen(gear, E.CLICK, event => {
+          event.stopPropagation();
+          const pressed = binding.pressed; binding.pressed = null;
+          refreshGear();
+          if (gear.visible && sameTarget(pressed, targetFor())) openSettings(pressed);
+        });
       }
-      unmountSettings();
-      // Remove retired/copied markup without taking ownership of the local-skin switch.
-      document.getElementById('xcTenYearScaleControl')?.remove();
-      document.getElementById('xcTenYearScaleDialog')?.remove();
+      refreshGear();
+    }
+    function closeSettings() {
+      const old = settings;
+      settings = null;
+      old?.dialog.remove();
+    }
+    function openSettings(target) {
+      const document = window.document;
+      if (!document?.body || !sameTarget(target, targetFor())) return;
+      if (settings?.dialog.isConnected && sameTarget(target, settings.target)) {
+        renderSettings(); settings.dialog.querySelector('input')?.focus({ preventScroll: true }); return;
+      }
+      closeSettings();
       const dialog = document.createElement('div');
-      dialog.id = 'xcTenYearScaleDialog'; dialog.hidden = true;
+      dialog.id = 'xcTenYearScaleDialog';
       dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-labelledby', 'xcTenYearScaleTitle');
       dialog.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:340px;max-width:calc(100vw - 40px);max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;padding:18px;background:#262626;color:#eee;border:1px solid #9b8154;border-radius:8px;box-shadow:0 8px 30px #0009;z-index:2147483646;font:14px sans-serif;pointer-events:auto;';
       dialog.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><strong id="xcTenYearScaleTitle">本地皮肤设置</strong><button type="button" data-close aria-label="关闭皮肤设置">关闭</button></div>' +
         '<p style="margin:0 0 14px;line-height:1.6">调整十周年皮肤，实时生效并自动保存。<br>右移、下移为正，左移、上移为负。<br>牌框大小不变，超出部分裁切。</p>';
-      const attributes = Object.fromEntries(['role', 'tabindex', 'aria-label', 'aria-controls', 'aria-expanded'].map(key => [key, caption.getAttribute(key)]));
-      const owner = settings = { control, caption, attributes, dialog, inputs: {} };
-      const live = () => settings === owner && control.isConnected && caption.isConnected && dialog.isConnected;
-      function open(value) {
-        if (!live()) return;
-        caption.setAttribute('aria-expanded', String(value));
-        dialog.hidden = !value;
-        if (value) dialog.querySelector('input')?.focus({ preventScroll: true });
-      }
-      caption.setAttribute('role', 'button'); caption.setAttribute('tabindex', '0'); caption.setAttribute('aria-label', '本地皮肤设置');
-      caption.setAttribute('aria-controls', dialog.id); caption.setAttribute('aria-expanded', 'false');
-      owner.click = event => { event.preventDefault(); event.stopPropagation(); open(true); };
-      owner.keydown = event => { if (event.key === 'Enter' || event.key === ' ') owner.click(event); };
-      caption.addEventListener('click', owner.click); caption.addEventListener('keydown', owner.keydown);
-      dialog.querySelector('[data-close]').addEventListener('click', () => open(false));
-      dialog.addEventListener('keydown', event => { if (event.key === 'Escape') open(false); });
+      const identity = document.createElement('strong');
+      identity.textContent = target.row[2] + ' · ID ' + target.id;
+      dialog.insertBefore(identity, dialog.querySelector('p'));
+      const owner = settings = { target, dialog, inputs: {} };
+      const live = () => {
+        if (settings !== owner) return false;
+        if (dialog.isConnected && sameTarget(target, targetFor())) return true;
+        closeSettings(); return false;
+      };
+      dialog.querySelector('[data-close]').addEventListener('click', () => { if (live()) closeSettings(); });
+      dialog.addEventListener('keydown', event => { if (event.key === 'Escape' && live()) closeSettings(); });
       for (const [kind, title] of [['static', '静态皮肤'], ['dynamic', '动态皮肤']]) {
         const section = document.createElement('section');
         const heading = document.createElement('strong'); heading.textContent = title;
@@ -44730,25 +44883,27 @@
           range.style.cssText = 'flex:1;min-width:0;'; number.style.cssText = 'width:58px;box-sizing:border-box;';
           const suffix = document.createElement('span'); suffix.textContent = unit;
           owner.inputs[key] = { range, number };
-          range.addEventListener('input', () => { if (live()) setDisplaySettings({ [key]: Number(range.value) }); });
+          range.addEventListener('input', () => { if (live()) setDisplaySettings({ [key]: Number(range.value) }, target); });
           number.addEventListener('change', () => {
             if (!live()) return;
-            if (number.value.trim() && Number.isFinite(number.valueAsNumber)) setDisplaySettings({ [key]: number.valueAsNumber });
+            if (number.value.trim() && Number.isFinite(number.valueAsNumber)) setDisplaySettings({ [key]: number.valueAsNumber }, target);
             else renderSettings();
           });
           line.append(range, number, suffix); row.append(label, line); section.appendChild(row);
         }
         dialog.appendChild(section);
       }
-      const reset = document.createElement('button'); reset.type = 'button'; reset.textContent = '恢复默认（100%，平移归零）';
+      const reset = document.createElement('button'); reset.type = 'button'; reset.textContent = '恢复本皮肤默认设置';
       reset.setAttribute('data-reset', '');
-      reset.addEventListener('click', () => { if (live()) setDisplaySettings({ static: 100, dynamic: 100, staticX: 0, staticY: 0, dynamicX: 0, dynamicY: 0 }); });
+      reset.addEventListener('click', () => { if (live()) commitDisplay(target, null); });
       dialog.appendChild(reset); document.body.appendChild(dialog);
-      placeControl(control); renderSettings();
+      renderSettings(); dialog.querySelector('input')?.focus({ preventScroll: true });
     }
     return { attach, detach, sync, onSeatReady, bindView, fixItems, entries, pages, urls, validate, observeVoice,
-      mountSettings, unmountSettings, setScales, getScales: () => ({ static: display.static, dynamic: display.dynamic }),
-      setDisplaySettings, getDisplaySettings: () => ({ ...display }),
+      unmountSettings, setScales, getScales: () => {
+        const { static, dynamic } = displayFor(targetFor()); return { static, dynamic };
+      },
+      setDisplaySettings, getDisplaySettings: () => displayFor(targetFor()), resetDisplaySettings: () => commitDisplay(targetFor(), null),
       label: gid => generals.get(Number(gid))?.label,
       choice: gid => choice(gid), status: () => ({ active, staticRecords: catalog.skins.length,
         dynamicRecords: dynamicCatalog.length, dynamic: dynamic?.status(), avatarOwners: avatarHooks.size }) };
@@ -46100,7 +46255,6 @@
     if (cardBackSwitch && document.body) {
       insertLocalSkinButton(cardBackSwitch);
       insertDebugButton(cardBackSwitch);
-      window.__xcTenYearNative?.mountSettings({ document, placeControl: row => window.__xcPlaceSettingsControl?.(row) });
       window.__xcInstallHandSortPanelButton?.();
       return;
     }
