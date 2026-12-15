@@ -23,6 +23,16 @@
 
 本文只针对 **OL**。
 
+## OL 座位技能和阵亡配音（2026-12-15，仅调查）
+
+本地快照 `tmp/ten-year-mingzhaoyun-20261212/ol/main.js` 可搜连续的 `PlaySkillSound(t,i,s)`、`PlaySkillHurtSound(t,i)`、`PlayDeadSound(t)`。普通技能先取 `GetSoundUrl`，再可能被 `GetSeatGeneralVoiceUrl` 覆盖或进入延时队列，部分 getter 检查 `SoundSets.GeneralClose`。伤害调用 `GetHurtSoundUrl(this,i)`，事件在座位方法第二参。阵亡先读 `DeadSoundUrl`，本人主副将有重选分支。与外部工具箱的对照及未验项见[十周年台词获取与迁移分析](十周年台词获取与迁移分析.md)。本次没有改动 OL 解包流程或进行游戏内播放验证。
+
+同一快照 `static get GeneralSkillVol()` 桌面分支从 `SoundSets` 读取 `MainClose/GeneralClose`，主音量为正且两个开关均未关闭时取 `min(MainVol, GeneralVol) / 100`，否则归零。Laya 移动分支返回 `OtherVol`。小抄快捷语音使用的其他音效音量不能直接代表桌面武将音量。
+
+试听排查补核（2026-12-15）：上述快照中 `Z8t.AddEventListener` 用 `U0.on(U0.LEVEL_CHANGE, …)`，实际订阅 `U0.Bus`。不保证能从 Self 的事件表取得设置实例。`H8t` 皮肤管理器与 `Z8t` 设置管理器均继承 `jbt`，其构造方法把实例登记到静态 `managerList`。可从已取得的皮肤管理器构造函数只读查找 `SoundSets`。原生 `iB.InitData` 读取 Laya.LocalStorage 的 mainVol/generalVol、mainClose/generalClose 和移动主题对应键，布尔值以 1/0 保存。内存与本地值可能不同，优先读当前实例。类名只用于定位该快照。
+
+**局内配音取址复核（2026-12-15）**。同一主程序中座位普通技能在禁止重叠时进入 `PlayGeneralSkillSoundDelay → playGeneralSkillSoundDelay`。队列键为座位序号和事件武将 ID，缺事件时后者可为 0。首项是时间戳，五帧一次 `onTimerLoop`，超过 200 毫秒后移除时间戳再随机选音，完成回调为 `Handler.create(this, this.delayPlayOver, [key])`。静音或 8 秒内的队列限制可阻止发声。桌面普通技能、伤害和阵亡最终经 `sN.playSound → Laya.SoundManager.playSound`，音量由上层设置。该版 `ol/laya.core.min.js` 的播放器同步查 Loader 缓存，WebAudioSoundChannel 取走 audioBuffer。用实际方法片段和引擎做隔离测试，见专项第 14.6 节。混淆符号仅用于定位该快照。
+
 ## 拾昔技能效果通知（2026-12-14）
 
 同份 12 月 13 日明文的 uF 常量 OPT_DATA_ADD_SPELL_EFFECT=8、OPT_DATA_REMOVE_SPELL_EFFECT=9。已归档 ServerProxy_GsCUpdateRoleDataExNtf 的非 IsSpell 分支按 Datas[0] 查技能，8 普通调用 UpdateRoleDataResponse，9 传移除标志 true。两条路径使用原生分发方法复现并加入拾昔用例，常量存于 shixi-native-20261213.json 的 roleEffectIds。该证据说明可达路径，不证明某局实际包的类型。无新下载或解包。

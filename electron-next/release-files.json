@@ -458,6 +458,36 @@
     },
     {
       "sourceRoot": "repo",
+      "source": "electron-next/src/features/ten-year-voice-catalog.js",
+      "target": "modules/features/ten-year-voice-catalog.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/features/ten-year-voice-library.js",
+      "target": "modules/features/ten-year-voice-library.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/adapters/ten-year-voice-targets.js",
+      "target": "modules/adapters/ten-year-voice-targets.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/adapters/ten-year-voice-client.js",
+      "target": "modules/adapters/ten-year-voice-client.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/features/ten-year-voice-bindings.js",
+      "target": "modules/features/ten-year-voice-bindings.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/features/ten-year-voice.js",
+      "target": "modules/features/ten-year-voice.js"
+    },
+    {
+      "sourceRoot": "repo",
       "source": "electron-next/resources/card-themes/ggbond/faces/BaGuaZhen_png.png",
       "target": "card-themes/ggbond/faces/BaGuaZhen_png.png"
     },

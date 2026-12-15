@@ -4,6 +4,7 @@ const path = require("node:path");
 const assert = require("node:assert/strict");
 const root = path.resolve(__dirname, "..");
 const definitions = [
+  { id: "ten-year-voice-targets", file: "src/adapters/ten-year-voice-targets.js", name: "buildTenYearVoiceTargets" },
   { id: "shixi-client", file: "src/adapters/shixi-client.js", name: "createShiXiClient" },
   { id: "shixi-tags", file: "src/features/shixi-tags.js", name: "createShiXiTags" },
   { id: "peixiu-client", file: "src/adapters/peixiu-client.js", name: "createPeiXiuClient" },
@@ -19,6 +20,11 @@ const definitions = [
   { id: "ten-year-dynamic-catalog", file: "src/features/ten-year-dynamic-catalog.js", name: "getTenYearDynamicCatalog" },
   { id: "ten-year-dynamic", file: "src/features/ten-year-dynamic.js", name: "createTenYearDynamic" },
   { id: "ten-year-native", file: "src/features/ten-year-native.js", name: "createTenYearNative" },
+  { id: "ten-year-voice-catalog", file: "src/features/ten-year-voice-catalog.js", name: "getTenYearVoiceCatalog" },
+  { id: "ten-year-voice-library", file: "src/features/ten-year-voice-library.js", name: "createTenYearVoiceLibrary" },
+  { id: "ten-year-voice-client", file: "src/adapters/ten-year-voice-client.js", name: "createTenYearVoiceClient" },
+  { id: "ten-year-voice-bindings", file: "src/features/ten-year-voice-bindings.js", name: "createTenYearVoiceBindings" },
+  { id: "ten-year-voice", file: "src/features/ten-year-voice.js", name: "createTenYearVoice" },
   { id: "native-skin-tabs", file: "src/features/native-skin-tabs.js", name: "createNativeSkinTabs" },
   { id: "xushao-client", file: "src/adapters/xushao-client.js", name: "createXuShaoClient" },
   { id: "xushao-assist", file: "src/features/xushao-assist.js", name: "createXuShaoAssist" },

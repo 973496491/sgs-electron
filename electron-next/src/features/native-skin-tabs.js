@@ -1,6 +1,6 @@
 // OL picker tabs share the native list/render/pick lifecycle. GetWindow returns before Show;
 // enterWindow runs after resources/Init are ready, so it is the single page initialization entry.
-module.exports = function createNativeSkinTabs({ window, laya, groups = [], labels = {}, link, prepareView = () => {}, extension = null, log = () => {} }) {
+module.exports = function createNativeSkinTabs({ window, laya, groups = [], labels = {}, link, prepareView = () => {}, extension = null, voice = null, log = () => {} }) {
   const WIDTH = 713, HEIGHT = 543, ROW = 28, GAP = 6, ARROW = 14, ARROW_GAP = 4, FONT = 13;
   // ahs is the currently registered in-game picker, not an obsolete SelectSkinWindow class.
   const NAMES = ['ChangeSkinWindow', 'SelectSkinWindow', 'ModifyShowSkinWindow'];
@@ -267,8 +267,10 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
       applyLayout(page);
     });
     hook(view, 'updateContent', function (original, args) {
+      voice?.close(view);
       applyLayout(page);
       const result = original.apply(this, args);
+      if (page.voiceButton) page.voiceButton.visible = voiceEntries(page).length > 0;
       if (tabbed(page)) ensureTop(page);
       return result;
     });
@@ -291,6 +293,7 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
   }
   function releasePage(page, reason) {
     if (pages.get(page.win) !== page) return;
+    voice?.close(page.view);
     trace('释放分页', { reason, ...snapshot(page.win) });
     if (page.diagnosticFrame != null) window.cancelAnimationFrame?.(page.diagnosticFrame);
     pages.delete(page.win);
@@ -413,9 +416,13 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
     page.offset = Math.max(0, Math.min(page.offset + delta, Math.max(0, page.stripWidth - page.clipWidth)));
     page.strip.x = -page.offset;
   }
+  function voiceEntries(page) {
+    return (page.view.list || []).filter(row => row?.__xcTenYearEntry);
+  }
   function buildBar(page) {
     const Laya = namespace(), bar = new Laya.Sprite(), clip = new Laya.Sprite(), strip = new Laya.Sprite();
-    const width = WIDTH - 40, clipWidth = width - 2 * (ARROW + ARROW_GAP);
+    const width = WIDTH - 40, space = voice && page.external ? 70 : 0;
+    const clipWidth = width - space - 2 * (ARROW + ARROW_GAP);
     bar.name = 'xcSkinTabs'; bar.size(width, ROW); bar.mouseEnabled = true;
     // Isolate this input before native flat-container handlers see it.
     for (const type of [Laya.Event.MOUSE_DOWN, Laya.Event.MOUSE_UP, Laya.Event.CLICK]) {
@@ -447,8 +454,27 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
       const arrow = new Laya.Sprite(); arrow.size(ARROW, ROW); arrow.mouseEnabled = true;
       arrow.graphics.drawRect(0, 0, ARROW, ROW, '#241408');
       arrow.graphics.drawPoly(0, 0, left ? [4, 14, 9, 9, 9, 19] : [9, 14, 4, 9, 4, 19], '#d9b06a');
-      arrow.pos(left ? 0 : width - ARROW, 0); arrow.visible = page.stripWidth > clipWidth;
+      arrow.pos(left ? 0 : width - space - ARROW, 0); arrow.visible = page.stripWidth > clipWidth;
       arrow.on(Laya.Event.CLICK, null, () => scrollBy(page, left ? -120 : 120)); bar.addChild(arrow);
+    }
+    if (space) {
+      // The native cards are flat draw objects. Keep audition outside their click/submission chain.
+      const button = new Laya.Sprite(), caption = new Laya.Text();
+      button.name = 'xcTenYearVoiceButton';
+      button.pos(width - 64, 0); button.size(64, ROW);
+      button.mouseEnabled = true; button.visible = false;
+      caption.text = '台词'; caption.fontSize = FONT; caption.width = 64; caption.height = ROW;
+      caption.align = 'center'; caption.valign = 'middle'; caption.mouseEnabled = false;
+      drawTab({ item: button, label: caption }, true);
+      button.addChild(caption); bar.addChild(button);
+      page.voiceButton = button;
+      button.on(Laya.Event.CLICK, null, event => {
+        event?.stopPropagation?.();
+        if (!current(page) || !button.visible) return;
+        const key = page.activeTab, tab = page.tabs.find(t => t.key === key);
+        if (tab) voice.open(page.view, tab.label, voiceEntries(page),
+          () => current(page) && page.activeTab === key && page.win.visible !== false);
+      });
     }
     page.win.addChild(bar);
     trace('Tab挂载完成', snapshot(page.win));
@@ -465,6 +491,7 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
   }
   function selectPageTab(page, key) {
     if (!current(page) || key === page.activeTab || !page.tabs.some(tab => tab.key === key)) return;
+    voice?.close(page.view);
     mounted = page; page.activeTab = key;
     for (const entry of page.items) drawTab(entry, entry.tab.key === key);
     try {
@@ -478,6 +505,7 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
     trace('启用分页', { groups: groups.length, generals: byId.size });
     active = true;
     extension?.attach();
+    voice?.attach?.();
     const linked = link.attach();
     trace('皮肤互通状态', { attached: linked, ...link.status?.() });
     installListHook();
@@ -489,6 +517,7 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
   function detach() {
     if (!active) return false;
     active = false;
+    voice?.detach?.();
     extension?.detach();
     if (managerUndo) { managerUndo(); managerUndo = null; }
     if (listUndo) { listUndo(); listUndo = null; }

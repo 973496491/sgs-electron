@@ -24,6 +24,11 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   const pendingImages = new Set();
   const fitMasks = new Map();
   let active = false, saved = {}, avatarScene, avatarAccount;
+  let voiceObserver = null;
+  function observeVoice(listener) {
+    voiceObserver = listener;
+    return () => { if (voiceObserver === listener) voiceObserver = null; };
+  }
   try { saved = JSON.parse(storage.getItem(STORAGE)) || {}; } catch (_) {}
   function context() { try { return getContext() || {}; } catch (_) { return {}; } }
   function account(c = context()) { return String(c.account || c.selfClientID || ''); }
@@ -37,6 +42,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     const next = { ...saved, [owner]: { ...saved[owner] } };
     if (row) next[owner][gid] = String(row[0]); else delete next[owner][gid];
     storage.setItem(STORAGE, JSON.stringify(next)); saved = next;
+    voiceObserver?.();
   }
   function urls(row) {
     const version = (path, value) => BASE + path + row[1] + '.png' + (value ? '?v=' + value : '');
@@ -284,6 +290,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   }
   function sync() {
     if (!active) return;
+    voiceObserver?.();
     const current = context();
     if (avatarScene !== current.scene || avatarAccount !== account(current)) {
       dynamic?.reset();
@@ -502,7 +509,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     dialog.appendChild(reset); document.body.appendChild(dialog);
     placeControl(control); renderSettings();
   }
-  return { attach, detach, sync, onSeatReady, bindView, fixItems, entries, pages, urls, validate,
+  return { attach, detach, sync, onSeatReady, bindView, fixItems, entries, pages, urls, validate, observeVoice,
     mountSettings, unmountSettings, setScales, getScales: () => ({ static: display.static, dynamic: display.dynamic }),
     setDisplaySettings, getDisplaySettings: () => ({ ...display }),
     label: gid => generals.get(Number(gid))?.label,

@@ -1,0 +1,141 @@
+// Keep the seat's original selection, overlap/delay queue, volume and completion handler.
+// Only substitute the URL of a positively identified native playback.
+module.exports = function createTenYearVoiceClient({ window, log }) {
+  const root = 'https://web.sanguosha.com/10/pc/res/assets/runtime/voice/skin/';
+  const engine = () => window.Laya || window.laya;
+  const read = fn => { try { return fn(); } catch (_) { return undefined; } };
+  async function load(file, signal) {
+    const audio = engine()?.SoundManager?._soundClass;
+    if (!audio?.ctx?.decodeAudioData || !/^[\w-]+\/[\w-]+\.(mp3|wav|ogg)$/.test(file)) throw Error('声音引擎或路径不可用');
+    const url = root + file;
+    const response = await window.fetch(url, { credentials:'omit', redirect:'error', signal });
+    if (!response.ok || Number(response.headers.get('content-length')) > 4194304) throw Error('HTTP ' + response.status);
+    const bytes = await response.arrayBuffer();
+    if (signal.aborted || !bytes.byteLength || bytes.byteLength > 4194304) throw Error('音频不可用');
+    const buffer = await audio.ctx.decodeAudioData(bytes);
+    if (signal.aborted || !buffer?.duration) throw Error('解码未完成');
+    const sound = new audio();
+    sound.url = url;
+    sound.audioBuffer = buffer;
+    sound.loaded = true;
+    return sound;
+  }
+
+  function hook(owner, key, handle) {
+    const descriptor = Object.getOwnPropertyDescriptor(owner, key), original = owner[key];
+    if (typeof original !== 'function' || (descriptor && !descriptor.configurable && !descriptor.writable)) return;
+    let enabled = true;
+    function wrapper(...args) {
+      if (!enabled || this !== owner) return original.apply(this, args);
+      return handle(args, (next = args) => original.apply(this, next));
+    }
+    Object.defineProperty(owner, key, descriptor && !descriptor.configurable ? {value:wrapper} :
+      {value:wrapper, configurable:true, writable:true, enumerable:!!descriptor?.enumerable});
+    return () => {
+      enabled = false;
+      if (owner[key] !== wrapper) return;
+      if (descriptor) Object.defineProperty(owner,key,descriptor);
+      else delete owner[key];
+    };
+  }
+
+  function identify(seat, kind, args) {
+    if (seat.IsSelf !== true || seat.HuaShenCard) return;
+    const [skill, second, third] = args;
+    const main = seat.General || seat.general, deputy = seat.General2 || seat.general2;
+    if (kind === 'dead') {
+      if (skill && (skill === main || skill === deputy)) return {owner:skill, target:'dead', gid:Number(skill.CardId)};
+      return;
+    }
+    const event = kind === 'hurt' ? second : third;
+    if (!skill?.IsGeneral || (skill.Seat && skill.Seat !== seat) || (kind === 'skill' && second === 'card')) return;
+    const id = Number(skill.ID);
+    const owner = seat.GetGeneralBySkillIdOnlyId?.(id) || seat.GetSkillFromWhichGeneral?.(id);
+    if (!owner || (owner !== main && owner !== deputy) || !id) return;
+    const gid = Number(owner.CardId), specified = Number(event?.GeneralID || 0);
+    if ((specified && specified !== gid) || (kind === 'hurt' && event?.SpellID && Number(event.SpellID) !== id)) return;
+    if (main && deputy && !specified && main.HasSkill?.(id) && deputy.HasSkill?.(id)) return;
+    const keyId = event && event.GeneralID == 0 ? seat.GetGeneralBySkillId?.(id)?.CardId ?? 0 : specified;
+    return {owner, gid, target:kind + ':' + id, key:(seat.Index ?? seat.index) + '-' + keyId};
+  }
+
+  function attach(seat, resolve) {
+    const laya = engine(), mixer = laya?.SoundManager, loader = laya?.Loader;
+    if (!mixer?.playSound || !loader?.cacheRes || !loader?.getRes || !loader?.clearRes) return null;
+    const undos = [], queued = new WeakMap();
+    let direct, timerOwner;
+    function queue(key) {
+      // OL starts its five-frame timer lazily on the first delayed skill.
+      if (!timerOwner?.generalSkillSoundDelayDic) {
+        timerOwner = laya.timer?._handlers?.find(h => h?.caller?.generalSkillSoundDelayDic &&
+          h.method === h.caller.onTimerLoop && typeof h.caller.delayPlayOver === 'function')?.caller;
+      }
+      return timerOwner?.generalSkillSoundDelayDic?.getStringKey(key);
+    }
+    function track(kind, args, play) {
+      const previous = direct;
+      const action = read(() => identify(seat,kind,args));
+      const key = kind === 'skill' && action?.key;
+      const before = key && read(() => queue(key)), size = before?.length || 0;
+      direct = action;
+      try { return play(); }
+      finally {
+        direct = previous;
+        if (key) read(() => {
+          const group = queue(key);
+          if (!Array.isArray(group) || group.length < 2 || (group === before && group.length !== size + 1)) return;
+          // Slot zero is the timestamp. The native timer shifts it off before picking a URL.
+          if (!queued.has(group)) queued.set(group, new Map());
+          queued.get(group).set(group.length-2, action);
+        });
+      }
+    }
+    function delayed(url, callback) {
+      const owner = callback?.caller, key = callback?.args?.[0];
+      if (!owner || owner !== timerOwner || callback.method !== owner.delayPlayOver || !key) return;
+      const group = owner.generalSkillSoundDelayDic?.getStringKey(key);
+      const entries = queued.get(group);
+      if (!entries) return;
+      let result;
+      for (let i=0; i<group.length; i++) {
+        if (group[i] !== url) continue;
+        const action = entries.get(i);
+        if (!action || (result && (result.owner !== action.owner || result.target !== action.target))) return;
+        result = action;
+      }
+      return result;
+    }
+    function route(args, play) {
+      if (!args[0] || args[1] !== 1 || args[3] || mixer.muted || mixer.soundMuted) return play();
+      const action = args[2] ? read(() => delayed(args[0],args[2])) : direct;
+      if (!action) return play();
+      const sound = read(() => resolve(action));
+      if (!sound?.loaded || !sound.audioBuffer || read(() => loader.getRes(sound.url))) return play();
+      // The native mixer looks up its sound synchronously. Keep our cache entry private to this call.
+      const installed = read(() => {
+        loader.cacheRes(sound.url, sound);
+        return loader.getRes(sound.url) === sound;
+      });
+      if (!installed) return play();
+      try { return play([sound.url, ...args.slice(1)]); }
+      finally { read(() => { if (loader.getRes(sound.url) === sound) loader.clearRes(sound.url); }); }
+    }
+    function detach() {
+      for (const undo of undos.splice(0).reverse()) read(undo);
+      timerOwner = direct = null;
+    }
+    try {
+      const release = hook(mixer,'playSound',route);
+      if (!release) return null;
+      undos.push(release);
+      for (const [method,kind] of [['PlaySkillSound','skill'],['PlaySkillHurtSound','hurt'],['PlayDeadSound','dead']]) {
+        const undo = hook(seat,method,(args,play) => track(kind,args,play));
+        if (undo) undos.push(undo);
+      }
+      if (undos.length > 1) return detach;
+    } catch (error) { log('座位配音未接入 ' + error.message); }
+    detach();
+    return null;
+  }
+  return {load,attach};
+};
