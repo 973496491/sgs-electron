@@ -11,7 +11,133 @@ const targets=build({GameCharacters:{character:[{a:2,j:33},{a:300,j:878,k:701}]}
   {GameSpells:{spell:[{a:33,c:'武圣',m:'900'},{a:900,c:'派生',m:'33'},{a:878,c:'武圣'},{a:701,c:'义绝'}]}});
 assert.deepEqual(targets[2].map(t=>[t.id,t.derived]),[[33,false],[900,true]]);
 const flush=()=>new Promise(r=>setImmediate(r));
+async function regression() {
+  const data=await library.query('500201','界关羽');
+  const line=data.lines.find(l=>l.title==='义绝'), file=line.clips[0];
+  const id='skill:878', key=JSON.stringify(['abc',300,'500201']);
+  const ref={label:'界关羽',version:data.version,clip:JSON.stringify([line.source,line.conf,line.skill,line.form,line.slot,file[0]])};
+  const legacy={enabled:true,slots:{[id]:{name:'武圣',clips:[ref]}}};
+  const prefs=new Map(),owner={CardId:300},seat={General:owner,IsSelf:true},scene={};
+  let take, failWrite=false;
+  const config={library,window:{localStorage:{getItem:k=>prefs.get(k),setItem(k,v){
+    if(failWrite)throw Error('quota');prefs.set(k,v);
+  }},AbortController,setTimeout,clearTimeout,setInterval:()=>1,clearInterval(){}},
+    skins:{label:()=> '界关羽',choice:()=>[500201]},getSkills:()=>targets[300],
+    manager:()=>({}),getContext:()=>({account:'abc',scene,selfSeat:seat}),log(){},
+    client:{attach(s,fn){take=(target=id)=>fn({owner,gid:300,target});return ()=>{};},load:async f=>f}};
+  function open(){
+    const b=controller(config); b.attach();
+    return [b,b.editor(300,'500201','界关羽',data)];
+  }
+  for(const manualFirst of [true,false]){
+    prefs.clear();
+    const [b,e]=open(),t=e.options.find(o=>o.id===id);
+    if(!manualFirst)e.bindMatching();
+    e.toggle(line,file,t);
+    if(manualFirst)e.bindMatching();
+    b.detach();
+    const [restored]=open();await flush();
+    assert.deepEqual([take(),take(),take()],[file[0],file[0],file[0]],manualFirst?'manual first':'same name first');
+    restored.detach();
+  }
+  prefs.clear();
+  prefs.set('xcTenYearVoiceBindings.v1',JSON.stringify({[key]:legacy}));
+  const [b,e]=open();await flush();assert.equal(take(),file[0]);
+  failWrite=true;assert.throws(()=>e.setEnabled(false),/quota/);
+  assert.ok(e.current().enabled);assert.equal(take(),file[0]);failWrite=false;
+  e.setEnabled(false);assert.equal(e.current().manual[id].clips.length,1);
+  b.detach();
+  const [reload,disabled]=open();assert.equal(disabled.current().enabled,false);
+  disabled.setEnabled(true);disabled.toggle(line,file,disabled.options[0]);
+  assert.equal(disabled.configured(),false);reload.detach();
+  const [empty,clean]=open();assert.equal(clean.configured(),false);empty.detach();
+  assert.equal(prefs.get('xcTenYearVoiceBindings.v1'),JSON.stringify({[key]:legacy}));
+  prefs.delete('xcTenYearVoiceBindings.v2');
+  const stale=structuredClone(legacy);
+  stale.slots[id].clips[0].version='old';
+  prefs.set('xcTenYearVoiceBindings.v1',JSON.stringify({[key]:stale}));
+  const [expired,invalid]=open();
+  invalid.setAuto({sameName:true,randomTargets:[id]});
+  await flush();assert.equal(take(),undefined);
+  assert.equal(invalid.plans().get(id).invalid,1);
+  assert.equal(invalid.current().manual[id].clips[0].version,'old');
+  expired.detach();
+  if(process.argv.includes('--manual-only'))return;
+  prefs.clear();
+  let draw=0;
+  config.random=()=>draw;
+  const [runtime,editor]=open();
+  const [a,bLine]=data.lines.filter(l=>l.title==='武圣');
+  const first=a.clips[0][0],last=bLine.clips[0][0];
+  editor.bindMatching();await flush();
+  assert.deepEqual([take(),take(),take()],[first,last,first]);
+  assert.equal(take('hurt:878'),undefined);
+  const death=take('dead');assert.match(death,/Dead/);assert.equal(take('dead'),death);
+  draw=.999;
+  editor.setAuto({randomTargets:[id]});await flush();
+  assert.equal(take(),data.lines.filter(l=>l.title==='义绝').at(-1).clips[0][0]);
+  editor.toggle(a,a.clips[0],editor.options[0]);
+  editor.setAuto({randomTargets:[],sameName:true,randomUnmatched:true});await flush();
+  assert.deepEqual([take(),take()],[first,first]);
+  config.client.load=async f=>{if(f===first)throw Error('failed');return f;};
+  editor.setAuto({randomTargets:[id]});await flush();assert.equal(take(),undefined);
+  editor.toggle(line,file,editor.options[0]);await flush();assert.equal(take(),file[0]);
+  editor.clearManual(id);await flush();assert.match(take(),/YiJue/);
+  let finish;
+  config.client.load=f=>f===first?new Promise(r=>finish=r):Promise.resolve(f);
+  editor.setAuto({randomTargets:[]});await flush();
+  assert.equal(take(),last);
+  editor.toggle(line,file,editor.options[0]);await flush();finish(first);await flush();
+  assert.equal(take(),file[0]);
+  runtime.detach();
+  prefs.clear();
+  const baseSkills=targets[300];
+  const simulated=[baseSkills[0],{id:901,name:'无同名'}];
+  config.getSkills=()=>simulated;
+  const requests=[];
+  config.client.load=async f=>{requests.push(f);return f;};
+  const [fallback,edit]=open();
+  edit.setAuto({randomUnmatched:true});await flush();
+  assert.match(take(),/WuSheng/);
+  assert.match(take('skill:901'),/YiJue/);
+  assert.equal(take('skill:902'),undefined);
+  requests.length=0;
+  edit.setAuto({randomTargets:[id]});await flush();
+  assert.equal(requests.length,5);
+  assert.equal(new Set(requests).size,5);
+  fallback.detach();
+}
+function strategy(){
+  const skills=[{id:1,name:'Ａ'},{id:2,name:'X'},{id:3,name:'派生',derived:true}];
+  const memory=new Map();
+  const b=controller({window:{localStorage:{getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)}},getSkills:()=>skills,
+    skins:{label:()=> '普通'},getContext:()=>({account:1}),manager:()=>({})});
+  b.attach();
+  const row=(skill,title,files,form=0)=>({skill,title,form,clips:files.map(f=>[f])});
+  const data={version:'1',lines:[row(21,' A ',['a','b']),row(22,'C',['b','c','c','d']),
+    row(-1,'阵亡',['dead']),row(24,'变体',['form'],1),row(0,'未知',['unknown'])]};
+  const e=b.editor(1,'10','普通',data);
+  e.setAuto({sameName:true,randomUnmatched:true});
+  const pool=id=>e.plans().get(id).files;
+  assert.deepEqual(pool('skill:1'),['a','b']);
+  assert.deepEqual(pool('skill:2'),['c','d']);
+  assert.deepEqual(pool('skill:3'),[]);
+  assert.deepEqual(pool('hurt:1'),[]);
+  assert.deepEqual(pool('dead'),['dead']);
+  assert.deepEqual(b.editor(1,'10','界',data).plans().get('skill:1').files,[]);
+  e.setAuto({randomTargets:['skill:1']});
+  assert.deepEqual(pool('skill:1'),['a','b','c','d']);
+  e.toggle(data.lines[0],['a'],e.options[0]);
+  assert.deepEqual(pool('skill:1'),[]);
+  assert.deepEqual(pool('skill:2'),['c','d']);
+  e.clearManual('skill:1');
+  assert.deepEqual(pool('skill:1'),['a','b','c','d']);
+  b.detach();
+}
 async function run(){
+  strategy();
+  await regression();
+  if(process.argv.includes('--manual-only'))return;
   const log=[], cache=new Map(), plays=[], groups=new Map(), prefs=new Map(), timers=new Set();
   const primary={CardId:2},deputy={CardId:300};
   const context={scene:{},account:'abc'}, game={};
@@ -53,7 +179,7 @@ async function run(){
   const choices=new Map();
   const skins={label:id=>id===2?'关羽':'界关羽',choice:id=>choices.get(id)};
   const config={window,library,skins,client:clientFactory({window,log:t=>log.push(t)}),
-    getContext:()=>context,manager:()=>game,getSkills:id=>targets[id],log:t=>log.push(t)};
+    getContext:()=>context,manager:()=>game,getSkills:id=>targets[id],log:t=>log.push(t),random:()=>0};
   const bindings=controller(config);
   const data=await library.query('dynamic:700201','关羽');
   const variant=await library.query('500201','界关羽');
@@ -73,7 +199,7 @@ async function run(){
   assert.equal(second.bindMatching(),5);
   assert.equal(editor.match(data.lines[0]).id,'skill:33');
   assert.equal(second.match(variant.lines[0]).id,'skill:878');
-  assert.equal(second.current().slots['skill:685'],undefined);
+  assert.equal(second.current().manual['skill:685'],undefined);
   assert.equal(bindings.editor(2,'500201','界关羽',variant).bindMatching(),0);
   const hurt=editor.options.find(t=>t.id==='hurt:33');
   editor.toggle(data.lines[0],data.lines[0].clips[0],hurt);

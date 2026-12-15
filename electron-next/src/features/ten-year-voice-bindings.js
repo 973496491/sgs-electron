@@ -1,20 +1,34 @@
-// Explicit user bindings only, keyed by the actual OL character and worn source.
-module.exports = function createTenYearVoiceBindings({ window, library, skins, client, getContext, manager, getSkills, log }) {
-  const storageKey = 'xcTenYearVoiceBindings.v1';
+// Manual choices and automatic rules are independent per account, OL general and worn source.
+module.exports = function createTenYearVoiceBindings({ window, library, skins, client, getContext, manager, getSkills, log, random = Math.random }) {
+  const storageKey = 'xcTenYearVoiceBindings.v2';
   const account = ctx => String(ctx?.account || ctx?.selfClientID || '');
   const keyOf = (user, gid, skin) => JSON.stringify([user, Number(gid), skin]);
   const clipId = (line, file) => JSON.stringify([line.source,line.conf,line.skill,line.form,line.slot,file[0]]);
   const safe = fn => { try { return fn(); } catch (_) { return null; } };
   const labelFor = gid => skins.label(gid) || '武将 ' + gid;
-  let saved = {}, active = false, session, timer, unwatch;
-  const initial = safe(() => JSON.parse(window.localStorage.getItem(storageKey)));
-  if (initial && typeof initial === 'object' && !Array.isArray(initial)) {
-    for (const [key,profile] of Object.entries(initial)) {
-      if (profile?.slots && typeof profile.enabled === 'boolean' &&
-          Object.values(profile.slots).every(slot => Array.isArray(slot?.clips) &&
-            slot.clips.every(ref=>typeof ref?.clip === 'string' && typeof ref.label === 'string'))) saved[key] = profile;
-    }
+  const emptyAuto = () => ({sameName:false, randomUnmatched:false, randomTargets:[]});
+  const configured = ({manual,auto}) => Object.keys(manual).length > 0 ||
+    auto.sameName || auto.randomUnmatched || auto.randomTargets.length > 0;
+  let active = false, session, timer, unwatch;
+  function readProfiles() {
+    const raw = window.localStorage.getItem(storageKey);
+    const legacy = raw == null;
+    const data = JSON.parse(legacy ? (window.localStorage.getItem('xcTenYearVoiceBindings.v1') ?? '{}') : raw);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('配音配置损坏');
+    const entries = Object.entries(data).map(([key,profile]) => {
+      const manual = legacy ? profile.slots : profile.manual;
+      const auto = legacy ? emptyAuto() : profile.auto;
+      if (typeof profile.enabled !== 'boolean' || !manual || typeof manual !== 'object' || Array.isArray(manual) ||
+          !Object.values(manual).every(slot => typeof slot?.name === 'string' && Array.isArray(slot.clips) &&
+            slot.clips.every(ref => typeof ref?.clip === 'string' && typeof ref.label === 'string')) ||
+          typeof auto?.sameName !== 'boolean' || typeof auto.randomUnmatched !== 'boolean' ||
+          !Array.isArray(auto.randomTargets)) throw Error('配音配置损坏');
+      return [key,{enabled:profile.enabled,manual,auto}];
+    });
+    return Object.fromEntries(entries);
   }
+  // An empty v2 map is authoritative even after clearing the last migrated profile.
+  let saved = safe(readProfiles);
 
   function targets(gid) {
     const list = [];
@@ -27,73 +41,139 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     return [...list, {id:'dead', name:'阵亡', text:'阵亡'}];
   }
 
+  const nameKey = value => String(value || '').normalize('NFKC').trim();
+  function automaticTargets(options) {
+    const counts = new Map();
+    for (const o of options) {
+      if (!o.id.startsWith('skill:')) continue;
+      const name = nameKey(o.name);
+      counts.set(name,(counts.get(name) || 0) + 1);
+    }
+    return options.filter(o => o.id.startsWith('skill:') && !o.derived &&
+      nameKey(o.name) && counts.get(nameKey(o.name)) === 1);
+  }
+
+  // Reserve same-name audio before any manual overrides, including shared file aliases.
+  function plans(options, profile, result) {
+    const {manual,auto} = profile;
+    const eligible = new Set(automaticTargets(options));
+    const names = new Set(options.filter(o=>o.id.startsWith('skill:')).map(o=>nameKey(o.name)));
+    const all = new Set(), reserved = new Set(), death = new Set(), byName = new Map();
+    for (const line of result.lines) {
+      if (line.form) continue;
+      const name = nameKey(line.title);
+      if (line.skill === -1) {
+        for (const [file] of line.clips) death.add(file);
+      } else if (line.skill > 0 && name) {
+        if (!byName.has(name)) byName.set(name,new Set());
+        for (const [file] of line.clips) {
+          all.add(file);
+          byName.get(name).add(file);
+          if (names.has(name)) reserved.add(file);
+        }
+      }
+    }
+    const remaining = [...all].filter(file=>!reserved.has(file));
+    const entries = new Map();
+    for (const option of options) {
+      const {id,name} = option;
+      let mode = '', pool = [];
+      if (id === 'dead' && auto.sameName) {
+        mode = '阵亡'; pool = death;
+      } else if (eligible.has(option)) {
+        const same = byName.get(nameKey(name));
+        if (auto.randomTargets.includes(id)) {
+          mode = '指定随机'; pool = all;
+        } else if (auto.sameName && same?.size) {
+          mode = '同名'; pool = same;
+        } else if (auto.randomUnmatched && !same?.size) {
+          mode = '随机补位'; pool = remaining;
+        }
+      }
+      const binding = manual[id];
+      entries.set(id,{mode, files:binding ? [] : [...pool], binding, eligible:eligible.has(option)});
+    }
+    return entries;
+  }
+
+  function pick(sounds, history) {
+    const choices = sounds.length > 1 ? sounds.filter(sound=>sound !== history.last) : sounds;
+    const sound = choices[Math.floor(random() * choices.length)];
+    history.last = sound;
+    return sound;
+  }
+
   function editor(gid, skin, label, result) {
     const user = account(getContext()), key = keyOf(user,gid,skin);
     if (!user || !(Number(gid)>0)) return null;
     const options = targets(gid);
     const ref = (line,file) => ({ label, clip:clipId(line,file), version:result.version });
     function current() {
-      const profile = saved[key];
-      if (!profile) return {enabled:false,slots:{}};
-      const slots = {};
-      for (const option of options) {
-        const slot = profile.slots[option.id];
-        if (slot?.name !== option.name) continue;
-        const clips = slot.clips.filter(c => c.version === result.version);
-        if (clips.length) slots[option.id] = {name:slot.name,clips};
-      }
-      return {enabled:profile.enabled && !!Object.keys(slots).length,slots};
+      return saved?.[key] || {enabled:false,manual:{},auto:emptyAuto()};
     }
-    function save(slots,enabled) {
+    function save(profile) {
       if (!active || account(getContext()) !== user) throw Error('当前账号已变化');
-      const next = { ...saved };
-      if (Object.keys(slots).length) next[key] = { enabled, slots };
-      else delete next[key];
-      window.localStorage.setItem(storageKey, JSON.stringify(next));
-      saved = next;
+      const latest = readProfiles();
+      if (JSON.stringify(latest[key]) !== JSON.stringify(saved?.[key])) throw Error('配音设置已变更，请重新加载');
+      if (configured(profile)) latest[key] = profile;
+      else delete latest[key];
+      window.localStorage.setItem(storageKey, JSON.stringify(latest));
+      saved = latest;
       sync();
     }
     function match(line) {
       if (line.skill === -1) return options.find(o => o.id === 'dead');
-      const candidates = options.filter(o => o.id.startsWith('skill:') && o.name === line.title && !o.derived);
-      return candidates.length === 1 ? candidates[0] : null;
+      return automaticTargets(options).find(o => nameKey(o.name) === nameKey(line.title));
     }
     function allowed(line, target) {
       return target && (line.skill === -1) === (target.id === 'dead');
     }
     function bound(line,file,target) {
-      return current().slots[target?.id]?.clips?.some(c => c.clip === clipId(line,file) &&
+      return current().manual[target?.id]?.clips.some(c => c.clip === clipId(line,file) &&
         c.label === label && c.version === result.version);
     }
     function toggle(line,file,target) {
       if (!allowed(line,target)) throw Error('请选择相应的技能或阵亡');
-      const state = current(), slots = {...state.slots};
-      const old = slots[target.id]?.clips || [];
+      const state = current(), manual = {...state.manual};
+      const old = manual[target.id]?.clips || [];
       const remove = bound(line,file,target);
-      const clips = remove ? old.filter(c => c.clip !== clipId(line,file) || c.label !== label)
-        : [...old.filter(c => c.version === result.version), ref(line,file)];
-      if (clips.length) slots[target.id] = { name:target.name, clips };
-      else delete slots[target.id];
-      save(slots,remove ? state.enabled : true);
+      const clips = remove ? old.filter(c => c.clip !== clipId(line,file) || c.label !== label || c.version !== result.version)
+        : [...old, ref(line,file)];
+      if (clips.length) manual[target.id] = { name:target.name, clips };
+      else delete manual[target.id];
+      save({...state,manual,enabled:remove ? state.enabled : true});
+    }
+    function clearManual(id) {
+      const state = current(), manual = {...state.manual};
+      delete manual[id];
+      save({...state,manual});
+    }
+    function setAuto(change) {
+      const state = current();
+      const auto = {...state.auto, ...(!configured(state) && {sameName:true}), ...change};
+      save({...state,auto,enabled:configured(state) ? state.enabled : true});
     }
     function bindMatching() {
-      const existing = current().slots, slots = { ...existing };
-      let count = 0;
-      for (const line of result.lines) {
-        if (line.form || !line.clips.length || label !== labelFor(gid)) continue;
-        const target = match(line);
-        if (!target || existing[target.id]) continue;
-        const slot = slots[target.id] ||= {name:target.name, clips:[]};
-        slot.clips.push(ref(line,line.clips[0]));
-        count++;
-      }
-      if (count) save(slots,true);
+      if (label !== labelFor(gid) || current().auto.sameName) return 0;
+      const count = result.lines.filter(l => !l.form && l.clips.length && match(l)).length;
+      if (count) setAuto({sameName:true});
       return count;
     }
     return { options, name:labelFor(gid), current, match, allowed, bound, toggle, bindMatching,
+      clearManual, setAuto, configured:()=>configured(current()),
+      plans() {
+        const entries = plans(options,current(),label === labelFor(gid) ? result : {lines:[]});
+        for (const {id,name} of options) {
+          const entry = entries.get(id);
+          if (entry.binding) entry.invalid = entry.binding.clips.filter(ref =>
+            entry.binding.name !== name || ref.version !== result.version ||
+            (ref.label === label && !referencedFile(result,ref,id))).length;
+        }
+        return entries;
+      },
       worn: () => String(skins.choice(gid)?.[0]) === skin,
-      setEnabled: enabled => save(current().slots,enabled),
-      clear: () => save({},false) };
+      setEnabled: enabled => save({...current(),enabled}),
+      clear: () => save({manual:{},auto:emptyAuto(),enabled:false}) };
   }
 
   function live() {
@@ -110,7 +190,7 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
   function selected(user,gid) {
     const row = skins.choice(gid);
     if (!row) return;
-    const key = String(row[0]), config = saved[keyOf(user,gid,key)];
+    const key = String(row[0]), config = saved?.[keyOf(user,gid,key)];
     return config?.enabled ? {key,config} : null;
   }
   function stillCurrent(s) {
@@ -126,30 +206,58 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
       selected(s.user,item.gid)?.config !== item.config) return;
     const slot = item.ready.get(action.target);
     if (!slot?.sounds.length) return;
-    const sound = slot.sounds[slot.next++ % slot.sounds.length];
-    log('局内取音 ' + item.gid + ' ' + action.target + ' ' + item.key);
+    const sound = slot.manual ? slot.sounds[slot.next++ % slot.sounds.length]
+      : pick(slot.sounds,action.target === 'dead' ? slot : item);
+    log('局内取音 ' + item.gid + ' ' + action.target + ' ' + item.key + ' ' + slot.source);
     return sound;
+  }
+
+  function referencedFile(result,ref,id) {
+    if (result.version !== ref.version) return;
+    for (const line of result.lines) {
+      if ((line.skill === -1) !== (id === 'dead')) continue;
+      const file = line.clips.find(f=>clipId(line,f) === ref.clip);
+      if (file) return file[0];
+    }
   }
 
   async function prepare(s,item) {
     const options = targets(item.gid), queries = new Map();
-    for (const [id, binding] of Object.entries(item.config.slots)) {
-      if (!options.some(o => o.id === id && o.name === binding.name)) continue;
-      const slot = {sounds:[],next:0};
-      item.ready.set(id,slot);
-      for (const ref of binding.clips) {
-        if (!stillCurrent(s)) return;
-        if (!queries.has(ref.label)) queries.set(ref.label,library.query(item.key,ref.label));
-        const result = await queries.get(ref.label);
-        if (result.version !== ref.version || !stillCurrent(s)) continue;
-        const line = result.lines.find(l => (l.skill === -1) === (id === 'dead') && l.clips.some(f => clipId(l,f) === ref.clip));
-        const file = line?.clips.find(f => clipId(line,f) === ref.clip)?.[0];
-        if (!file) continue;
-        if (!s.files.has(file)) s.files.set(file,load(s,file));
-        const sound = await s.files.get(file);
-        if (sound && stillCurrent(s) && !slot.sounds.includes(sound)) slot.sounds.push(sound);
-      }
+    function query(label) {
+      if (!queries.has(label)) queries.set(label,library.query(item.key,label));
+      return queries.get(label);
     }
+    const {auto} = item.config;
+    const label = skins.label(item.gid);
+    const useAuto = auto.sameName || auto.randomUnmatched || auto.randomTargets.length;
+    const result = label && useAuto ? await query(label) : {lines:[]};
+    if (!stillCurrent(s)) return;
+    const entries = plans(options,item.config,result);
+    const jobs = [];
+    for (const {id,name} of options) {
+      const {mode,files,binding} = entries.get(id);
+      if (binding) {
+        if (binding.name !== name) continue;
+        for (const ref of binding.clips) {
+          const file = referencedFile(await query(ref.label),ref,id);
+          if (!stillCurrent(s)) return;
+          if (file && !files.includes(file)) files.push(file);
+        }
+      }
+      if (!files.length) continue;
+      const slot = {sounds:[],next:0,manual:!!binding,source:binding ? '手动' : mode};
+      item.ready.set(id,slot);
+      const loaded = [];
+      files.forEach((file,index) => {
+        if (!s.files.has(file)) s.files.set(file,load(s,file));
+        jobs.push(s.files.get(file).then(sound => {
+          if (!sound || !stillCurrent(s)) return;
+          loaded[index] = sound;
+          slot.sounds = loaded.filter(Boolean);
+        }));
+      });
+    }
+    await Promise.all(jobs);
     if (stillCurrent(s)) log('配音就绪 ' + item.gid + ' ' + [...item.ready.values()].filter(x=>x.sounds.length).length + ' 项');
   }
   async function load(s,file) {
@@ -190,7 +298,7 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     for (const item of items) prepare(s,item).catch(e=>{ if (session === s) log('绑定读取失败 ' + e.message); });
   }
   function sync() {
-    const enabled = active && Object.values(saved).some(row=>row.enabled);
+    const enabled = active && saved && Object.values(saved).some(row=>row.enabled);
     try { if (enabled) update(); else reset(); }
     catch (_) { reset(); }
     if (!session) {

@@ -32898,14 +32898,15 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     title: "十周年台词 / 一将成名皮肤配音（查词试听及局内绑定已接入）",
     verifiedAt: "2026-12-15",
     sourceFile: "../sgs-ol-toolbox/src/plugins/skins/yjcm-data.js",
-    searchKeywords: ["十周年台词", "sgs-ol-toolbox", "yjcm-skins", "DialogConf", "Dialog1", "Effect1", "SkillPath", "discoverYjcmVoices", "PlaySkillHurtSound", "PlayDeadSound", "playCustomQuickVoice", "GeneralSkillVol", "SoundSets"],
+    searchKeywords: ["十周年台词", "sgs-ol-toolbox", "yjcm-skins", "DialogConf", "Dialog1", "Effect1", "SkillPath", "discoverYjcmVoices", "PlaySkillHurtSound", "PlayDeadSound", "playCustomQuickVoice", "GeneralSkillVol", "SoundSets", "随机设置", "同名绑定", "手动优先", "unmatchedSkillClips", "bindMatching"],
     decodedIndexes: {
       "B": { "180": "cha_spell.sgs", "443": "GameSpells", "345": "spell", "219": "character.sgs", "494": "GameCharacters", "265": "character" },
       "_0x527b": { "260": "mainVol", "262": "audioUrl", "263": "min", "278": "SettingManager", "283": "class", "289": "SoundSets", "304": "mainClose", "322": "otherVol", "325": "otherClose" },
       "_0x3812": { "368": "Self", "459": "managerList", "613": "skillAutoSkipLv", "1274": "_events", "1451": "SettingManager", "1735": "LEVEL_CHANGE" }
     },
     chain: [
-      "绑定声音：第一 IIFE 的 B 对应 character.sgs / cha_spell.sgs。XC.initMap.voiceTargets → view.realGeneralID → xcTenYearVoiceBindings.v1。本人穿戴后，ten-year-voice-client 保留 GetSeatGeneralVoiceUrl 重选和 generalSkillSoundDelayDic 队列，最终 playSound 同步取预载音频，停用恢复原声。",
+      "绑定声音：第一 IIFE 的 B 对应 character.sgs / cha_spell.sgs。XC.initMap.voiceTargets → view.realGeneralID → xcTenYearVoiceBindings.v2。v2 缺失时保护 xcTenYearVoiceBindings.v1 的旧绑定。本人穿戴后，ten-year-voice-client 保留 GetSeatGeneralVoiceUrl 重选和 generalSkillSoundDelayDic 队列，最终 playSound 同步取预载音频，停用恢复原声。",
+      "随机设置与同名绑定：工具箱 createCrossVoice 用 unmatchedSkillClips 补位。本地 xcTenYearVoiceBindings.v2 分开 manual 与 auto。bindingControls → setAuto / toggle / clearManual → plans → prepare → resolve。手动优先，失效保留原声。指定随机 randomTargets、同名 sameName、未匹配随机 randomUnmatched 仅在无手动记录时选音。详见专项第 15 节。",
       "外部明文模块，无本仓库 decoder 索引。loadYjcmSkinData → buildVoices 合并 Effect1/2，未保留 Dialog1/2。原文按 ConfID 与句序关联，不能从文件路径唯一反查。",
       "外部 yjcmSkinVoices → playVoice 试听，或 createCrossVoice → bindSkinPresentation 按座位取音。本项目查词试听和绑定分开。native-skin-tabs.buildBar → xcTenYearVoiceButton → createTenYearVoice → ten-year-voice-library.query，当前页完整 label + __xcTenYearEntry 联合取词，避免普通与界版本串词。见 doc/十周年台词获取与迁移分析.md。",
       "playCustomQuickVoice 的局部 _0x3880e3 = _0x527b。快捷语音按 mainClose/otherClose 和 mainVol/otherVol 取值。桌面 OL 武将 GeneralSkillVol 使用 MainClose/GeneralClose 和 MainVol/GeneralVol。",

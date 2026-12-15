@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         三国杀打小抄
 // @namespace    https://xxxxxxxxxxxxxx/scripts/448004
-// @version      1.0.25
+// @version      1.1.0
 // @author       小麦 孤独尊
 // @description  打小抄支持网页版和微端，微端文件请加群 830137048
 // @icon         https://xxxxxxxxxxxx/bfs/new_dyn/17ec41a0ca79633b77399065ab80da3f2138912.png
@@ -27,7 +27,7 @@
   "use strict";
 
   // Synchronized from electron-next/version.json by npm run build:userscript.
-  const XIAOCHAO_VERSION = "1.0.25";
+  const XIAOCHAO_VERSION = "1.1.0";
 
   // Hand off once to the installed main-process module; navigation leaves no renderer callbacks behind.
   function bootstrapLocalReleaseUpdates() {
@@ -33997,7 +33997,7 @@
     _0x46e1d4 = C3rHCNrFDgLTzq();
   let _0x2cfc9b = null;
   const _0x378fb5 =
-      "1: 优化牌堆记录面板"
+      "1: 优化十周年皮肤设置;2: 新增十周年台词设置;3: 添加橘子妹拾昔,坚白标记"
         [_0x41a3d0(555)](/；/g, _0x41a3d0(526))
         [_0x41a3d0(555)](/;/g, _0x41a3d0(526));
   // Owns only the fallback dimensions, resize listener and polling lifecycle.
@@ -45132,22 +45132,36 @@
   // END GENERATED MODULE: ten-year-voice-client
   // BEGIN GENERATED MODULE: ten-year-voice-bindings
   // Source: src/features/ten-year-voice-bindings.js; run npm run build:userscript. Do not edit this block.
-  const createTenYearVoiceBindings = function createTenYearVoiceBindings({ window, library, skins, client, getContext, manager, getSkills, log }) {
-    const storageKey = 'xcTenYearVoiceBindings.v1';
+  const createTenYearVoiceBindings = function createTenYearVoiceBindings({ window, library, skins, client, getContext, manager, getSkills, log, random = Math.random }) {
+    const storageKey = 'xcTenYearVoiceBindings.v2';
     const account = ctx => String(ctx?.account || ctx?.selfClientID || '');
     const keyOf = (user, gid, skin) => JSON.stringify([user, Number(gid), skin]);
     const clipId = (line, file) => JSON.stringify([line.source,line.conf,line.skill,line.form,line.slot,file[0]]);
     const safe = fn => { try { return fn(); } catch (_) { return null; } };
     const labelFor = gid => skins.label(gid) || '武将 ' + gid;
-    let saved = {}, active = false, session, timer, unwatch;
-    const initial = safe(() => JSON.parse(window.localStorage.getItem(storageKey)));
-    if (initial && typeof initial === 'object' && !Array.isArray(initial)) {
-      for (const [key,profile] of Object.entries(initial)) {
-        if (profile?.slots && typeof profile.enabled === 'boolean' &&
-            Object.values(profile.slots).every(slot => Array.isArray(slot?.clips) &&
-              slot.clips.every(ref=>typeof ref?.clip === 'string' && typeof ref.label === 'string'))) saved[key] = profile;
-      }
+    const emptyAuto = () => ({sameName:false, randomUnmatched:false, randomTargets:[]});
+    const configured = ({manual,auto}) => Object.keys(manual).length > 0 ||
+      auto.sameName || auto.randomUnmatched || auto.randomTargets.length > 0;
+    let active = false, session, timer, unwatch;
+    function readProfiles() {
+      const raw = window.localStorage.getItem(storageKey);
+      const legacy = raw == null;
+      const data = JSON.parse(legacy ? (window.localStorage.getItem('xcTenYearVoiceBindings.v1') ?? '{}') : raw);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('配音配置损坏');
+      const entries = Object.entries(data).map(([key,profile]) => {
+        const manual = legacy ? profile.slots : profile.manual;
+        const auto = legacy ? emptyAuto() : profile.auto;
+        if (typeof profile.enabled !== 'boolean' || !manual || typeof manual !== 'object' || Array.isArray(manual) ||
+            !Object.values(manual).every(slot => typeof slot?.name === 'string' && Array.isArray(slot.clips) &&
+              slot.clips.every(ref => typeof ref?.clip === 'string' && typeof ref.label === 'string')) ||
+            typeof auto?.sameName !== 'boolean' || typeof auto.randomUnmatched !== 'boolean' ||
+            !Array.isArray(auto.randomTargets)) throw Error('配音配置损坏');
+        return [key,{enabled:profile.enabled,manual,auto}];
+      });
+      return Object.fromEntries(entries);
     }
+    // An empty v2 map is authoritative even after clearing the last migrated profile.
+    let saved = safe(readProfiles);
 
     function targets(gid) {
       const list = [];
@@ -45160,73 +45174,139 @@
       return [...list, {id:'dead', name:'阵亡', text:'阵亡'}];
     }
 
+    const nameKey = value => String(value || '').normalize('NFKC').trim();
+    function automaticTargets(options) {
+      const counts = new Map();
+      for (const o of options) {
+        if (!o.id.startsWith('skill:')) continue;
+        const name = nameKey(o.name);
+        counts.set(name,(counts.get(name) || 0) + 1);
+      }
+      return options.filter(o => o.id.startsWith('skill:') && !o.derived &&
+        nameKey(o.name) && counts.get(nameKey(o.name)) === 1);
+    }
+
+    // Reserve same-name audio before any manual overrides, including shared file aliases.
+    function plans(options, profile, result) {
+      const {manual,auto} = profile;
+      const eligible = new Set(automaticTargets(options));
+      const names = new Set(options.filter(o=>o.id.startsWith('skill:')).map(o=>nameKey(o.name)));
+      const all = new Set(), reserved = new Set(), death = new Set(), byName = new Map();
+      for (const line of result.lines) {
+        if (line.form) continue;
+        const name = nameKey(line.title);
+        if (line.skill === -1) {
+          for (const [file] of line.clips) death.add(file);
+        } else if (line.skill > 0 && name) {
+          if (!byName.has(name)) byName.set(name,new Set());
+          for (const [file] of line.clips) {
+            all.add(file);
+            byName.get(name).add(file);
+            if (names.has(name)) reserved.add(file);
+          }
+        }
+      }
+      const remaining = [...all].filter(file=>!reserved.has(file));
+      const entries = new Map();
+      for (const option of options) {
+        const {id,name} = option;
+        let mode = '', pool = [];
+        if (id === 'dead' && auto.sameName) {
+          mode = '阵亡'; pool = death;
+        } else if (eligible.has(option)) {
+          const same = byName.get(nameKey(name));
+          if (auto.randomTargets.includes(id)) {
+            mode = '指定随机'; pool = all;
+          } else if (auto.sameName && same?.size) {
+            mode = '同名'; pool = same;
+          } else if (auto.randomUnmatched && !same?.size) {
+            mode = '随机补位'; pool = remaining;
+          }
+        }
+        const binding = manual[id];
+        entries.set(id,{mode, files:binding ? [] : [...pool], binding, eligible:eligible.has(option)});
+      }
+      return entries;
+    }
+
+    function pick(sounds, history) {
+      const choices = sounds.length > 1 ? sounds.filter(sound=>sound !== history.last) : sounds;
+      const sound = choices[Math.floor(random() * choices.length)];
+      history.last = sound;
+      return sound;
+    }
+
     function editor(gid, skin, label, result) {
       const user = account(getContext()), key = keyOf(user,gid,skin);
       if (!user || !(Number(gid)>0)) return null;
       const options = targets(gid);
       const ref = (line,file) => ({ label, clip:clipId(line,file), version:result.version });
       function current() {
-        const profile = saved[key];
-        if (!profile) return {enabled:false,slots:{}};
-        const slots = {};
-        for (const option of options) {
-          const slot = profile.slots[option.id];
-          if (slot?.name !== option.name) continue;
-          const clips = slot.clips.filter(c => c.version === result.version);
-          if (clips.length) slots[option.id] = {name:slot.name,clips};
-        }
-        return {enabled:profile.enabled && !!Object.keys(slots).length,slots};
+        return saved?.[key] || {enabled:false,manual:{},auto:emptyAuto()};
       }
-      function save(slots,enabled) {
+      function save(profile) {
         if (!active || account(getContext()) !== user) throw Error('当前账号已变化');
-        const next = { ...saved };
-        if (Object.keys(slots).length) next[key] = { enabled, slots };
-        else delete next[key];
-        window.localStorage.setItem(storageKey, JSON.stringify(next));
-        saved = next;
+        const latest = readProfiles();
+        if (JSON.stringify(latest[key]) !== JSON.stringify(saved?.[key])) throw Error('配音设置已变更，请重新加载');
+        if (configured(profile)) latest[key] = profile;
+        else delete latest[key];
+        window.localStorage.setItem(storageKey, JSON.stringify(latest));
+        saved = latest;
         sync();
       }
       function match(line) {
         if (line.skill === -1) return options.find(o => o.id === 'dead');
-        const candidates = options.filter(o => o.id.startsWith('skill:') && o.name === line.title && !o.derived);
-        return candidates.length === 1 ? candidates[0] : null;
+        return automaticTargets(options).find(o => nameKey(o.name) === nameKey(line.title));
       }
       function allowed(line, target) {
         return target && (line.skill === -1) === (target.id === 'dead');
       }
       function bound(line,file,target) {
-        return current().slots[target?.id]?.clips?.some(c => c.clip === clipId(line,file) &&
+        return current().manual[target?.id]?.clips.some(c => c.clip === clipId(line,file) &&
           c.label === label && c.version === result.version);
       }
       function toggle(line,file,target) {
         if (!allowed(line,target)) throw Error('请选择相应的技能或阵亡');
-        const state = current(), slots = {...state.slots};
-        const old = slots[target.id]?.clips || [];
+        const state = current(), manual = {...state.manual};
+        const old = manual[target.id]?.clips || [];
         const remove = bound(line,file,target);
-        const clips = remove ? old.filter(c => c.clip !== clipId(line,file) || c.label !== label)
-          : [...old.filter(c => c.version === result.version), ref(line,file)];
-        if (clips.length) slots[target.id] = { name:target.name, clips };
-        else delete slots[target.id];
-        save(slots,remove ? state.enabled : true);
+        const clips = remove ? old.filter(c => c.clip !== clipId(line,file) || c.label !== label || c.version !== result.version)
+          : [...old, ref(line,file)];
+        if (clips.length) manual[target.id] = { name:target.name, clips };
+        else delete manual[target.id];
+        save({...state,manual,enabled:remove ? state.enabled : true});
+      }
+      function clearManual(id) {
+        const state = current(), manual = {...state.manual};
+        delete manual[id];
+        save({...state,manual});
+      }
+      function setAuto(change) {
+        const state = current();
+        const auto = {...state.auto, ...(!configured(state) && {sameName:true}), ...change};
+        save({...state,auto,enabled:configured(state) ? state.enabled : true});
       }
       function bindMatching() {
-        const existing = current().slots, slots = { ...existing };
-        let count = 0;
-        for (const line of result.lines) {
-          if (line.form || !line.clips.length || label !== labelFor(gid)) continue;
-          const target = match(line);
-          if (!target || existing[target.id]) continue;
-          const slot = slots[target.id] ||= {name:target.name, clips:[]};
-          slot.clips.push(ref(line,line.clips[0]));
-          count++;
-        }
-        if (count) save(slots,true);
+        if (label !== labelFor(gid) || current().auto.sameName) return 0;
+        const count = result.lines.filter(l => !l.form && l.clips.length && match(l)).length;
+        if (count) setAuto({sameName:true});
         return count;
       }
       return { options, name:labelFor(gid), current, match, allowed, bound, toggle, bindMatching,
+        clearManual, setAuto, configured:()=>configured(current()),
+        plans() {
+          const entries = plans(options,current(),label === labelFor(gid) ? result : {lines:[]});
+          for (const {id,name} of options) {
+            const entry = entries.get(id);
+            if (entry.binding) entry.invalid = entry.binding.clips.filter(ref =>
+              entry.binding.name !== name || ref.version !== result.version ||
+              (ref.label === label && !referencedFile(result,ref,id))).length;
+          }
+          return entries;
+        },
         worn: () => String(skins.choice(gid)?.[0]) === skin,
-        setEnabled: enabled => save(current().slots,enabled),
-        clear: () => save({},false) };
+        setEnabled: enabled => save({...current(),enabled}),
+        clear: () => save({manual:{},auto:emptyAuto(),enabled:false}) };
     }
 
     function live() {
@@ -45243,7 +45323,7 @@
     function selected(user,gid) {
       const row = skins.choice(gid);
       if (!row) return;
-      const key = String(row[0]), config = saved[keyOf(user,gid,key)];
+      const key = String(row[0]), config = saved?.[keyOf(user,gid,key)];
       return config?.enabled ? {key,config} : null;
     }
     function stillCurrent(s) {
@@ -45259,30 +45339,58 @@
         selected(s.user,item.gid)?.config !== item.config) return;
       const slot = item.ready.get(action.target);
       if (!slot?.sounds.length) return;
-      const sound = slot.sounds[slot.next++ % slot.sounds.length];
-      log('局内取音 ' + item.gid + ' ' + action.target + ' ' + item.key);
+      const sound = slot.manual ? slot.sounds[slot.next++ % slot.sounds.length]
+        : pick(slot.sounds,action.target === 'dead' ? slot : item);
+      log('局内取音 ' + item.gid + ' ' + action.target + ' ' + item.key + ' ' + slot.source);
       return sound;
+    }
+
+    function referencedFile(result,ref,id) {
+      if (result.version !== ref.version) return;
+      for (const line of result.lines) {
+        if ((line.skill === -1) !== (id === 'dead')) continue;
+        const file = line.clips.find(f=>clipId(line,f) === ref.clip);
+        if (file) return file[0];
+      }
     }
 
     async function prepare(s,item) {
       const options = targets(item.gid), queries = new Map();
-      for (const [id, binding] of Object.entries(item.config.slots)) {
-        if (!options.some(o => o.id === id && o.name === binding.name)) continue;
-        const slot = {sounds:[],next:0};
-        item.ready.set(id,slot);
-        for (const ref of binding.clips) {
-          if (!stillCurrent(s)) return;
-          if (!queries.has(ref.label)) queries.set(ref.label,library.query(item.key,ref.label));
-          const result = await queries.get(ref.label);
-          if (result.version !== ref.version || !stillCurrent(s)) continue;
-          const line = result.lines.find(l => (l.skill === -1) === (id === 'dead') && l.clips.some(f => clipId(l,f) === ref.clip));
-          const file = line?.clips.find(f => clipId(line,f) === ref.clip)?.[0];
-          if (!file) continue;
-          if (!s.files.has(file)) s.files.set(file,load(s,file));
-          const sound = await s.files.get(file);
-          if (sound && stillCurrent(s) && !slot.sounds.includes(sound)) slot.sounds.push(sound);
-        }
+      function query(label) {
+        if (!queries.has(label)) queries.set(label,library.query(item.key,label));
+        return queries.get(label);
       }
+      const {auto} = item.config;
+      const label = skins.label(item.gid);
+      const useAuto = auto.sameName || auto.randomUnmatched || auto.randomTargets.length;
+      const result = label && useAuto ? await query(label) : {lines:[]};
+      if (!stillCurrent(s)) return;
+      const entries = plans(options,item.config,result);
+      const jobs = [];
+      for (const {id,name} of options) {
+        const {mode,files,binding} = entries.get(id);
+        if (binding) {
+          if (binding.name !== name) continue;
+          for (const ref of binding.clips) {
+            const file = referencedFile(await query(ref.label),ref,id);
+            if (!stillCurrent(s)) return;
+            if (file && !files.includes(file)) files.push(file);
+          }
+        }
+        if (!files.length) continue;
+        const slot = {sounds:[],next:0,manual:!!binding,source:binding ? '手动' : mode};
+        item.ready.set(id,slot);
+        const loaded = [];
+        files.forEach((file,index) => {
+          if (!s.files.has(file)) s.files.set(file,load(s,file));
+          jobs.push(s.files.get(file).then(sound => {
+            if (!sound || !stillCurrent(s)) return;
+            loaded[index] = sound;
+            slot.sounds = loaded.filter(Boolean);
+          }));
+        });
+      }
+      await Promise.all(jobs);
       if (stillCurrent(s)) log('配音就绪 ' + item.gid + ' ' + [...item.ready.values()].filter(x=>x.sounds.length).length + ' 项');
     }
     async function load(s,file) {
@@ -45323,7 +45431,7 @@
       for (const item of items) prepare(s,item).catch(e=>{ if (session === s) log('绑定读取失败 ' + e.message); });
     }
     function sync() {
-      const enabled = active && Object.values(saved).some(row=>row.enabled);
+      const enabled = active && saved && Object.values(saved).some(row=>row.enabled);
       try { if (enabled) update(); else reset(); }
       catch (_) { reset(); }
       if (!session) {
@@ -45366,8 +45474,10 @@
       h3{margin:13px 0 4px;color:#f2c37b;font-size:14px}p{margin:8px 0;color:#d9c19e}
       .line{padding:9px 0;border-bottom:1px solid #f6da9c24;flex-wrap:wrap}.line span{flex:1;min-width:90px;overflow-wrap:anywhere;white-space:pre-wrap}.line button{flex:none;min-width:58px}
       small{color:#d1b482;font-size:12px}footer{padding-top:10px;font-size:13px;color:#e7cda0}footer span{flex:1}
-      .bindings{font-size:13px;padding-top:6px}.bindings select{margin:6px 0}
-      .bindings button,.bind{padding:4px 8px;font-size:13px}.bindings button{margin-right:6px}
+      .bindings{font-size:13px;padding-top:6px;overflow:auto;flex-shrink:0;max-height:38vh}.bindings select{margin:6px 0}
+      .bindings button,.bind{padding:4px 8px;font-size:13px}
+      .bindings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 6px}
+      .bindings select,.bindings small{grid-column:1/-1}.bindings:empty{display:none}
       .bindings small{display:block;margin-top:5px;max-height:44px;overflow:auto}
       .line .bind{min-width:48px;border-color:#836946}
       @media(max-height:520px){main{padding:8px 12px;max-height:98vh}select{margin-top:5px}.bindings small{max-height:22px}}
@@ -45550,18 +45660,44 @@
         add(target,'option',editor.name + ' · 按同名技能或阵亡绑定').value = '';
         for (const option of editor.options) add(target,'option','绑定到 ' + editor.name + ' · ' + option.text).value = option.id;
         const match = add(controls,'button','绑定同名与阵亡');
+        const fill = add(controls,'button','未匹配随机');
+        fill.title = '没有同名配音时，从未被同名技能预留的台词中抽取';
+        const random = add(controls,'button','指定随机');
+        random.title = '先选普通技能，再从当前版本全部基础技能配音中随机取句';
+        const clear = add(controls,'button','解除手动');
         const toggle = add(controls,'button');
         const reset = add(controls,'button','恢复原声');
+        reset.title = '清除此武将当前皮肤的全部手动绑定和自动设置';
         const summary = add(controls,'small');
         const buttons = [];
+        const option = () => editor.options.find(o=>o.id === target.value);
         function update() {
-          const {slots,enabled} = editor.current();
-          const names = Object.keys(slots).map(k => (editor.options.find(o=>o.id===k)?.text || '失效项') + ' ×' + slots[k].clips.length);
-          toggle.disabled = reset.disabled = !names.length;
+          const {manual,auto,enabled} = editor.current();
+          const plans = editor.plans(), selected = option();
+          const samePage = label === editor.name;
+          const describe = o => {
+            const {binding,mode,files,invalid} = plans.get(o.id);
+            if (binding) return o.text + ' 手动 ×' + binding.clips.length +
+              (invalid ? '（失效 ' + invalid + '）' : '') + (mode ? '（覆盖' + mode + '）' : '');
+            if (!samePage) return o.text + ' · 自动设置请到' + editor.name + '页查看';
+            return o.text + (files.length ? (o.id === 'dead' ? '' : ' ' + mode) + ' ×' + files.length : ' 原声');
+          };
+          toggle.disabled = reset.disabled = !editor.configured();
           toggle.textContent = enabled ? '停用配音' : '启用配音';
-          match.disabled = label !== editor.name;
+          match.disabled = fill.disabled = !samePage;
+          match.textContent = auto.sameName ? '取消同名与阵亡' : '绑定同名与阵亡';
+          match.setAttribute('aria-pressed',String(auto.sameName));
+          fill.setAttribute('aria-pressed',String(auto.randomUnmatched));
+          random.disabled = !samePage || !plans.get(target.value)?.eligible;
+          random.setAttribute('aria-pressed',String(auto.randomTargets.includes(target.value)));
+          clear.disabled = !manual[target.value];
+          const names = selected ? [describe(selected)] : editor.options.filter(o=>{
+            const p = plans.get(o.id);
+            return p.binding || (samePage && p.mode);
+          }).map(describe);
           summary.textContent = (editor.worn() ? '当前皮肤' : '穿戴此皮肤后生效') + ' · ' +
-            (names.length ? (enabled ? '已启用 ' : '已停用 ') + names.join('、') : '未绑定。可指定技能或伤害，多句轮播');
+            (editor.configured() ? (enabled ? '已启用' : '已停用') : '未绑定') + ' · ' +
+            (names.join('、') || (samePage ? '选择普通技能可指定随机，逐句手动绑定优先' : '自动设置请到' + editor.name + '页查看'));
           for (const entry of buttons) {
             const {line,file,button} = entry;
             const selected = target.value ? editor.options.find(o=>o.id===target.value) : editor.match(line);
@@ -45584,7 +45720,10 @@
             message.textContent = '绑定未保存，请检查账号及本地存储';
           }
         }
-        target.onchange = update;
+        target.onchange = () => {
+          update();
+          if (!current) message.textContent = option() ? '手动绑定优先 · ' + option().text : '按同名技能或阵亡手动绑定';
+        };
         toggle.onclick = () => edit(() => {
           const enable = !editor.current().enabled;
           editor.setEnabled(enable);
@@ -45592,8 +45731,27 @@
         });
         reset.onclick = () => edit(() => { editor.clear(); return '本武将此皮肤的绑定已清除'; });
         match.onclick = () => edit(() => {
-          const count = editor.bindMatching();
-          return count ? '已新增 ' + count + ' 句，保留原有绑定' : '没有可新增的同名配音';
+          const sameName = !editor.current().auto.sameName;
+          if (sameName) {
+            if (!editor.bindMatching()) return '此页没有可自动匹配的同名或阵亡配音';
+          } else editor.setAuto({sameName});
+          return (sameName ? '开启' : '关闭') + '同名与阵亡，保留手动绑定';
+        });
+        fill.onclick = () => edit(() => {
+          const randomUnmatched = !editor.current().auto.randomUnmatched;
+          editor.setAuto({randomUnmatched});
+          return (randomUnmatched ? '开启' : '关闭') + '未匹配随机，保留手动绑定';
+        });
+        random.onclick = () => edit(() => {
+          const id = target.value, state = editor.current();
+          const ids = new Set(state.auto.randomTargets);
+          if (!ids.delete(id)) ids.add(id);
+          editor.setAuto({randomTargets:[...ids]});
+          return (ids.has(id) ? '开启' : '关闭') + '指定随机' + (state.manual[id] ? '，仍按手动绑定播放' : '');
+        });
+        clear.onclick = () => edit(() => {
+          editor.clearManual(target.value);
+          return '已解除该目标的全部手动绑定，沿用自动设置';
         });
         return {
           update,
@@ -45604,7 +45762,7 @@
             button.onclick = () => edit(() => {
               const to = entry.selected, remove = editor.bound(line,file,to);
               editor.toggle(line,file,to);
-              return (remove ? '已解绑 · ' : '已绑定并启用 · ') + to.text;
+              return (remove ? '已解绑 · ' : '手动绑定优先 · ') + to.text;
             });
           }
         };

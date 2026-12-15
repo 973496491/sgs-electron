@@ -14,8 +14,10 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
     h3{margin:13px 0 4px;color:#f2c37b;font-size:14px}p{margin:8px 0;color:#d9c19e}
     .line{padding:9px 0;border-bottom:1px solid #f6da9c24;flex-wrap:wrap}.line span{flex:1;min-width:90px;overflow-wrap:anywhere;white-space:pre-wrap}.line button{flex:none;min-width:58px}
     small{color:#d1b482;font-size:12px}footer{padding-top:10px;font-size:13px;color:#e7cda0}footer span{flex:1}
-    .bindings{font-size:13px;padding-top:6px}.bindings select{margin:6px 0}
-    .bindings button,.bind{padding:4px 8px;font-size:13px}.bindings button{margin-right:6px}
+    .bindings{font-size:13px;padding-top:6px;overflow:auto;flex-shrink:0;max-height:38vh}.bindings select{margin:6px 0}
+    .bindings button,.bind{padding:4px 8px;font-size:13px}
+    .bindings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 6px}
+    .bindings select,.bindings small{grid-column:1/-1}.bindings:empty{display:none}
     .bindings small{display:block;margin-top:5px;max-height:44px;overflow:auto}
     .line .bind{min-width:48px;border-color:#836946}
     @media(max-height:520px){main{padding:8px 12px;max-height:98vh}select{margin-top:5px}.bindings small{max-height:22px}}
@@ -198,18 +200,44 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
       add(target,'option',editor.name + ' · 按同名技能或阵亡绑定').value = '';
       for (const option of editor.options) add(target,'option','绑定到 ' + editor.name + ' · ' + option.text).value = option.id;
       const match = add(controls,'button','绑定同名与阵亡');
+      const fill = add(controls,'button','未匹配随机');
+      fill.title = '没有同名配音时，从未被同名技能预留的台词中抽取';
+      const random = add(controls,'button','指定随机');
+      random.title = '先选普通技能，再从当前版本全部基础技能配音中随机取句';
+      const clear = add(controls,'button','解除手动');
       const toggle = add(controls,'button');
       const reset = add(controls,'button','恢复原声');
+      reset.title = '清除此武将当前皮肤的全部手动绑定和自动设置';
       const summary = add(controls,'small');
       const buttons = [];
+      const option = () => editor.options.find(o=>o.id === target.value);
       function update() {
-        const {slots,enabled} = editor.current();
-        const names = Object.keys(slots).map(k => (editor.options.find(o=>o.id===k)?.text || '失效项') + ' ×' + slots[k].clips.length);
-        toggle.disabled = reset.disabled = !names.length;
+        const {manual,auto,enabled} = editor.current();
+        const plans = editor.plans(), selected = option();
+        const samePage = label === editor.name;
+        const describe = o => {
+          const {binding,mode,files,invalid} = plans.get(o.id);
+          if (binding) return o.text + ' 手动 ×' + binding.clips.length +
+            (invalid ? '（失效 ' + invalid + '）' : '') + (mode ? '（覆盖' + mode + '）' : '');
+          if (!samePage) return o.text + ' · 自动设置请到' + editor.name + '页查看';
+          return o.text + (files.length ? (o.id === 'dead' ? '' : ' ' + mode) + ' ×' + files.length : ' 原声');
+        };
+        toggle.disabled = reset.disabled = !editor.configured();
         toggle.textContent = enabled ? '停用配音' : '启用配音';
-        match.disabled = label !== editor.name;
+        match.disabled = fill.disabled = !samePage;
+        match.textContent = auto.sameName ? '取消同名与阵亡' : '绑定同名与阵亡';
+        match.setAttribute('aria-pressed',String(auto.sameName));
+        fill.setAttribute('aria-pressed',String(auto.randomUnmatched));
+        random.disabled = !samePage || !plans.get(target.value)?.eligible;
+        random.setAttribute('aria-pressed',String(auto.randomTargets.includes(target.value)));
+        clear.disabled = !manual[target.value];
+        const names = selected ? [describe(selected)] : editor.options.filter(o=>{
+          const p = plans.get(o.id);
+          return p.binding || (samePage && p.mode);
+        }).map(describe);
         summary.textContent = (editor.worn() ? '当前皮肤' : '穿戴此皮肤后生效') + ' · ' +
-          (names.length ? (enabled ? '已启用 ' : '已停用 ') + names.join('、') : '未绑定。可指定技能或伤害，多句轮播');
+          (editor.configured() ? (enabled ? '已启用' : '已停用') : '未绑定') + ' · ' +
+          (names.join('、') || (samePage ? '选择普通技能可指定随机，逐句手动绑定优先' : '自动设置请到' + editor.name + '页查看'));
         for (const entry of buttons) {
           const {line,file,button} = entry;
           const selected = target.value ? editor.options.find(o=>o.id===target.value) : editor.match(line);
@@ -232,7 +260,10 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
           message.textContent = '绑定未保存，请检查账号及本地存储';
         }
       }
-      target.onchange = update;
+      target.onchange = () => {
+        update();
+        if (!current) message.textContent = option() ? '手动绑定优先 · ' + option().text : '按同名技能或阵亡手动绑定';
+      };
       toggle.onclick = () => edit(() => {
         const enable = !editor.current().enabled;
         editor.setEnabled(enable);
@@ -240,8 +271,27 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
       });
       reset.onclick = () => edit(() => { editor.clear(); return '本武将此皮肤的绑定已清除'; });
       match.onclick = () => edit(() => {
-        const count = editor.bindMatching();
-        return count ? '已新增 ' + count + ' 句，保留原有绑定' : '没有可新增的同名配音';
+        const sameName = !editor.current().auto.sameName;
+        if (sameName) {
+          if (!editor.bindMatching()) return '此页没有可自动匹配的同名或阵亡配音';
+        } else editor.setAuto({sameName});
+        return (sameName ? '开启' : '关闭') + '同名与阵亡，保留手动绑定';
+      });
+      fill.onclick = () => edit(() => {
+        const randomUnmatched = !editor.current().auto.randomUnmatched;
+        editor.setAuto({randomUnmatched});
+        return (randomUnmatched ? '开启' : '关闭') + '未匹配随机，保留手动绑定';
+      });
+      random.onclick = () => edit(() => {
+        const id = target.value, state = editor.current();
+        const ids = new Set(state.auto.randomTargets);
+        if (!ids.delete(id)) ids.add(id);
+        editor.setAuto({randomTargets:[...ids]});
+        return (ids.has(id) ? '开启' : '关闭') + '指定随机' + (state.manual[id] ? '，仍按手动绑定播放' : '');
+      });
+      clear.onclick = () => edit(() => {
+        editor.clearManual(target.value);
+        return '已解除该目标的全部手动绑定，沿用自动设置';
       });
       return {
         update,
@@ -252,7 +302,7 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
           button.onclick = () => edit(() => {
             const to = entry.selected, remove = editor.bound(line,file,to);
             editor.toggle(line,file,to);
-            return (remove ? '已解绑 · ' : '已绑定并启用 · ') + to.text;
+            return (remove ? '已解绑 · ' : '手动绑定优先 · ') + to.text;
           });
         }
       };
