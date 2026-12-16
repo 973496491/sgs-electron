@@ -110,7 +110,7 @@ function fixture() {
   context.createSelectionRatingsClient=()=>({});
   context.createSelectionRatings=()=>({start(){},dispose(){},status:()=>'disabled',setEnabled(){},isEnabled:()=>false});
   // Exercise the assembled plugin's controls with a minimal DOM. Browser tests cover the host container.
-  vm.runInContext(slice('  // BEGIN GENERATED MODULE: external-plugins','  // BEGIN GENERATED MODULE: xushao-client')
+  vm.runInContext(slice('  // BEGIN GENERATED MODULE: external-plugins','  // BEGIN GENERATED MODULE: peixiu-client')
     .replace('owner = bound = api;', 'owner = bound = api; globalThis.activeClaims = api;') +
     '\nglobalThis.api = {...autoTasks,dispose(){builtinPlugins.dispose();autoTasks.dispose();}};',context);
   vm.runInContext('Object.assign(laya, {' + slice('    task(enabled, source = "TASK_VIP") {', '  };\n  // 统一领取') + '});',context);

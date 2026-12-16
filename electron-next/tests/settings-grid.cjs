@@ -8,7 +8,7 @@ const strings=vm.runInNewContext(source.slice(source.indexOf('[',p),e+5));
 const a='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/',b='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const decode=t=>Buffer.from([...t].map(c=>a.includes(c)?b[a.indexOf(c)]:c).join(''),'base64').toString('utf8');
 const template=strings.filter(t=>t.length>3000).map(decode).find(t=>t.includes('id="wallpaperContainer"'));
-const factories=['hand-cards','top-marquee','deck-visibility','xushao-assist','ten-year-native'].map((name,i)=>'const '+['createHand','createMarquee','createDeck','createXuShao','createTenYear'][i]+'='+require('../src/features/'+name+'.js').toString()+';').join('\n');
+const factories=['hand-cards','top-marquee','deck-visibility','ten-year-native'].map((name,i)=>'const '+['createHand','createMarquee','createDeck','createTenYear'][i]+'='+require('../src/features/'+name+'.js').toString()+';').join('\n');
 const helpers=slice('  function findSwitchContainer(', '  function setLocalSkinSwitchState(')+slice('  function layoutClonedSwitchButton(', '  function setDebugSwitchState(')+slice('  function insertDebugButton(', '  // Hand-card main-panel host.');
 const layout=slice('  const settingsLayout = (() => {','  // 仅拥有秒杀区域')+slice('  const secKillPanel = (() => {','  function addFrame() {')+slice('  function _0x3f649d(', '  const _0x1b7acc =');
 const owners=slice('  const quanYuDisplay =','  function _0x43fd79({')+slice('  // 皮肤屏蔽按钮：','  window.__xcInstallSkinEffectButton =');
@@ -68,7 +68,6 @@ async function browserChecks() {
   const hand=createHand({window,document,storage,client:{getContainer:()=>null,getScene:()=>null,getSelectionContext:()=>null,isEnabled:()=>true,sort:()=>true}});
   const marquee=createMarquee({window,document,storage,getLaya:()=>null,getTimer:()=>null});
   const deck=createDeck({window,document,storage,placeControl:settingsLayout.place,readCards:()=>[],readDiscardCards:()=>[],renderKnownCard:()=>document.createElement('span')});
-  const xushao=createXuShao({window,document,storage,placeControl:settingsLayout.place,refreshLayout:()=>{},client:{read:()=>null,clearEggs(){},clearHighlights(){}}});
   let mainPanelRequests=0;
   window.__xcInstallHandSortPanelButton=()=>{mainPanelRequests++;hand.start();hand.attachMainPanel(host);hand.mount();};
   function mount(){
@@ -76,10 +75,9 @@ async function browserChecks() {
     waitForCardBackSwitch(0);
     marquee.start();marquee.attachMainPanel(host);installSkinEffectButton();
     deck.start();deck.mountControls();quanYuDisplay.mountControls();_0x3f649d();
-    xushao.start();xushao.mount();
     window[popupTable[554]]=window.innerWidth;_0x47344d();
   }
-  function cleanup(){tenYear.unmountSettings();hand.dispose();marquee.dispose();deck.dispose();xushao.dispose();quanYuDisplay.cleanupControls();cleanupSkinEffectButton();secKillPanel.dispose();}
+  function cleanup(){tenYear.unmountSettings();hand.dispose();marquee.dispose();deck.dispose();quanYuDisplay.cleanupControls();cleanupSkinEffectButton();secKillPanel.dispose();}
   const ordered=grid=>Array.from(grid.children).filter(n=>n.querySelector('input')&&getComputedStyle(n).display!=='none').sort((x,y)=>+getComputedStyle(x).order-+getComputedStyle(y).order);
   function assertGrid(grid){
     assert(getComputedStyle(grid).display==='grid','grid display');
@@ -147,6 +145,10 @@ async function browserChecks() {
     assert(grid.querySelectorAll('input').length===1&&grid.querySelector('input')===debug,'only live debug control');
     assert(mainPanelRequests===1&&document.getElementById('handSortPanelSwitch'),'startup continues to hand-panel mount');
     assert(!document.getElementById('xcTenYearSkinsButton')&&!document.getElementById('xcTenYearSkinPanel'),'retired controls absent');
+  });
+  check('common settings fill the former Xu Shao slot',()=>{
+    assert(!document.querySelector('#xcXuShaoToggle,#xcXuShaoControl'));
+    assert(ordered(general())[2].querySelector('input').id==='autoSQKSwitch');
   });
   check('all three sections use three-column automatic lists',()=>{assertGrid(general());assertGrid(blocking());assertGrid(document.getElementById('xcSettingsDaily'));});
   check('all three lists use the reduced eight-pixel row gap',()=>{
@@ -243,16 +245,15 @@ async function browserChecks() {
   function assertDescriptions(){
     for(const [id,text] of Object.entries({
       localSkinThemeSwitch:'本地使用当前未拥有的皮肤, 打开后自动开启皮肤互通, 如:魔孙权通界孙权皮肤',
-      xcXuShaoToggle:'自动标注许劭小游戏棋盘所有战功的可用联连线',
       handSortPanelSwitch:'对手牌进行按规则排序, 打开花色选中后, 让裴秀的采风拥有快速选中所有指定花色的能力',
       xcTopMarqueeToggle:'关闭顶部烦人的公告跑马灯',
     })){
       const input=document.getElementById(id),item=input.closest('.xc-settings-flow-item');assert(item.getAttribute('data-tooltip')===text,id+' tooltip');
     }
   }
-  check('four requested tooltips match verbatim on actual dynamic owner controls',assertDescriptions);
+  check('remaining requested tooltips match verbatim on actual dynamic owner controls',assertDescriptions);
   function assertHoverDescriptions(){
-    for(const id of ['localSkinThemeSwitch','handSortPanelSwitch','xcXuShaoToggle','xcTopMarqueeToggle']){
+    for(const id of ['localSkinThemeSwitch','handSortPanelSwitch','xcTopMarqueeToggle']){
       const input=document.getElementById(id),item=input.closest('.xc-settings-flow-item');
       const caption=item.querySelector('.explanation,.xc-settings-caption'),slider=item.querySelector('.slider');
       _0x154f77();

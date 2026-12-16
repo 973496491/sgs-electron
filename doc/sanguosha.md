@@ -267,6 +267,10 @@
 
 ## 许劭世论 / 评鉴棋盘定向核查（2026-11-13，仅调查）
 
+**2026-12-17 微端操作状态补核**　沿用下述普通版明文。评鉴 `enterWindow` 对本人显示 confirm_btn，隐藏 helpBtn 和 hinderBtn。战斗窗口 `IsSelf` 排除观战，`ShowCountdownTimer` 将读条作为窗口子节点，按本人座位调用 `SetSeat`。Osi.SetSeat（偏移 12573601）写入 seat，普通和备用计时均用 countTween 推动 tweenPos，PauseOrResume（12582890）暂停或恢复 tween。暂停通知会打开 OfflineMatchPauseWindow（11898150、11899078）。结合拾昔章节的座位和回放证据用于无 GameContext 时的本地资格校验。该次只查现有快照，不能据此确认用户当前对局的具体拦截项。
+
+**2026-12-17 自动连线兼容性复核**　复用本地 `tmp/bubble-audit-20261213/main.js`（SHA-256 `2f07f98afe79ad6a1b41bf73ae2ab40ecfa0591733b1ef47e5f08d0ed5938b65`）。此快照 lCs 的 onItemDragStart、onItemMouseIn、onItemDragEnd、refreshSelectIdx 和 checkSelectIds 仍走原生选择检查，新增 reportShiLunProcess 过程通知。ShowCountdownTimer 设置 isTimerEnd/countDownEnd，读条可核对 countTween、maxValue、tweenPos、onReserveTime。内存替换旧 fixture 的上述拖动和检查方法，保留原配置与界面桩，过程通知置空，提交拦截，许劭 75 项通过。未验证真实通知、网络结果及当前运行客户端。当前可选自动功能见[架构表](代码架构表.md#xushao-assist)，下文只读行为为历史记录。
+
 **2026-12-05新增战功定向核验/修复**：普通官方[Config.sgs](https://web.sanguosha.com/220/h5_2/res/config/Config.sgs)于UTC`2026-12-04T17:04:37.359868+00:00`获取，4,589,869字节、ZIP SHA256`9c498bff505c5ef53f623d53e38382fc1f6621f1fcc9075836cd39cbd0d7caa4`。只保留`cha_spellextend/cha_spell`密文及按既有普通AES-CFB/gzip方法解出的JSON，均解析通过；产物和source.json已核实在`tmp/xushao-merits-20261205/`。两JSON SHA256分别`d88581e2bc97e97dd5a884837379b47b5eb9985798a35202413ece5bf835c00d`、`b8f6d97d81fecdc0c2b663c7da6951ef8a451d0880394466f724f5a4c147ee62`，密文哈希见source.json及测试fixture。当前XSPJ共62条，相比旧79条新增20/移除37；新增文明皇后812→宴戏7017、景献皇后822→才媛7026等，部分同技能换战功词条。`cha_spell`3911仍为世论/ShiLun、3912仍为濯名/ZhuoMing；未重新下载主程序或核验新协议布局。完整62条及技能名保存`electron-next/tests/fixtures/xushao-merits-20261205.json`，仍复用既有归档原生棋盘/格子方法构造验证。
 
 运行修复现在从小抄既有`loadConfig_w`已解码数据导出`XC.initMap.xuShaoMerits`，与`spellDict`技能名显式注入adapter；实时数组为权威表，空表/移除/晚到可刷新，缺表使用99条新旧并集兜底。此运行入口沿已有CtrUtil，不是把本文普通AES参数套到`_w`；本轮新下载只涉及普通配置，未调查WASM、未发账号请求。真实配置发布/宿主桥接及56项隔离原生/浏览器检查通过，未当前账号实测；职责、回归/回退和部署见架构表“新增战功同步修复”。下方79条及手动维护描述为11月13日历史状态。

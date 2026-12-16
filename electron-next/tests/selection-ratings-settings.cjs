@@ -39,7 +39,7 @@ const globalConfig={},_0x46e1d4={v:true};
 const laya={class:n=>n==='WindowManager'?(ready?manager:null):{IsFigureMode:true,SelfFigure:2}},Laya={Text:Node};
 window.XC={initMap:{generalGrades:[{id:716,Grade_4:7}]}};
 const XIAOCHAO_VERSION=${JSON.stringify(source.match(/const XIAOCHAO_VERSION = "([^"]+)"/)[1])};
-${slice('  // BEGIN GENERATED MODULE: selection-ratings-client','  // BEGIN GENERATED MODULE: xushao-client')}
+${slice('  // BEGIN GENERATED MODULE: selection-ratings-client','  // BEGIN GENERATED MODULE: peixiu-client')}
 const start=()=>{builtinPlugins.start();builtinPlugins.mount(document.getElementById('xcPluginList'));};
 const selectPlugins=()=>document.getElementById('xcPluginsTab').click();
 const wait=()=>new Promise(resolve=>setTimeout(resolve,300));

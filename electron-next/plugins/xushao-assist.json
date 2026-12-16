@@ -1,0 +1,10 @@
+{
+  "id": "xushao-assist",
+  "name": "许劭辅助",
+  "version": "1.0.0",
+  "minCore": "1.1.0",
+  "dependencies": [],
+  "summary": "标出世论评鉴可连的战功。开启自动连线后按等待时间逐条连线。",
+  "description": "默认只提示。自动连线仅用于本人棋盘，手动选格时暂停，共字路线可点选。拖动标题可移动提示窗。",
+  "entry": "../src/features/xushao-assist.js"
+}

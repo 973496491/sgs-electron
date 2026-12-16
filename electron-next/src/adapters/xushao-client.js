@@ -1,9 +1,9 @@
 // OL PingJianWindow adapter. Reads the live window; never constructs a game window.
-module.exports = function createXuShaoClient({ getLaya, getEngine, document, getMerits = () => null, getSpellName = () => null }) {
+module.exports = function createXuShaoClient({ getLaya, getEngine, document, getPage = () => document?.defaultView, getMerits = () => null, getSpellName = () => null }) {
   // Ordinary Config.sgs verified 2026-12-05; current + historical fallback for unloaded config.
   // Each tuple: XSPJ.id, name, spell, skill name. Live config replaces this entire fallback.
   const lexicon = [[110,"年轻的贤君",872,"制衡"],[760,"江表之力牧",921,"魄袭"],[190,"高贵的名门",102,"乱击"],[497,"街亭之殇",236,"散谣"],[284,"曹魏的谋主",423,"奇策"],[1023,"慨然永怀",3266,"观骨"],[720,"虎豹骑首",3691,"缮甲"],[682,"北地枪王",830,"雄乱"],[1014,"双剑化龙",3253,"剑合"],[1205,"乱世谋焚",3510,"焚城"],[862,"洞悉先机者",3190,"乱武"],[1192,"瀚海鲸波",3503,"平端"],[931,"勒格诗惹",3107,"蛮王"],[1382,"坚朴的忠相",3672,"募讨"],[1457,"火神的祝佑",4009,"刃掣"],[592,"螳臂当车",280,"鼓舌"],[1392,"利刃风骑",3804,"整兵"],[1375,"以时进讨",3772,"平讨"],[1364,"帷幄擎炬",3750,"迁附"],[1245,"一战天下定",3564,"西向"],[1098,"社稷之器",3352,"蓄发"],[961,"朗朗日月",3157,"清议"],[940,"鬼斧神工",11003,"神工"],[1149,"相机而动",3408,"离论"],[851,"花俏蛮娇",9010,"蛮嗣"],[1398,"天阶登志",3822,"移势"],[1468,"雅量之魁英",4025,"醉锋"],[1046,"中才之相",3328,"晏如"],[1246,"踌躇的孤雁",3566,"逐北"],[1229,"地载十六州",4023,"采风"],[1288,"万夫之勇",3622,"轮战"],[1252,"良平之奇",3574,"完策"],[1416,"伊侍佐佑",3854,"择行"],[1344,"狂才傲世",3707,"狂狷"],[620,"社稷的先驱",377,"筹策"],[90,"早终的先知",52,"遗计"],[412,"治世之能臣",717,"奸雄"],[235,"天下归心",310,"归心"],[354,"法不容情",445,"御策"],[1059,"机捷谈笑",3321,"惶汗"],[1225,"委蛇两端",3539,"恇守"],[204,"霸业继承者",106,"放逐"],[1256,"无愆垣下",3581,"临节"],[181,"驱虎吞狼",93,"节命"],[923,"慧眼识君",3098,"烈节"],[1177,"神通妙算",3492,"称象"],[557,"天资的明君",730,"恢拓"],[1378,"垂宪后叶",763,"殚心"],[1032,"魁立倾厦",3273,"谏旋"],[1233,"尔卜尔筮",3547,"蓍算"],[1156,"才惠双绝",3845,"理贤"],[783,"省身明德",946,"省身"],[1230,"红烛垂泪",3543,"思泣"],[841,"仰观太虚",988,"雅士"],[435,"恃才放旷",206,"鸡肋"],[420,"心吞三国",718,"反馈"],[1394,"环佩解君",3810,"妙心"],[120,"绝世的舞姬",67,"闭月"],[133,"固若金汤",370,"据守"],[298,"归汉的才女",265,"默识"],[296,"鬼神之勇",373,"励战"],[361,"狂直之士",453,"直言"],[674,"临难死义",818,"罪论"],[1181,"意前笔启",3483,"诫厉"],[1102,"炎志灼心",3395,"燃己"],[1332,"歧路也汤汤",3693,"苦渡"],[401,"大义不惜",472,"秘计"],[1363,"烛照官渡",3752,"焚巢"],[1477,"后后嘉荣",4039,"追忆"],[678,"扣弦的豪将",826,"镇骨"],[1325,"坚争抗壮",3684,"义叱"],[765,"小家碧玉",958,"飘零"],[1090,"遐雁归迩",3511,"联句"],[1011,"详阴阳之妙",3903,"天候"],[893,"制霸南中",3066,"再起"],[884,"武侯长史",3053,"狷狭"],[1003,"天行有常",3233,"星卜"],[965,"冠宇啸北",3165,"襄戍"],[539,"雄长百越",262,"避乱"],[109,"年轻有为",872,"制衡"],[307,"恃才傲物",236,"散谣"],[1206,"坼地摧天",3510,"焚城"],[861,"帷幄之至妙",3190,"乱武"],[812,"文明皇后",7017,"宴戏"],[962,"明皎月影",3157,"清议"],[939,"百炼成钢",11003,"神工"],[95,"纠结之心",699,"仁德"],[1063,"黄鹤于飞",3328,"晏如"],[1130,"雅量弘博",4023,"采风"],[1465,"涓流汇海",4016,"心幽"],[1033,"狂谋谬算",3275,"失路"],[91,"手眼通天",718,"反馈"],[274,"金璧之才",265,"默识"],[360,"微妙玄通",453,"直言"],[675,"魂壮绵竹",818,"罪论"],[1167,"衣褐鲜食",472,"秘计"],[822,"景献皇后",7026,"才媛"],[1004,"观星知命",3233,"星卜"],[538,"龙度亭侯",262,"避乱"]];
-  // Adapter owns only its visual leases, never the board selection or result arrays.
+  // Visual leases are independent of the optional native drag observer.
   const highlights = new Map();
   // Weak keys retain stable assignments across toggles without retaining old windows.
   const boardColors = new WeakMap();
@@ -221,8 +221,9 @@ module.exports = function createXuShaoClient({ getLaya, getEngine, document, get
   function currentWindow() {
     const laya = getLaya();
     const manager = laya?.class?.("WindowManager");
-    // GetWindowByName may create windows. The existing dictionary is read-only here.
-    return manager?.WindowInstanceDict?.get?.("PingJianWindow") || laya?.win?.("PingJianWindow") || null;
+    // Read existing windows only. GetWindowByName may construct them.
+    const windows = manager?.WindowInstanceDict;
+    return windows?.getStringKey?.("PingJianWindow") || windows?.get?.("PingJianWindow") || laya?.win?.("PingJianWindow") || null;
   }
   function read() {
     const board = currentWindow(), scene = getLaya()?.gamescene;
@@ -230,10 +231,28 @@ module.exports = function createXuShaoClient({ getLaya, getEngine, document, get
         !board.inited || Number(board.Skill?.ID) !== 3911 || !board.seat?.IsSelf ||
         !Array.isArray(board.WordsStr) || board.WordsStr.length !== 36 ||
         !Array.isArray(board.gridSkillIdArr) || board.gridSkillIdArr.length !== 36) return null;
-    const context = getLaya()?.class?.("GameContext");
-    if (context?.IsViewer || context?.IsMatchOB || context?.IsViewerOrReplay?.()) return null;
+    let context, source, blocked;
+    for (const [key, resolve] of [
+      ["facade", () => getLaya()?.class?.("GameContext")],
+      ["engine", () => getEngine()?.Browser?.window?.GameContext],
+      ["page", () => getPage()?.GameContext],
+    ]) {
+      let candidate;
+      try { candidate = resolve(); } catch (_) { continue; }
+      if (!candidate || candidate === context) continue;
+      try {
+        if (candidate.IsViewer || candidate.IsMatchOB || candidate.IsViewerOrReplay?.()) return null;
+        if (candidate.IsPause || candidate.GameIsPausing) blocked = "对局暂停中";
+        if (candidate.IsPokerDDZ) blocked = "扑克场景不支持连线";
+        if (candidate.SelfSeat && candidate.SelfSeat !== board.seat) blocked = "上下文与棋盘座位不一致";
+        if (!context && typeof candidate.CanOperationInGame === "function") {
+          context = candidate; source = key;
+        }
+      } catch (_) { blocked = "无法读取客户端操作状态"; }
+    }
+    if (scene.IsViewer || scene.IsReplay || scene.SelfSeatUi?.viewer || scene.replayBar || board.viewMode) return null;
     return {
-      board, scene, context, wordsIdentity: board.WordsStr, seat: board.seat, skill: board.Skill,
+      board, scene, context, source, blocked, merits: getMerits(), wordsIdentity: board.WordsStr, seat: board.seat, skill: board.Skill,
       words: board.WordsStr.slice(), skills: board.gridSkillIdArr.slice(),
       matched: (board.matchedIds || []).slice(), helped: (board.helpIds || []).slice(),
       hidden: (board.hideIds || []).slice(),
@@ -243,45 +262,226 @@ module.exports = function createXuShaoClient({ getLaya, getEngine, document, get
   // The decoded official table is authoritative, including removals and an empty table.
   // Cache only by table identity; a late load/reload is picked up on the next read-only tick.
   let meritSource = null, meritIndex = null;
-  function currentMerits() {
-    const live = getMerits();
+  function currentMerits(live) {
     const source = Array.isArray(live) ? live : lexicon;
     if (source !== meritSource) {
       meritSource = source;
-      meritIndex = new Map();
+      meritIndex = { unordered: new Map(), exact: new Map() };
       for (const row of source) {
         const [id, text, spell, name] = source === lexicon ? row : [row?.id, row?.name, row?.spell];
         if (!Number.isInteger(Number(id)) || Number(id) <= 0 || !Number.isInteger(Number(spell)) || Number(spell) <= 0 ||
             typeof text !== "string" || Array.from(text).length < 2 || Array.from(text).length > 6) continue;
-        meritIndex.set(Number(spell) + ":" + charKey(text), [Number(id), text, Number(spell), name]);
+        const entry = [Number(id), text, Number(spell), name];
+        meritIndex.unordered.set(entry[2] + ":" + charKey(text), entry);
+        if (source !== lexicon) meritIndex.exact.set(text, meritIndex.exact.has(text) ? null : entry);
       }
     }
     return meritIndex;
   }
+  function declared(params, row) {
+    if (params == null) return true;
+    if (!Array.isArray(params) || !Number.isInteger(params[0]) || params[0] < 1 || params[0] > 36 ||
+        params.length < 1 + params[0] * 4) return false;
+    for (let i = 1; i <= params[0] * 4; i += 4) {
+      if (params[i] === row.begin && params[i+1] === row.end && params[i+2] === row.arcId) return true;
+    }
+    return false;
+  }
   function combinations(frame) {
-    const output = [], seen = new Set(), matched = new Set(frame.matched), merits = currentMerits();
+    const output = [], mixed = [], matched = new Set(frame.matched);
+    const merits = currentMerits(frame.merits), params = frame.board.args?.[1]?.params;
     for (let begin = 0; begin < 36; begin++) for (const step of [1, 6]) {
       for (let length = 2; length <= 6; length++) {
         const end = begin + (length - 1) * step;
         if (end >= 36 || (step === 1 && Math.floor(begin / 6) !== Math.floor(end / 6))) break;
         const indices = Array.from({ length }, (_, index) => begin + index * step);
-        if (indices.some(index => matched.has(index))) continue;
-        const spell = Number(frame.skills[begin]);
-        if (!spell || indices.some(index => Number(frame.skills[index]) !== spell)) continue;
+        if (indices.some(index => matched.has(index))) break;
         const text = indices.map(index => frame.words[index]).join("");
-        const entry = merits.get(spell + ":" + charKey(text));
+        const first = Number(frame.skills[begin]), exact = merits.exact.get(text);
+        const uniform = first && indices.every(index => Number(frame.skills[index]) === first);
+        const entry = uniform ? merits.unordered.get(first + ":" + charKey(text)) : exact;
         if (!entry) continue;
-        const key = spell + ":" + begin + ":" + end;
-        if (seen.has(key)) continue;
-        seen.add(key);
+        const [arcId, title, spell] = entry;
         const name = getSpellName(spell) || entry[3] || lexicon.find(row => row[2] === spell)?.[3] || "技能" + spell;
-        output.push({ key, arcId: entry[0], color: meritColor(frame, entry[0]), spell, name, text: entry[1], begin, end, indices,
-          direction: step === 1 ? "横向" : "纵向",
-          hidden: indices.some(index => frame.hidden.includes(index)),
-          helped: indices.some(index => frame.helped.includes(index)) });
+        const row = { key: spell + ":" + begin + ":" + end, arcId, color: meritColor(frame, arcId),
+          spell, name, text: title, begin, end, indices, direction: step === 1 ? "横向" : "纵向",
+          hidden: indices.some(index => frame.hidden.includes(index)), helped: indices.some(index => frame.helped.includes(index)) };
+        const chars = Array.from(title);
+        row.executable = chars.length === indices.length && entry === exact && declared(params, row) && indices.every((index, i) => {
+          const ui = frame.board.items?.[index];
+          return ui && !ui.destroyed && ui.type !== 1 && frame.words[index] === chars[i];
+        });
+        if (uniform) output.push(row);
+        else {
+          const mismatch = indices.filter(index => Number(frame.skills[index]) !== spell);
+          if (mismatch.length === 1) mixed.push({ ...row, shared: mismatch[0] });
+        }
       }
     }
+    // Only a complete perpendicular word may account for a single overwritten cell.
+    for (const row of mixed) {
+      const owners = output.filter(other => other.shared == null && other.direction !== row.direction &&
+        other.indices.includes(row.shared) && other.spell === Number(frame.skills[row.shared]));
+      if (owners.length === 1 && owners[0].executable && row.executable) output.push(row);
+      else for (const owner of owners) owner.executable = false;
+    }
+    // A declared crossing whose other word is incomplete must not silently become an automatic line.
+    if (Array.isArray(params)) for (let i = 1; i <= Math.min(params[0], 36) * 4; i += 4) {
+      const start = params[i], end = params[i+1], id = params[i+2];
+      if (output.some(row => row.begin === start && row.end === end && row.arcId === id)) continue;
+      const step = Math.floor(start / 6) === Math.floor(end / 6) ? 1 : 6;
+      for (const row of output) if (row.indices.some(n => n >= start && n <= end && (n - start) % step === 0))
+        row.executable = false;
+    }
+    for (const row of output) {
+      const conflicts = output.filter(other => other !== row && other.indices.some(i => row.indices.includes(i)));
+      if (!conflicts.length) continue;
+      row.conflict = true;
+      if (conflicts.length !== 1 || conflicts[0].direction === row.direction || !conflicts[0].executable)
+        row.executable = false;
+    }
     return output;
+  }
+  function sameWindow(a, b) {
+    return !!b && a.board === b.board && a.scene === b.scene && a.wordsIdentity === b.wordsIdentity &&
+      a.seat === b.seat && a.skill === b.skill;
+  }
+  // Some desktop builds never export GameContext. The native fight window binds
+  // its timer to the acting seat, and its tween stops progressing during a pause.
+  const samples = new WeakMap();
+  function desktopBlock(frame, self) {
+    const { board, scene, seat } = frame;
+    const manager = scene.Manager, container = self.cardContainer;
+    if (!manager || manager.SelfSeat !== seat || !container || container.destroyed || container.Seat !== seat)
+      return "无法确认本人座位和手牌区";
+    if (manager.IsViewer || manager.IsMatchOB || manager.IsPokerDDZ || manager.IsReplay ||
+        scene.SceneName === "PokerTableGameScene" || scene.IsPokerDDZ || manager.IsViewerOrReplay?.())
+      return "当前场景不支持连线";
+    if (manager.IsPause || manager.GameIsPausing || scene.IsPause) return "对局暂停中";
+    if (typeof manager.CanOperationInGame === "function" && manager.CanOperationInGame() !== true)
+      return "场景暂不允许操作";
+    if (board.IsSelf !== true || !board.confirm_btn?.visible || board.confirm_btn.enabled === false ||
+        board.helpBtn?.visible || board.hinderBtn?.visible) return "等待本人评鉴操作";
+    const timer = board.countdownTimer;
+    if (!timer || timer.destroyed || timer.visible === false || timer.parent !== board || timer.seat !== seat ||
+        !timer.countTween || timer.barEx?.visible) return "等待本人棋盘倒计时";
+    const progress = timer.tweenPos, now = Date.now();
+    if (!Number.isFinite(progress) || progress < 0 || progress >= 1) return "棋盘倒计时无效";
+    const last = samples.get(frame.wordsIdentity);
+    if (!last || last.timer !== timer || last.tween !== timer.countTween || progress < last.progress) {
+      samples.set(frame.wordsIdentity, { timer, tween:timer.countTween, progress, movedAt:null });
+      return "正在确认棋盘倒计时";
+    }
+    if (progress > last.progress) { last.progress = progress; last.movedAt = now; }
+    if (last.movedAt == null || now - last.movedAt > 350) return "棋盘倒计时未运行";
+    return "";
+  }
+  function operationBlock(frame) {
+    const { board, scene, seat, context } = frame;
+    const self = scene.SelfSeatUi;
+    if (frame.blocked) return frame.blocked;
+    if (!Array.isArray(frame.merits)) return "实时战功表未加载";
+    if (!frame.merits.length) return "实时战功表为空";
+    if (scene.destroyed || scene.isNormalOver || scene.Manager?.IsGameOver) return "对局已结束";
+    if (!self || self.destroyed || self.visible === false || (self.seat ?? self.Seat) !== seat ||
+        seat.IsSelf !== true || board.IsSelf === false) return "棋盘与本人座位不一致";
+    if (seat.IsDead || seat.IsAiControl) return "阵亡或托管中";
+    if (board.isClosing || board.closeing || board.loading || board.IsLoading || board.hasPicked)
+      return "评鉴窗口未就绪";
+    if (board.isTimerEnd || board.countDownEnd) return "棋盘计时已结束";
+    if (board.mouseEnabled === false) return "棋盘未开放操作";
+    if (board.row !== 6 || !Array.isArray(board.items) || board.items.length !== 36 ||
+        !Array.isArray(board.selectIds) || !Array.isArray(board.matchedIds) ||
+        !["onItemDragStart", "onItemMouseIn", "onItemDragEnd", "checkSelectIds"]
+          .every(key => typeof board[key] === "function")) return "棋盘格或拖动接口未就绪";
+    for (let node = board; node; node = node.parent) if (node.destroyed || node.visible === false) return "棋盘暂不可见";
+    const manager = getLaya()?.class?.("WindowManager"), windows = manager?.WindowInstanceDict;
+    const pause = windows?.getStringKey?.("OfflineMatchPauseWindow") || windows?.get?.("OfflineMatchPauseWindow");
+    if (manager?.InHideAndPauseFightWindowState ||
+        (pause && pause !== board && pause.parent && !pause.destroyed && pause.visible !== false)) return "对局暂停中";
+    if (!context) return desktopBlock(frame, self);
+    return context.CanOperationInGame() === true ? "" : "客户端暂不允许操作";
+  }
+  function operationStatus(frame) {
+    const source = frame.source || (frame.scene.Manager ? "scene.Manager" : "none");
+    try { return { source, reason: operationBlock(frame) }; }
+    catch (_) { return { source, reason: "读取棋盘操作权限异常" }; }
+  }
+  function canOperate(frame) { return !operationStatus(frame).reason; }
+  function lastSecond(frame) {
+    const timer = frame.board.countdownTimer;
+    if (!timer?.countTween || timer.destroyed || timer.visible === false || timer.parent === null ||
+        timer.barEx?.visible || (!timer.onReserveTime && timer.reserveTime > 0)) return false;
+    const total = timer.TotalTime ?? timer.maxValue, progress = timer.tweenPos;
+    let left = timer.RemainValue;
+    if (total != null) {
+      if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(progress) || progress < 0 || progress > 1)
+        return false;
+      left = total - total * progress;
+    }
+    return Number.isFinite(left) && left > 0 && left <= 1;
+  }
+  // The observer is local to one window generation and never changes a player's selection.
+  let observer = null;
+  function stopObserving() {
+    const previous = observer;
+    observer = null;
+    if (previous && previous.board.checkSelectIds === previous.wrapper) {
+      if (previous.original) Object.defineProperty(previous.board, "checkSelectIds", previous.original);
+      else delete previous.board.checkSelectIds;
+    }
+  }
+  function observe(frame, onManual) {
+    if (observer && sameWindow(observer.frame, frame)) return;
+    stopObserving();
+    const board = frame.board, native = board.checkSelectIds;
+    const scope = { frame, board, original: Object.getOwnPropertyDescriptor(board, "checkSelectIds") };
+    scope.wrapper = function (...args) {
+      if (observer !== scope || this !== board || board.WordsStr !== frame.wordsIdentity)
+        return native.apply(this, args);
+      const selected = board.selectIds.slice(), line = scope.dragging;
+      if (!line) onManual(null);
+      const ids = board.gridSkillIdArr;
+      // The native check requires a uniform spell for the exact selection. Limit the
+      // temporary view to this one check, even when the native handler throws.
+      let temporary;
+      if (line?.shared != null && selected.length === line.indices.length &&
+          line.indices.every((cell, i) => selected[i] === cell)) {
+        temporary = ids.slice();
+        temporary[line.shared] = line.spell;
+        board.gridSkillIdArr = temporary;
+      }
+      try {
+        const result = native.apply(this, args);
+        if (!line && selected.length && !board.selectIds.length && observer === scope) onManual(selected);
+        return result;
+      } finally {
+        if (temporary && board.gridSkillIdArr === temporary) board.gridSkillIdArr = ids;
+      }
+    };
+    Object.defineProperty(board, "checkSelectIds", { configurable: true, writable: true,
+      enumerable: scope.original?.enumerable || false, value: scope.wrapper });
+    observer = scope;
+  }
+  function connect(frame, candidate) {
+    const live = read(), scope = observer;
+    if (!scope || scope.dragging || !sameWindow(frame, live) || !sameWindow(scope.frame, live) ||
+        live.merits !== frame.merits || !canOperate(live) || live.board.isDraging || live.board.selectIds.length)
+      return false;
+    const row = combinations(live).find(item => item.key === candidate.key && item.arcId === candidate.arcId &&
+      item.executable && item.conflict === candidate.conflict && item.shared === candidate.shared);
+    if (!row) return false;
+    const board = live.board;
+    scope.dragging = row;
+    try {
+      board.onItemDragStart(row.begin);
+      for (const index of row.indices.slice(1)) {
+        if (scope !== observer || board.destroyed || board.WordsStr !== live.wordsIdentity || !board.isDraging) break;
+        board.onItemMouseIn(index);
+      }
+      if (scope === observer && !board.destroyed && board.WordsStr === live.wordsIdentity) board.onItemDragEnd(row.end);
+      return true; // Attempt only. matchedIds is the acknowledgement.
+    } finally { scope.dragging = null; }
   }
   function bounds(frame) {
     const engine = getEngine(), board = frame.board, canvas = document.querySelector("canvas");
@@ -294,5 +494,6 @@ module.exports = function createXuShaoClient({ getLaya, getEngine, document, get
       top: rect.top + first.y * rect.height / stage.height,
       bottom: rect.top + last.y * rect.height / stage.height };
   }
-  return Object.freeze({ read, combinations, bounds, highlight, clearHighlights, hideEggs, clearEggs });
+  return Object.freeze({ read, combinations, bounds, highlight, clearHighlights, hideEggs, clearEggs,
+    canOperate, operationStatus, lastSecond, observe, stopObserving, connect });
 };

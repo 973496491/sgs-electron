@@ -23219,9 +23219,11 @@
         toggle.onchange = event => {
           event.stopImmediatePropagation();
           if (!current() || !slot.instance) return;
+          const requested = toggle.checked;
           let saved = true;
-          run(slot, () => { saved = slot.instance.setEnabled(toggle.checked); });
-          if (!saved) refresh(slot, "保存失败，已保留原设置");
+          run(slot, () => { saved = slot.instance.setEnabled(requested); });
+          if (!saved && slot.instance) refresh(slot, !requested && !toggle.checked
+            ? "已停用，保存失败，重载后可能重新启用" : "保存失败，已保留原设置");
         };
         retry.onclick = () => { if (current()) startOne(slot); };
         list.insertBefore(card, list.querySelector("#xcPluginImport"));
@@ -23971,7 +23973,11 @@
         create:onStateChange => factory({
           window, document, onStateChange,
           storage: { getItem:key => localStorage.getItem(key), setItem:(key,value) => localStorage.setItem(key,value) },
-          client:meta.id === "auto-claims" ? autoTasks.client() : ratings ? createSelectionRatingsClient({ getLaya: () => laya, getEngine: () => Laya,
+          client:meta.id === "xushao-assist" ? createXuShaoClient({
+            getLaya: () => laya, getEngine: () => Laya, getPage: () => window, document,
+            getMerits: () => window.XC?.initMap?.xuShaoMerits,
+            getSpellName: id => window.XC?.initMap?.spellDict?.[id]?.name,
+          }) : meta.id === "auto-claims" ? autoTasks.client() : ratings ? createSelectionRatingsClient({ getLaya: () => laya, getEngine: () => Laya,
             getGrades: () => window.XC?.initMap?.generalGrades,
             getLoadState: () => window.XC?.initMap?.generalGradeLoadState }) : undefined,
           isDebug: () => !!window.XC?.isDebug,
@@ -23987,17 +23993,21 @@
     },createSelectionRatings), makeDefinition({
       id:"auto-claims", name:"自动领取", summary:"领取任务、活动和每日福利。发财树可能消耗元宝。",
       description:"自动触发沿用日常自动化中的设置。发财树可能消耗元宝，关闭插件会取消后续操作。",
-    },createAutoClaims)], (id,error) => report(id + " " + String(error)));
+    },createAutoClaims), makeDefinition({
+      id:"xushao-assist", name:"许劭辅助",
+      summary:"标出世论评鉴可连的战功。开启自动连线后按等待时间逐条连线。",
+      description:"默认只提示。自动连线仅用于本人棋盘，手动选格时暂停，共字路线可点选。拖动标题可移动提示窗。",
+    },options => createXuShaoAssist(options))], (id,error) => report(id + " " + String(error)));
     return createExternalPlugins({window,document,coreVersion:XIAOCHAO_VERSION,host,makeDefinition,log:report,claims:autoTasks});
   })();
 
   // BEGIN GENERATED MODULE: xushao-client
   // Source: src/adapters/xushao-client.js; run npm run build:userscript. Do not edit this block.
-  const createXuShaoClient = function createXuShaoClient({ getLaya, getEngine, document, getMerits = () => null, getSpellName = () => null }) {
+  const createXuShaoClient = function createXuShaoClient({ getLaya, getEngine, document, getPage = () => document?.defaultView, getMerits = () => null, getSpellName = () => null }) {
     // Ordinary Config.sgs verified 2026-12-05; current + historical fallback for unloaded config.
     // Each tuple: XSPJ.id, name, spell, skill name. Live config replaces this entire fallback.
     const lexicon = [[110,"年轻的贤君",872,"制衡"],[760,"江表之力牧",921,"魄袭"],[190,"高贵的名门",102,"乱击"],[497,"街亭之殇",236,"散谣"],[284,"曹魏的谋主",423,"奇策"],[1023,"慨然永怀",3266,"观骨"],[720,"虎豹骑首",3691,"缮甲"],[682,"北地枪王",830,"雄乱"],[1014,"双剑化龙",3253,"剑合"],[1205,"乱世谋焚",3510,"焚城"],[862,"洞悉先机者",3190,"乱武"],[1192,"瀚海鲸波",3503,"平端"],[931,"勒格诗惹",3107,"蛮王"],[1382,"坚朴的忠相",3672,"募讨"],[1457,"火神的祝佑",4009,"刃掣"],[592,"螳臂当车",280,"鼓舌"],[1392,"利刃风骑",3804,"整兵"],[1375,"以时进讨",3772,"平讨"],[1364,"帷幄擎炬",3750,"迁附"],[1245,"一战天下定",3564,"西向"],[1098,"社稷之器",3352,"蓄发"],[961,"朗朗日月",3157,"清议"],[940,"鬼斧神工",11003,"神工"],[1149,"相机而动",3408,"离论"],[851,"花俏蛮娇",9010,"蛮嗣"],[1398,"天阶登志",3822,"移势"],[1468,"雅量之魁英",4025,"醉锋"],[1046,"中才之相",3328,"晏如"],[1246,"踌躇的孤雁",3566,"逐北"],[1229,"地载十六州",4023,"采风"],[1288,"万夫之勇",3622,"轮战"],[1252,"良平之奇",3574,"完策"],[1416,"伊侍佐佑",3854,"择行"],[1344,"狂才傲世",3707,"狂狷"],[620,"社稷的先驱",377,"筹策"],[90,"早终的先知",52,"遗计"],[412,"治世之能臣",717,"奸雄"],[235,"天下归心",310,"归心"],[354,"法不容情",445,"御策"],[1059,"机捷谈笑",3321,"惶汗"],[1225,"委蛇两端",3539,"恇守"],[204,"霸业继承者",106,"放逐"],[1256,"无愆垣下",3581,"临节"],[181,"驱虎吞狼",93,"节命"],[923,"慧眼识君",3098,"烈节"],[1177,"神通妙算",3492,"称象"],[557,"天资的明君",730,"恢拓"],[1378,"垂宪后叶",763,"殚心"],[1032,"魁立倾厦",3273,"谏旋"],[1233,"尔卜尔筮",3547,"蓍算"],[1156,"才惠双绝",3845,"理贤"],[783,"省身明德",946,"省身"],[1230,"红烛垂泪",3543,"思泣"],[841,"仰观太虚",988,"雅士"],[435,"恃才放旷",206,"鸡肋"],[420,"心吞三国",718,"反馈"],[1394,"环佩解君",3810,"妙心"],[120,"绝世的舞姬",67,"闭月"],[133,"固若金汤",370,"据守"],[298,"归汉的才女",265,"默识"],[296,"鬼神之勇",373,"励战"],[361,"狂直之士",453,"直言"],[674,"临难死义",818,"罪论"],[1181,"意前笔启",3483,"诫厉"],[1102,"炎志灼心",3395,"燃己"],[1332,"歧路也汤汤",3693,"苦渡"],[401,"大义不惜",472,"秘计"],[1363,"烛照官渡",3752,"焚巢"],[1477,"后后嘉荣",4039,"追忆"],[678,"扣弦的豪将",826,"镇骨"],[1325,"坚争抗壮",3684,"义叱"],[765,"小家碧玉",958,"飘零"],[1090,"遐雁归迩",3511,"联句"],[1011,"详阴阳之妙",3903,"天候"],[893,"制霸南中",3066,"再起"],[884,"武侯长史",3053,"狷狭"],[1003,"天行有常",3233,"星卜"],[965,"冠宇啸北",3165,"襄戍"],[539,"雄长百越",262,"避乱"],[109,"年轻有为",872,"制衡"],[307,"恃才傲物",236,"散谣"],[1206,"坼地摧天",3510,"焚城"],[861,"帷幄之至妙",3190,"乱武"],[812,"文明皇后",7017,"宴戏"],[962,"明皎月影",3157,"清议"],[939,"百炼成钢",11003,"神工"],[95,"纠结之心",699,"仁德"],[1063,"黄鹤于飞",3328,"晏如"],[1130,"雅量弘博",4023,"采风"],[1465,"涓流汇海",4016,"心幽"],[1033,"狂谋谬算",3275,"失路"],[91,"手眼通天",718,"反馈"],[274,"金璧之才",265,"默识"],[360,"微妙玄通",453,"直言"],[675,"魂壮绵竹",818,"罪论"],[1167,"衣褐鲜食",472,"秘计"],[822,"景献皇后",7026,"才媛"],[1004,"观星知命",3233,"星卜"],[538,"龙度亭侯",262,"避乱"]];
-    // Adapter owns only its visual leases, never the board selection or result arrays.
+    // Visual leases are independent of the optional native drag observer.
     const highlights = new Map();
     // Weak keys retain stable assignments across toggles without retaining old windows.
     const boardColors = new WeakMap();
@@ -24215,8 +24225,9 @@
     function currentWindow() {
       const laya = getLaya();
       const manager = laya?.class?.("WindowManager");
-      // GetWindowByName may create windows. The existing dictionary is read-only here.
-      return manager?.WindowInstanceDict?.get?.("PingJianWindow") || laya?.win?.("PingJianWindow") || null;
+      // Read existing windows only. GetWindowByName may construct them.
+      const windows = manager?.WindowInstanceDict;
+      return windows?.getStringKey?.("PingJianWindow") || windows?.get?.("PingJianWindow") || laya?.win?.("PingJianWindow") || null;
     }
     function read() {
       const board = currentWindow(), scene = getLaya()?.gamescene;
@@ -24224,10 +24235,28 @@
           !board.inited || Number(board.Skill?.ID) !== 3911 || !board.seat?.IsSelf ||
           !Array.isArray(board.WordsStr) || board.WordsStr.length !== 36 ||
           !Array.isArray(board.gridSkillIdArr) || board.gridSkillIdArr.length !== 36) return null;
-      const context = getLaya()?.class?.("GameContext");
-      if (context?.IsViewer || context?.IsMatchOB || context?.IsViewerOrReplay?.()) return null;
+      let context, source, blocked;
+      for (const [key, resolve] of [
+        ["facade", () => getLaya()?.class?.("GameContext")],
+        ["engine", () => getEngine()?.Browser?.window?.GameContext],
+        ["page", () => getPage()?.GameContext],
+      ]) {
+        let candidate;
+        try { candidate = resolve(); } catch (_) { continue; }
+        if (!candidate || candidate === context) continue;
+        try {
+          if (candidate.IsViewer || candidate.IsMatchOB || candidate.IsViewerOrReplay?.()) return null;
+          if (candidate.IsPause || candidate.GameIsPausing) blocked = "对局暂停中";
+          if (candidate.IsPokerDDZ) blocked = "扑克场景不支持连线";
+          if (candidate.SelfSeat && candidate.SelfSeat !== board.seat) blocked = "上下文与棋盘座位不一致";
+          if (!context && typeof candidate.CanOperationInGame === "function") {
+            context = candidate; source = key;
+          }
+        } catch (_) { blocked = "无法读取客户端操作状态"; }
+      }
+      if (scene.IsViewer || scene.IsReplay || scene.SelfSeatUi?.viewer || scene.replayBar || board.viewMode) return null;
       return {
-        board, scene, context, wordsIdentity: board.WordsStr, seat: board.seat, skill: board.Skill,
+        board, scene, context, source, blocked, merits: getMerits(), wordsIdentity: board.WordsStr, seat: board.seat, skill: board.Skill,
         words: board.WordsStr.slice(), skills: board.gridSkillIdArr.slice(),
         matched: (board.matchedIds || []).slice(), helped: (board.helpIds || []).slice(),
         hidden: (board.hideIds || []).slice(),
@@ -24237,45 +24266,226 @@
     // The decoded official table is authoritative, including removals and an empty table.
     // Cache only by table identity; a late load/reload is picked up on the next read-only tick.
     let meritSource = null, meritIndex = null;
-    function currentMerits() {
-      const live = getMerits();
+    function currentMerits(live) {
       const source = Array.isArray(live) ? live : lexicon;
       if (source !== meritSource) {
         meritSource = source;
-        meritIndex = new Map();
+        meritIndex = { unordered: new Map(), exact: new Map() };
         for (const row of source) {
           const [id, text, spell, name] = source === lexicon ? row : [row?.id, row?.name, row?.spell];
           if (!Number.isInteger(Number(id)) || Number(id) <= 0 || !Number.isInteger(Number(spell)) || Number(spell) <= 0 ||
               typeof text !== "string" || Array.from(text).length < 2 || Array.from(text).length > 6) continue;
-          meritIndex.set(Number(spell) + ":" + charKey(text), [Number(id), text, Number(spell), name]);
+          const entry = [Number(id), text, Number(spell), name];
+          meritIndex.unordered.set(entry[2] + ":" + charKey(text), entry);
+          if (source !== lexicon) meritIndex.exact.set(text, meritIndex.exact.has(text) ? null : entry);
         }
       }
       return meritIndex;
     }
+    function declared(params, row) {
+      if (params == null) return true;
+      if (!Array.isArray(params) || !Number.isInteger(params[0]) || params[0] < 1 || params[0] > 36 ||
+          params.length < 1 + params[0] * 4) return false;
+      for (let i = 1; i <= params[0] * 4; i += 4) {
+        if (params[i] === row.begin && params[i+1] === row.end && params[i+2] === row.arcId) return true;
+      }
+      return false;
+    }
     function combinations(frame) {
-      const output = [], seen = new Set(), matched = new Set(frame.matched), merits = currentMerits();
+      const output = [], mixed = [], matched = new Set(frame.matched);
+      const merits = currentMerits(frame.merits), params = frame.board.args?.[1]?.params;
       for (let begin = 0; begin < 36; begin++) for (const step of [1, 6]) {
         for (let length = 2; length <= 6; length++) {
           const end = begin + (length - 1) * step;
           if (end >= 36 || (step === 1 && Math.floor(begin / 6) !== Math.floor(end / 6))) break;
           const indices = Array.from({ length }, (_, index) => begin + index * step);
-          if (indices.some(index => matched.has(index))) continue;
-          const spell = Number(frame.skills[begin]);
-          if (!spell || indices.some(index => Number(frame.skills[index]) !== spell)) continue;
+          if (indices.some(index => matched.has(index))) break;
           const text = indices.map(index => frame.words[index]).join("");
-          const entry = merits.get(spell + ":" + charKey(text));
+          const first = Number(frame.skills[begin]), exact = merits.exact.get(text);
+          const uniform = first && indices.every(index => Number(frame.skills[index]) === first);
+          const entry = uniform ? merits.unordered.get(first + ":" + charKey(text)) : exact;
           if (!entry) continue;
-          const key = spell + ":" + begin + ":" + end;
-          if (seen.has(key)) continue;
-          seen.add(key);
+          const [arcId, title, spell] = entry;
           const name = getSpellName(spell) || entry[3] || lexicon.find(row => row[2] === spell)?.[3] || "技能" + spell;
-          output.push({ key, arcId: entry[0], color: meritColor(frame, entry[0]), spell, name, text: entry[1], begin, end, indices,
-            direction: step === 1 ? "横向" : "纵向",
-            hidden: indices.some(index => frame.hidden.includes(index)),
-            helped: indices.some(index => frame.helped.includes(index)) });
+          const row = { key: spell + ":" + begin + ":" + end, arcId, color: meritColor(frame, arcId),
+            spell, name, text: title, begin, end, indices, direction: step === 1 ? "横向" : "纵向",
+            hidden: indices.some(index => frame.hidden.includes(index)), helped: indices.some(index => frame.helped.includes(index)) };
+          const chars = Array.from(title);
+          row.executable = chars.length === indices.length && entry === exact && declared(params, row) && indices.every((index, i) => {
+            const ui = frame.board.items?.[index];
+            return ui && !ui.destroyed && ui.type !== 1 && frame.words[index] === chars[i];
+          });
+          if (uniform) output.push(row);
+          else {
+            const mismatch = indices.filter(index => Number(frame.skills[index]) !== spell);
+            if (mismatch.length === 1) mixed.push({ ...row, shared: mismatch[0] });
+          }
         }
       }
+      // Only a complete perpendicular word may account for a single overwritten cell.
+      for (const row of mixed) {
+        const owners = output.filter(other => other.shared == null && other.direction !== row.direction &&
+          other.indices.includes(row.shared) && other.spell === Number(frame.skills[row.shared]));
+        if (owners.length === 1 && owners[0].executable && row.executable) output.push(row);
+        else for (const owner of owners) owner.executable = false;
+      }
+      // A declared crossing whose other word is incomplete must not silently become an automatic line.
+      if (Array.isArray(params)) for (let i = 1; i <= Math.min(params[0], 36) * 4; i += 4) {
+        const start = params[i], end = params[i+1], id = params[i+2];
+        if (output.some(row => row.begin === start && row.end === end && row.arcId === id)) continue;
+        const step = Math.floor(start / 6) === Math.floor(end / 6) ? 1 : 6;
+        for (const row of output) if (row.indices.some(n => n >= start && n <= end && (n - start) % step === 0))
+          row.executable = false;
+      }
+      for (const row of output) {
+        const conflicts = output.filter(other => other !== row && other.indices.some(i => row.indices.includes(i)));
+        if (!conflicts.length) continue;
+        row.conflict = true;
+        if (conflicts.length !== 1 || conflicts[0].direction === row.direction || !conflicts[0].executable)
+          row.executable = false;
+      }
       return output;
+    }
+    function sameWindow(a, b) {
+      return !!b && a.board === b.board && a.scene === b.scene && a.wordsIdentity === b.wordsIdentity &&
+        a.seat === b.seat && a.skill === b.skill;
+    }
+    // Some desktop builds never export GameContext. The native fight window binds
+    // its timer to the acting seat, and its tween stops progressing during a pause.
+    const samples = new WeakMap();
+    function desktopBlock(frame, self) {
+      const { board, scene, seat } = frame;
+      const manager = scene.Manager, container = self.cardContainer;
+      if (!manager || manager.SelfSeat !== seat || !container || container.destroyed || container.Seat !== seat)
+        return "无法确认本人座位和手牌区";
+      if (manager.IsViewer || manager.IsMatchOB || manager.IsPokerDDZ || manager.IsReplay ||
+          scene.SceneName === "PokerTableGameScene" || scene.IsPokerDDZ || manager.IsViewerOrReplay?.())
+        return "当前场景不支持连线";
+      if (manager.IsPause || manager.GameIsPausing || scene.IsPause) return "对局暂停中";
+      if (typeof manager.CanOperationInGame === "function" && manager.CanOperationInGame() !== true)
+        return "场景暂不允许操作";
+      if (board.IsSelf !== true || !board.confirm_btn?.visible || board.confirm_btn.enabled === false ||
+          board.helpBtn?.visible || board.hinderBtn?.visible) return "等待本人评鉴操作";
+      const timer = board.countdownTimer;
+      if (!timer || timer.destroyed || timer.visible === false || timer.parent !== board || timer.seat !== seat ||
+          !timer.countTween || timer.barEx?.visible) return "等待本人棋盘倒计时";
+      const progress = timer.tweenPos, now = Date.now();
+      if (!Number.isFinite(progress) || progress < 0 || progress >= 1) return "棋盘倒计时无效";
+      const last = samples.get(frame.wordsIdentity);
+      if (!last || last.timer !== timer || last.tween !== timer.countTween || progress < last.progress) {
+        samples.set(frame.wordsIdentity, { timer, tween:timer.countTween, progress, movedAt:null });
+        return "正在确认棋盘倒计时";
+      }
+      if (progress > last.progress) { last.progress = progress; last.movedAt = now; }
+      if (last.movedAt == null || now - last.movedAt > 350) return "棋盘倒计时未运行";
+      return "";
+    }
+    function operationBlock(frame) {
+      const { board, scene, seat, context } = frame;
+      const self = scene.SelfSeatUi;
+      if (frame.blocked) return frame.blocked;
+      if (!Array.isArray(frame.merits)) return "实时战功表未加载";
+      if (!frame.merits.length) return "实时战功表为空";
+      if (scene.destroyed || scene.isNormalOver || scene.Manager?.IsGameOver) return "对局已结束";
+      if (!self || self.destroyed || self.visible === false || (self.seat ?? self.Seat) !== seat ||
+          seat.IsSelf !== true || board.IsSelf === false) return "棋盘与本人座位不一致";
+      if (seat.IsDead || seat.IsAiControl) return "阵亡或托管中";
+      if (board.isClosing || board.closeing || board.loading || board.IsLoading || board.hasPicked)
+        return "评鉴窗口未就绪";
+      if (board.isTimerEnd || board.countDownEnd) return "棋盘计时已结束";
+      if (board.mouseEnabled === false) return "棋盘未开放操作";
+      if (board.row !== 6 || !Array.isArray(board.items) || board.items.length !== 36 ||
+          !Array.isArray(board.selectIds) || !Array.isArray(board.matchedIds) ||
+          !["onItemDragStart", "onItemMouseIn", "onItemDragEnd", "checkSelectIds"]
+            .every(key => typeof board[key] === "function")) return "棋盘格或拖动接口未就绪";
+      for (let node = board; node; node = node.parent) if (node.destroyed || node.visible === false) return "棋盘暂不可见";
+      const manager = getLaya()?.class?.("WindowManager"), windows = manager?.WindowInstanceDict;
+      const pause = windows?.getStringKey?.("OfflineMatchPauseWindow") || windows?.get?.("OfflineMatchPauseWindow");
+      if (manager?.InHideAndPauseFightWindowState ||
+          (pause && pause !== board && pause.parent && !pause.destroyed && pause.visible !== false)) return "对局暂停中";
+      if (!context) return desktopBlock(frame, self);
+      return context.CanOperationInGame() === true ? "" : "客户端暂不允许操作";
+    }
+    function operationStatus(frame) {
+      const source = frame.source || (frame.scene.Manager ? "scene.Manager" : "none");
+      try { return { source, reason: operationBlock(frame) }; }
+      catch (_) { return { source, reason: "读取棋盘操作权限异常" }; }
+    }
+    function canOperate(frame) { return !operationStatus(frame).reason; }
+    function lastSecond(frame) {
+      const timer = frame.board.countdownTimer;
+      if (!timer?.countTween || timer.destroyed || timer.visible === false || timer.parent === null ||
+          timer.barEx?.visible || (!timer.onReserveTime && timer.reserveTime > 0)) return false;
+      const total = timer.TotalTime ?? timer.maxValue, progress = timer.tweenPos;
+      let left = timer.RemainValue;
+      if (total != null) {
+        if (!Number.isFinite(total) || total <= 0 || !Number.isFinite(progress) || progress < 0 || progress > 1)
+          return false;
+        left = total - total * progress;
+      }
+      return Number.isFinite(left) && left > 0 && left <= 1;
+    }
+    // The observer is local to one window generation and never changes a player's selection.
+    let observer = null;
+    function stopObserving() {
+      const previous = observer;
+      observer = null;
+      if (previous && previous.board.checkSelectIds === previous.wrapper) {
+        if (previous.original) Object.defineProperty(previous.board, "checkSelectIds", previous.original);
+        else delete previous.board.checkSelectIds;
+      }
+    }
+    function observe(frame, onManual) {
+      if (observer && sameWindow(observer.frame, frame)) return;
+      stopObserving();
+      const board = frame.board, native = board.checkSelectIds;
+      const scope = { frame, board, original: Object.getOwnPropertyDescriptor(board, "checkSelectIds") };
+      scope.wrapper = function (...args) {
+        if (observer !== scope || this !== board || board.WordsStr !== frame.wordsIdentity)
+          return native.apply(this, args);
+        const selected = board.selectIds.slice(), line = scope.dragging;
+        if (!line) onManual(null);
+        const ids = board.gridSkillIdArr;
+        // The native check requires a uniform spell for the exact selection. Limit the
+        // temporary view to this one check, even when the native handler throws.
+        let temporary;
+        if (line?.shared != null && selected.length === line.indices.length &&
+            line.indices.every((cell, i) => selected[i] === cell)) {
+          temporary = ids.slice();
+          temporary[line.shared] = line.spell;
+          board.gridSkillIdArr = temporary;
+        }
+        try {
+          const result = native.apply(this, args);
+          if (!line && selected.length && !board.selectIds.length && observer === scope) onManual(selected);
+          return result;
+        } finally {
+          if (temporary && board.gridSkillIdArr === temporary) board.gridSkillIdArr = ids;
+        }
+      };
+      Object.defineProperty(board, "checkSelectIds", { configurable: true, writable: true,
+        enumerable: scope.original?.enumerable || false, value: scope.wrapper });
+      observer = scope;
+    }
+    function connect(frame, candidate) {
+      const live = read(), scope = observer;
+      if (!scope || scope.dragging || !sameWindow(frame, live) || !sameWindow(scope.frame, live) ||
+          live.merits !== frame.merits || !canOperate(live) || live.board.isDraging || live.board.selectIds.length)
+        return false;
+      const row = combinations(live).find(item => item.key === candidate.key && item.arcId === candidate.arcId &&
+        item.executable && item.conflict === candidate.conflict && item.shared === candidate.shared);
+      if (!row) return false;
+      const board = live.board;
+      scope.dragging = row;
+      try {
+        board.onItemDragStart(row.begin);
+        for (const index of row.indices.slice(1)) {
+          if (scope !== observer || board.destroyed || board.WordsStr !== live.wordsIdentity || !board.isDraging) break;
+          board.onItemMouseIn(index);
+        }
+        if (scope === observer && !board.destroyed && board.WordsStr === live.wordsIdentity) board.onItemDragEnd(row.end);
+        return true; // Attempt only. matchedIds is the acknowledgement.
+      } finally { scope.dragging = null; }
     }
     function bounds(frame) {
       const engine = getEngine(), board = frame.board, canvas = document.querySelector("canvas");
@@ -24288,26 +24498,41 @@
         top: rect.top + first.y * rect.height / stage.height,
         bottom: rect.top + last.y * rect.height / stage.height };
     }
-    return Object.freeze({ read, combinations, bounds, highlight, clearHighlights, hideEggs, clearEggs });
+    return Object.freeze({ read, combinations, bounds, highlight, clearHighlights, hideEggs, clearEggs,
+      canOperate, operationStatus, lastSecond, observe, stopObserving, connect });
   };
   // END GENERATED MODULE: xushao-client
   // BEGIN GENERATED MODULE: xushao-assist
   // Source: src/features/xushao-assist.js; run npm run build:userscript. Do not edit this block.
-  const createXuShaoAssist = function createXuShaoAssist({ window, document, storage, client, placeControl, refreshLayout, log = () => {} }) {
+  const createXuShaoAssist = function createXuShaoAssist({ window, document, storage, client, onStateChange = () => {}, log = () => {}, isDebug = () => true }) {
     const key = "xcXuShaoAssist";
-    let options = { enabled: false, position: null };
+    const defaults = { enabled: false, position: null, autoConnect: false, minSeconds: 1, maxSeconds: 3,
+      randomLastSecond: false, hideEggs: true };
+    function validRange(min, max) {
+      return Number.isFinite(min) && Number.isFinite(max) && min >= 0.1 && max >= min && max * 1000 <= 2147483647;
+    }
+    // Historical mode=auto and delay never opt a user into actions.
+    let options = { ...defaults };
     try {
       const saved = JSON.parse(storage.getItem(key));
-      if (saved) options = { enabled: saved.enabled === true,
-        position: Number.isFinite(saved.position?.left) && Number.isFinite(saved.position?.top)
-          ? { left: saved.position.left, top: saved.position.top } : null };
+      if (saved) {
+        options.enabled = saved.enabled === true;
+        if (Number.isFinite(saved.position?.left) && Number.isFinite(saved.position?.top))
+          options.position = { left: saved.position.left, top: saved.position.top };
+        options.hideEggs = saved.hideEggs !== false;
+        options.randomLastSecond = saved.randomLastSecond === true;
+        if (validRange(saved.minSeconds, saved.maxSeconds)) {
+          options.minSeconds = saved.minSeconds;
+          options.maxSeconds = saved.maxSeconds;
+          options.autoConnect = saved.autoConnect === true;
+        }
+      }
     } catch (_) {}
-    // Legacy mode/delay values are deliberately ignored; the adapter has no action API.
-    let active = false, generation = 0, poll = null, control = null, panel = null;
+    let active = false, generation = 0, poll = null, panel = null;
     let current = null, rendered = null, heading = null, content = null, drag = null, dragCleanup = null;
     function persist(next) {
       try { storage.setItem(key, JSON.stringify(next)); options = next; return true; }
-      catch (error) { log("save-error", String(error)); return false; }
+      catch (error) { log("保存偏好失败 " + String(error)); return false; }
     }
     function endDrag(save = false) {
       const previous = drag; drag = null;
@@ -24320,7 +24545,20 @@
     function removePanel() {
       endDrag(); panel?.remove(); panel = null; heading = null; content = null; rendered = null;
     }
-    function resetBoard() { current = null; removePanel(); client.clearEggs(); client.clearHighlights(); }
+    // Keep attempts across a toggle on the same board, never across a new WordsStr.
+    let history = new WeakMap(), timer = null, chosen = null;
+    function cancelDelay() {
+      if (timer) window.clearTimeout(timer.id);
+      timer = null;
+    }
+    let lastStatus = "";
+    function stopActions() {
+      cancelDelay(); chosen = null;
+      client.stopObserving();
+    }
+    function resetBoard() {
+      stopActions(); lastStatus = ""; current = null; removePanel(); client.clearEggs(); client.clearHighlights();
+    }
     function stopPolling() {
       generation++;
       if (poll !== null) window.clearInterval(poll);
@@ -24329,6 +24567,92 @@
     function sameBoard(a, b) {
       return !!a && a.board === b.board && a.scene === b.scene && a.wordsIdentity === b.wordsIdentity &&
         a.skill === b.skill && a.seat === b.seat;
+    }
+    function schedule(frame, row) {
+      if (timer && timer.key === row.key && timer.arcId === row.arcId && timer.merits === frame.merits) return;
+      cancelDelay();
+      const ticket = { key: row.key, arcId: row.arcId, merits: frame.merits };
+      const ms = (options.minSeconds + Math.random() * (options.maxSeconds - options.minSeconds)) * 1000;
+      ticket.id = window.setTimeout(() => {
+        if (timer !== ticket) return;
+        timer = null;
+        tick(null, ticket);
+      }, Math.round(ms));
+      timer = ticket;
+    }
+    function drive(frame, rows, pick, due) {
+      if (!options.autoConnect) { stopActions(); lastStatus = ""; return ""; }
+      const status = client.operationStatus?.(frame) || {
+        source: "legacy", reason: client.canOperate(frame) ? "" : "客户端暂不允许操作"
+      };
+      if (isDebug()) {
+        const summary = "来源=" + status.source + " 战功=" + (frame.merits?.length ?? "未加载") +
+          " 候选=" + rows.length + " 可执行=" + rows.filter(row => row.executable).length +
+          " 状态=" + (status.reason || "可操作");
+        if (lastStatus !== summary) {
+          lastStatus = summary;
+          log("自动连线 " + summary);
+        }
+      } else lastStatus = "";
+      if (status.reason) {
+        stopActions();
+        return "仅提示 · " + status.reason;
+      }
+      let state = history.get(frame.wordsIdentity);
+      if (!state) {
+        state = { attempted: new Set(), awaiting: new Set() };
+        history.set(frame.wordsIdentity, state);
+      }
+      client.observe(frame, selected => {
+        cancelDelay(); chosen = null;
+        if (selected) for (const index of selected) state.awaiting.add(index);
+      });
+      const { board } = frame;
+      if (board.isDraging || board.selectIds.length) {
+        cancelDelay(); chosen = null; return "手动选格中，自动连线已暂停";
+      }
+      if (state.awaiting.size && [...state.awaiting].every(index => frame.matched.includes(index)))
+        state.awaiting.clear();
+      const candidates = rows.filter(row => row.executable && !state.attempted.has(row.key) &&
+        !row.indices.some(i => state.awaiting.has(i)));
+      const conflicts = candidates.filter(row => row.conflict);
+      if (pick && pick.merits === frame.merits && conflicts.some(row => row.key === pick.key && row.arcId === pick.arcId))
+        chosen = pick;
+      let selected = chosen && chosen.merits === frame.merits &&
+        conflicts.find(row => row.key === chosen.key && row.arcId === chosen.arcId);
+      if (!selected) chosen = null;
+      for (const row of conflicts) {
+        row.pickable = true;
+        row.chosen = row === selected;
+      }
+      if (state.awaiting.size) {
+        cancelDelay(); return "等待上一条连线确认";
+      }
+      if (!selected && options.randomLastSecond && conflicts.length && client.lastSecond(frame)) {
+        const first = conflicts[0];
+        const group = conflicts.filter(row => row.indices.some(i => first.indices.includes(i)));
+        if (group.length === 2) selected = group[Math.floor(Math.random() * group.length)];
+      }
+      const ordinary = candidates.find(row => !row.conflict);
+      if (!selected && ordinary) {
+        if (due && due.merits === frame.merits && ordinary.key === due.key && ordinary.arcId === due.arcId)
+          selected = ordinary;
+        else schedule(frame, ordinary);
+      } else cancelDelay();
+      if (!selected) {
+        if (conflicts.length) return options.randomLastSecond ? "共字路线请选择，剩余 1 秒随机连线" : "共字路线请手动选择";
+        return ordinary ? "等待连线 · " + ordinary.text : rows.length ? "当前路线仅作提示" : "";
+      }
+      chosen = null;
+      // Reserve the line before entering native code, which can refresh the board synchronously.
+      state.attempted.add(selected.key);
+      for (const index of selected.indices) state.awaiting.add(index);
+      if (!client.connect(frame, selected)) {
+        state.attempted.delete(selected.key); state.awaiting.clear();
+        return "棋盘已变化，已取消本次连线";
+      }
+      for (const row of conflicts) if (row.indices.some(i => state.awaiting.has(i))) row.pickable = false;
+      return "等待上一条连线确认";
     }
     function placeAt(left, top) {
       if (!panel) return;
@@ -24351,23 +24675,23 @@
       if (!active || !options.enabled || !panel || event.currentTarget !== heading || event.button !== 0 || drag) return;
       event.preventDefault(); event.stopPropagation();
       const owner = panel, token = generation, rect = owner.getBoundingClientRect();
-      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, moved: false };
+      const session = drag = { id: event.pointerId, x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, moved: false };
       function move(e) {
-        if (!drag || e.pointerId !== drag.id || generation !== token || panel !== owner || !active || !options.enabled) return;
+        if (drag !== session || e.pointerId !== drag.id || generation !== token || panel !== owner || !active || !options.enabled) return;
         e.preventDefault(); e.stopPropagation();
         const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
         if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 3) return;
         drag.moved = true; placeAt(drag.left + dx, drag.top + dy);
       }
       function finish(e) {
-        if (!drag || e.pointerId !== drag.id || generation !== token || panel !== owner) return;
+        if (drag !== session || e.pointerId !== drag.id || generation !== token || panel !== owner) return;
         e.stopPropagation(); endDrag(true);
       }
       window.addEventListener("pointermove", move, { passive: false, capture: true });
       window.addEventListener("pointerup", finish, true);
       window.addEventListener("pointercancel", finish, true);
       window.addEventListener("blur", cancel);
-      function cancel() { if (generation === token && panel === owner) endDrag(true); }
+      function cancel() { if (drag === session && generation === token && panel === owner) endDrag(true); }
       dragCleanup = () => {
         window.removeEventListener("pointermove", move, true);
         window.removeEventListener("pointerup", finish, true);
@@ -24375,7 +24699,7 @@
         window.removeEventListener("blur", cancel);
       };
     }
-    function showCombinations(frame, rows) {
+    function showCombinations(frame, rows, message) {
       if (panel && !panel.isConnected) removePanel();
       if (!panel) {
         panel = document.createElement("section"); panel.id = "xcXuShaoCombinations";
@@ -24390,10 +24714,14 @@
           panel.addEventListener(type, event => event.stopPropagation());
         document.body.appendChild(panel);
       }
-      const signature = JSON.stringify(rows);
+      const signature = JSON.stringify([rows, message]);
       if (rendered !== signature) {
         rendered = signature; content.textContent = "";
         heading.textContent = "可连线组合（" + rows.length + "）";
+        if (message) {
+          const note = document.createElement("div"); note.style.color = "#e6c58a";
+          note.textContent = message; content.appendChild(note);
+        }
         if (!rows.length) { const empty = document.createElement("div"); empty.textContent = "当前没有可连线组合"; content.appendChild(empty); }
         for (const row of rows) {
           const item = document.createElement("div"); item.style.cssText = "padding:8px 0;border-top:1px solid #a88e5144";
@@ -24403,74 +24731,144 @@
           const location = document.createElement("div"); location.style.color = "#c3bba9";
           location.textContent = row.direction + "：" + (Math.floor(row.begin / 6) + 1) + "行" + (row.begin % 6 + 1) + "列 → " +
             (Math.floor(row.end / 6) + 1) + "行" + (row.end % 6 + 1) + "列" + (row.hidden ? " · 含遮挡格" : "") + (row.helped ? " · 已获帮助" : "");
-          item.append(name, word, location); content.appendChild(item);
+          item.append(name, word, location);
+          if (row.pickable) {
+            const button = document.createElement("button");
+            button.type = "button"; button.dataset.arcId = String(row.arcId);
+            button.textContent = row.chosen ? "已选，等待确认" : "选择此路线";
+            button.style.cssText = "margin-top:5px;padding:4px 12px;background:#493925;color:#ffe7af;border:1px solid #a88e51;border-radius:4px;cursor:pointer";
+            button.onclick = () => {
+              if (button.isConnected && content?.contains(button) && sameBoard(current, frame))
+                tick({ key: row.key, arcId: row.arcId, merits: frame.merits });
+            };
+            item.appendChild(button);
+          }
+          content.appendChild(item);
         }
       }
       positionPanel(frame);
     }
-    function tick() {
+    function tick(pick = null, due = null) {
       if (!active || !options.enabled) return;
       try {
         const frame = client.read();
         if (!frame) { resetBoard(); return; }
-        if (!sameBoard(current, frame)) { resetBoard(); current = frame; }
+        if ((pick || due) && (!sameBoard(current, frame) || current.merits !== frame.merits)) return;
+        if (!sameBoard(current, frame)) resetBoard();
+        else if (current.merits !== frame.merits) { cancelDelay(); chosen = null; rendered = null; }
+        current = frame;
         const rows = client.combinations(frame);
-        client.hideEggs(frame);
+        if (options.hideEggs) client.hideEggs(frame); else client.clearEggs();
         client.highlight(frame, rows);
-        showCombinations(frame, rows);
-      } catch (error) { resetBoard(); log("error", String(error)); }
+        const message = drive(frame, rows, pick, due);
+        if (current === frame && active && options.enabled) showCombinations(frame, rows, message);
+      } catch (error) { resetBoard(); log("刷新棋盘失败 " + String(error)); }
     }
     function run() {
-      stopPolling();
-      if (active && options.enabled) {
-        const token = generation;
-        tick(); poll = window.setInterval(() => { if (token === generation) tick(); }, 200);
-      }
+      const token = ++generation;
+      poll = window.setInterval(() => { if (token === generation) tick(); }, 200);
+      tick();
     }
     function setEnabled(enabled) {
       if (!active) return false;
+      if (options.enabled === !!enabled) return true;
       const next = { ...options, enabled: !!enabled };
-      if (!persist(next)) { if (enabled) return false; options = next; }
-      if (control) control.querySelector("input").checked = options.enabled;
-      run(); log("toggle", { enabled: options.enabled }); return true;
+      const saved = persist(next);
+      if (!saved && enabled) return false;
+      if (enabled) run();
+      else {
+        options = next;
+        stopPolling();
+      }
+      onStateChange();
+      return saved;
     }
-    function mount() {
+    function mountControls(root) {
+      const warn = document.createElement("div");
+      warn.setAttribute("aria-live", "polite");
+      let mounted = true;
+      function toggle(id, caption) {
+        const label = document.createElement("label"), input = document.createElement("input");
+        input.type = "checkbox"; input.id = id; input.setAttribute("role", "switch");
+        label.append(caption, input); root.appendChild(label);
+        return input;
+      }
+      const auto = toggle("xcXuShaoAutoConnect", "自动连线");
+      const range = document.createElement("div");
+      range.style.cssText = "display:flex;gap:4px;align-items:center;flex-wrap:wrap";
+      function seconds(id, name) {
+        const input = document.createElement("input");
+        input.type = "number"; input.min = "0.1"; input.step = "0.1";
+        input.id = id; input.setAttribute("aria-label", name);
+        input.style.cssText = "box-sizing:border-box;width:50px;height:26px;padding:2px 3px;background:#241f19;color:#ffe6b4;border:1px solid #796748;border-radius:4px";
+        return input;
+      }
+      const min = seconds("xcXuShaoMin", "最短等待秒数"), max = seconds("xcXuShaoMax", "最长等待秒数");
+      range.append("等待", min, "至", max, "秒"); root.appendChild(range);
+      const random = toggle("xcXuShaoRandom", "共字剩 1 秒随机选");
+      const eggs = toggle("xcXuShaoHideEggs", "隐藏干扰鸡蛋");
+      root.appendChild(warn);
+      function sync() {
+        auto.checked = options.autoConnect; eggs.checked = options.hideEggs;
+        random.checked = options.randomLastSecond;
+        min.value = String(options.minSeconds); max.value = String(options.maxSeconds);
+        min.disabled = max.disabled = random.disabled = !auto.checked;
+      }
+      function change(event) {
+        event.stopImmediatePropagation();
+        if (!mounted || !root.isConnected || !active || !options.enabled) return;
+        warn.textContent = "";
+        const next = { ...options };
+        if (event.target === auto) next.autoConnect = auto.checked;
+        else if (event.target === eggs) next.hideEggs = eggs.checked;
+        else if (event.target === random) next.randomLastSecond = random.checked;
+        else {
+          next.minSeconds = min.valueAsNumber;
+          next.maxSeconds = max.valueAsNumber;
+          if (!validRange(next.minSeconds, next.maxSeconds) || !min.validity.valid || !max.validity.valid) {
+            warn.textContent = "等待至少 0.1 秒，最短不能大于最长";
+            sync(); return;
+          }
+        }
+        if (!persist(next)) {
+          if (event.target !== auto || auto.checked) {
+            warn.textContent = "保存失败，已保留原设置"; sync(); return;
+          }
+          options = next;
+          warn.textContent = "自动连线已关，保存失败，重载后可能恢复";
+        }
+        sync(); cancelDelay(); chosen = null; tick();
+      }
+      sync();
+      const inputs = [auto, min, max, random, eggs];
+      for (const input of inputs) input.onchange = change;
+      return () => {
+        mounted = false;
+        for (const input of inputs) input.onchange = null;
+      };
+    }
+    function start() {
+      if (active) return;
+      for (const method of ["read", "combinations", "bounds", "highlight", "clearHighlights", "hideEggs", "clearEggs",
+        "canOperate", "lastSecond", "observe", "stopObserving", "connect"]) {
+        if (typeof client?.[method] !== "function") throw Error("许劭辅助需要更新核心，缺少 " + method);
+      }
+      active = true;
+      if (options.enabled) run();
+      onStateChange();
+    }
+    function dispose() {
       if (!active) return;
-      const grid = document.getElementById("xcSettingsGeneral");
-      if (!grid?.isConnected || control?.isConnected) return;
-      control?.remove(); document.getElementById("xcXuShaoControl")?.remove();
-      control = document.createElement("div"); control.id = "xcXuShaoControl"; control.className = "switch-container";
-      const caption = document.createElement("label"); caption.className = "explanation"; caption.textContent = "许劭辅助";
-      caption.htmlFor = "xcXuShaoToggle";
-      const label = document.createElement("label"); label.className = "switch";
-      const input = document.createElement("input"); input.id = "xcXuShaoToggle"; input.type = "checkbox"; input.checked = options.enabled;
-      input.setAttribute("aria-label", "许劭辅助");
-      const slider = document.createElement("span"), status = document.createElement("span"); slider.className = "slider"; status.className = "status";
-      label.append(input, slider, status); control.append(caption, label);
-      input.addEventListener("change", event => {
-        event.stopPropagation(); if (!control?.contains(input)) return;
-        if (!setEnabled(input.checked)) input.checked = options.enabled;
-      });
-      grid.appendChild(control); placeControl(control); refreshLayout();
+      active = false;
+      stopPolling(); history = new WeakMap();
+      onStateChange();
     }
-    function start() { if (active) return; active = true; mount(); run(); }
-    function dispose() { active = false; stopPolling(); control?.remove(); control = null; }
-    return Object.freeze({ start, mount, dispose, setEnabled,
-      getOptions: () => ({ enabled: options.enabled, position: options.position ? { ...options.position } : null }) });
+    return Object.freeze({ start, dispose, setEnabled, mountControls,
+      isEnabled: () => active && options.enabled,
+      status: () => active && poll !== null ? "running" : "disabled",
+      getOptions: () => ({ ...options, position: options.position ? { ...options.position } : null }) });
   };
   // END GENERATED MODULE: xushao-assist
-  const xuShaoAssist = createXuShaoAssist({
-    window, document, storage: localStorage,
-    client: createXuShaoClient({ getLaya: () => laya, getEngine: () => Laya, document,
-      getMerits: () => window.XC?.initMap?.xuShaoMerits,
-      getSpellName: id => window.XC?.initMap?.spellDict?.[id]?.name }),
-    placeControl: control => settingsLayout.place(control),
-    refreshLayout: () => _0x3f649d(),
-    log: (event, data) => {
-      if (typeof window.__xcAppendLocalSkinDebugLine === "function")
-        window.__xcAppendLocalSkinDebugLine("[许劭辅助] " + event + " " + JSON.stringify(data), false);
-    },
-  });
 
   // BEGIN GENERATED MODULE: peixiu-client
   // Source: src/adapters/peixiu-client.js; run npm run build:userscript. Do not edit this block.
@@ -34961,7 +35359,6 @@
     cardEffectsFeature.dispose();
     cardThemeFeature.dispose();
     cardThemeClient.dispose();
-    xuShaoAssist.dispose();
     peiXiuAssist.dispose();
     window.__xcNativeSkinTabs?.detach();
     window.__xcTenYearNative?.unmountSettings();
@@ -36034,7 +36431,7 @@
   // 布局只维护分组与顺序；开关状态、事件及释放责任仍属于各功能。
   const settingsLayout = (() => {
     const groups = Object.freeze({
-      xcSettingsGeneral: ["skinPaperSwitch", "cardLabelSwitch", "xcXuShaoToggle", "xcPeiXiuToggle", "autoSQKSwitch", "tianshuSwitch", "CDKNotificationSwitch", "handSortPanelSwitch", "cardBackThemeSwitch", "localSkinThemeSwitch", "xcVerticalNameToggle", "xcDeckVisibilityToggle"],
+      xcSettingsGeneral: ["skinPaperSwitch", "cardLabelSwitch", "xcPeiXiuToggle", "autoSQKSwitch", "tianshuSwitch", "CDKNotificationSwitch", "handSortPanelSwitch", "cardBackThemeSwitch", "localSkinThemeSwitch", "xcVerticalNameToggle", "xcDeckVisibilityToggle"],
       xcSettingsBlocking: ["xcTopMarqueeToggle", "xcSkinEffectToggle", "generalSwitch", "xcQuanYuDisplayToggle", "effectBlockSwitch"],
       xcSettingsDaily: ["skipProbWindowSwitch", "countDownSwitch", "seatUISwitch", "xcSecKillPanelToggle", "autoBotSwitch", "autoHGSwitch", "quedingSwitch"],
       xcSettingsTrailing: ["localSkinDebugSwitch"],
@@ -36044,7 +36441,6 @@
     const descriptions = Object.freeze({
       autoSQKSwitch: '斗地主使用, 自动使用手气卡定向刷到选中的牌',
       localSkinThemeSwitch: '本地使用当前未拥有的皮肤, 打开后自动开启皮肤互通, 如:魔孙权通界孙权皮肤',
-      xcXuShaoToggle: '自动标注许劭小游戏棋盘所有战功的可用联连线',
       xcPeiXiuToggle: '地图连线、城市技能和完成地图效果提示；沿用裴秀高级功能/试用权限',
       handSortPanelSwitch: '对手牌进行按规则排序, 打开花色选中后, 让裴秀的采风拥有快速选中所有指定花色的能力',
       xcTopMarqueeToggle: '关闭顶部烦人的公告跑马灯',
@@ -36448,8 +36844,6 @@
     cardEffectsFeature.mount(document.getElementById("cardThemeDialog"));
     handCards.start();
     handCards.mount();
-    xuShaoAssist.start();
-    xuShaoAssist.mount();
     builtinPlugins.start();
     builtinPlugins.mount(document.getElementById("xcPluginList"));
     selfGeneralNameVertical.start();

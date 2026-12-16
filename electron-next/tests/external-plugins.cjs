@@ -5,8 +5,12 @@ const {spawn} = require('node:child_process');
 const {signBundle,publicKey} = require('../scripts/build-plugin.cjs');
 const root = path.join(__dirname,'..');
 const native = process.argv.includes('--native'), real = process.argv.includes('--real');
+const xu = process.argv.includes('--xushao') ? require('./xushao-plugin-fixture.cjs') : null;
+assert(!(xu && real), 'Xu Shao tests use temporary keys only');
 const script = process.env.XC_PLUGIN_SCRIPT || path.join(root,'resources/daxiaochao.user.js');
 const source = fs.readFileSync(script,'utf8');
+const hash = () => crypto.createHash('sha256').update(fs.readFileSync(script)).digest('hex');
+const baseline = hash();
 const temp = fs.mkdtempSync(path.join(os.tmpdir(),'xc-external-'));
 function slice(a,b) {
   const i = source.indexOf(a), j = source.indexOf(b,i);
@@ -31,7 +35,7 @@ const packages = {
   missing:other('dependent',['base']), base:other('base'), cycle:other('base',['dependent'],'1.1.0'),
   wrong:signBundle(manifest,code,crypto.generateKeyPairSync('rsa',{modulusLength:2048}).privateKey)
 };
-let runtime = slice('  // BEGIN GENERATED MODULE: selection-ratings-client','  // BEGIN GENERATED MODULE: xushao-client');
+let runtime = slice('  // BEGIN GENERATED MODULE: selection-ratings-client','  // BEGIN GENERATED MODULE: peixiu-client');
 const keyMatch = runtime.match(/const publisherKey = "([^"]+)"/);
 assert(keyMatch);
 if (real) {
@@ -58,6 +62,7 @@ async function verify(pkgs,release) {
   const check=(name,ok)=>{if(!ok)throw Error(name+' '+notice());results.push(name)};
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const q=sel=>document.querySelector(sel), notice=()=>q('#xcPluginImport [role=status]')?.textContent;
+  const onlyBuiltins=()=>[...document.querySelectorAll('#xcPluginList article')].map(n=>n.dataset.plugin).sort().join()==='auto-claims,selection-ratings,xushao-assist';
   const label=()=>q('#xcGeneralRatingsControl small').textContent;
   const isExternal=()=>label().startsWith('外部');
   const toggle=()=>q('#xcGeneralRatingsToggle').click();
@@ -72,7 +77,9 @@ async function verify(pkgs,release) {
     await idle();
   }
   function start() { builtinPlugins.start();builtinPlugins.mount(q('#xcPluginList')); }
-  mountMainPanelTabs(q('#iframe-source'));start();q('#xcPluginsTab').click();await idle();
+  mountMainPanelTabs(q('#iframe-source'));
+  if (typeof verifyXuShao === 'function') return verifyXuShao({pkgs,start,load,idle,check,q,notice,cache,results});
+  start();q('#xcPluginsTab').click();await idle();
   if (!results.length) {
     check('no cache uses built-in',!isExternal());
     const bundle=JSON.parse(pkgs.valid);
@@ -119,7 +126,7 @@ async function verify(pkgs,release) {
     q('[data-plugin="base"] .xc-plugin-remove').click();await idle();
     check('protect required plugin',notice().includes('请先移除'));
     for(const id of ['dependent','base']) {q('[data-plugin="'+id+'"] .xc-plugin-remove').click();await idle();}
-    check('remove independent IDs',document.querySelectorAll('article').length===2);
+    check('remove independent IDs',onlyBuiltins());
     const claimTitle=()=>q('[data-plugin="auto-claims"] small').textContent;
     const enable=()=>q('#xcPlugin-auto-claimsToggle').click();
     const controls=()=>q('[data-plugin="auto-claims"] .xc-plugin-controls');
@@ -193,7 +200,7 @@ async function verify(pkgs,release) {
     check('unrelated valid cached plugins load in dependency order',q('[data-plugin="dependent"]')&&q('[data-plugin="base"]'));
     builtinPlugins.dispose();
     localStorage.setItem(cache,JSON.stringify([pkgs.valid,pkgs.cycle,pkgs.missing]));start();await idle();
-    check('cyclic cached graph isolated',isExternal()&&notice().includes('循环依赖')&&document.querySelectorAll('article').length===2);
+    check('cyclic cached graph isolated',isExternal()&&notice().includes('循环依赖')&&onlyBuiltins());
     builtinPlugins.dispose();
     localStorage.setItem(cache,JSON.stringify([pkgs.valid,pkgs.updated]));start();await idle();
     check('duplicate cache IDs fail closed',!isExternal()&&notice().includes('重复 ID'));
@@ -230,7 +237,8 @@ const laya={class:key=>managers[key]||fallback},Laya={Text:Sprite};
 window.XC={initMap:{generalGrades:[{id:716,Grade_4:7}]}};
 ${runtime}
 ${tabs}
-(${verify.toString()})(${JSON.stringify(packages).replace(/</g,'\\u003c')},${real}).catch(e=>finish({error:e.stack}));
+${xu ? xu.verifyXuShao.toString() : ""}
+(${verify.toString()})(${JSON.stringify(xu ? xu.packages(key,version) : packages).replace(/</g,'\\u003c')},${real}).catch(e=>finish({error:e.stack}));
 </script>`;
 function launch(url) {
   const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
@@ -260,6 +268,8 @@ const server=http.createServer((req,res)=>{
   if(req.url==='/done'&&req.method==='POST'){
     let body='';req.on('data',b=>body+=b);req.on('end',()=>{
       res.end('ok');const data=JSON.parse(body);
+      assert.equal(hash(),baseline,'core changed during plugin tests');
+      data.coreSHA256=baseline;
       process.stdout.write(JSON.stringify(data)+'\n');process.exitCode=data.results?.length?0:1;
       clearTimeout(timeout);server.close();child.kill();
     });return;
