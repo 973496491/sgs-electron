@@ -1,0 +1,10 @@
+{
+  "id": "selection-ratings",
+  "name": "武将评分",
+  "version": "1.0.0",
+  "minCore": "1.1.0",
+  "dependencies": [],
+  "summary": "选将时，在武将卡下显示当前模式、身份和座次对应的评分。",
+  "description": "显示当前模式下, 所属身份和座次所在的武将评分, 当前服务器返回的评分中: 谋周瑜和曹金玉缺失信息",
+  "entry": "../src/features/selection-ratings.js"
+}

@@ -32947,12 +32947,14 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     ]
   },
   generalStrengthRating: {
-    title: "OL武将评分：CharGrade强度评分数据与消费链，仅调查",
-    verifiedAt: "2026-11-20",
+    title: "OL武将评分内置插件：CharGrade强度评分与插件列表开关",
+    verifiedAt: "2026-12-16",
+    sourceFile: "electron-next/src/features/selection-ratings.js",
     searchKeywords: ["武将评分", "强度评分", "武将评定", "CharGrade", "CharTips", "GetGeneralCharGrade", "SetGeneralsCharGrade", "106016", "106017", "170023", "170024", "TechScore", "选将评分", "卡下评分", "当前身份评分", "评分数据适配", "暂无评分", "SelectNewPaiWeiGeneralWindow", "FirstHand"],
     decodedIndexes: { B: { "177": "assign", "207": "location", "186": "host", "265": "character", "353": "Ofb_Dec", "479": "Ctr" }, _0x3812: { "251": "SelectGeneralHappyNewWindow", "625": "WindowInstanceDict", "693": "GameGeneralManager", "782": "SelectNewPaiWeiGeneralWindow", "941": "SelectGeneralWindow", "977": "SelectGeneralHappyWindow", "1378": "GameContext" } },
     chain: [
-      "最新2026-11-20用户要求设置按钮落盘：名称武将评分，xcGeneralRatingsControl/xcGeneralRatingsToggle，常规组许劭辅助之后；description原样为：显示当前模式下, 所属身份和座次所在的武将评分, 当前服务器返回的评分中: 谋周瑜和曹金玉缺失信息。模块持有localStorage.xcGeneralRatingsEnabled，首次默认true，保存false后新实例恢复关闭，存储失败不改业务状态/UI回滚。只改说明与开关，不改变既有评分数据通路。",
+      "2026-12-16 武将评分首个内置插件 selection-ratings。createBuiltinPluginHost → setProto/addFrame 调 builtinPlugins.start，addFrame → builtinPlugins.mount(xcPluginList) 挂唯一 xcGeneralRatingsControl/xcGeneralRatingsToggle。沿用 xcGeneralRatingsEnabled，首次默认开启。status/onStateChange 反馈就绪、等待、停用和失败重试，停用清原生挂钩/布局/标签/计时器，保留手动诊断。Exit → builtinPlugins.dispose。无新增解码索引。",
+      "历史2026-11-20用户要求设置按钮落盘：名称武将评分，xcGeneralRatingsControl/xcGeneralRatingsToggle，常规组许劭辅助之后；description原样为：显示当前模式下, 所属身份和座次所在的武将评分, 当前服务器返回的评分中: 谋周瑜和曹金玉缺失信息。模块持有localStorage.xcGeneralRatingsEnabled，首次默认true，保存false后新实例恢复关闭，存储失败不改业务状态/UI回滚。只改说明与开关，不改变既有评分数据通路。",
       "selection-ratings.start/mount同时接addFrame与原setProto；模块拥有control及监听，关闭stopRunning清原生挂钩/评分/布局/计时器但保留开关UI和必要诊断，Exit.dispose再清UI/监听，偏好保留。旧DOM事件忽略，change.stopImmediatePropagation防通用设置误写globalConfig，无新巡检/观察器。",
       "打开调试localSkinDebugSwitch从常规组移到共享settingsLayout.xcSettingsTrailing，trailingGrid按需创建并始终放在整个setting.panel-content末尾，动态创建/重建同样保持。调试处理和开关逻辑不改。评分33组、真实HTML/CSS/模块Chromium20项、广播39/显隐10/分类26通过，未游戏内验收；无新增发布路径/asar，部署见架构表武将评分设置开关。",
       "曹金玉/谋周瑜缺项复核：2026-11-20官方普通Config定向character与旧快照同哈希(646ad9b8fea6e56e81717b2bb46199ec3f818b4c0fd8c6c0d82690594d165efb)。基础1651行有740/曹金玉/CaoJinYu、770/周瑜/MouZhouYu/谋前缀，但565条CharGrade均无整条记录；不是仅军八缺项、0分值或姓名识别错。实际adapter九维均general-missing -> 0/10。普通周瑜12/界周瑜308不可借分给770；原生服务端补分未接入也未本次实发，只读结论不证明服务端无分。证据tmp/ol-general-rating-audit/missing-generals-20261120，来源/包哈希见OL指南和架构表；无功能修改或部署。",
@@ -33137,16 +33139,28 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "来源与本次字符偏移见sanguosha.md；仅调查及索引，无运行代码/配置/安装变更，未发账号请求或游戏内实测。"
     ]
   },
+  externalPluginLoader: {
+    title: "外部插件加载器 P08 / 导入插件包 / 恢复内置",
+    verifiedAt: "2026-12-16",
+    sourceFile: "electron-next/src/features/external-plugins.js",
+    docFile: "doc/小抄插件化评估与迁移任务列表.md",
+    searchKeywords: ["外部插件加载器", "插件列表", "导入插件包", "xcPluginImport", "xcExternalPlugins.v1", "createExternalPlugins", "selection-ratings", "恢复内置", "build-plugin.cjs"],
+    decodedIndexes: { _0x871b: { "288": "iframe-source", "564": "createIframe" } },
+    chain: [
+      "setProto/addFrame → builtinPlugins.start 先启动内置再复验缓存。addFrame → mountMainPanelTabs → builtinPlugins.mount(xcPluginList) → xcPluginImport。导入签名包走 install → verify → order → definition → host.replace。无新增解码索引。",
+      "外部 selection-ratings 与内置武将评分共用 xcGeneralRatingsEnabled 和客户端适配器。同 ID 单实例，启动或保存失败恢复旧实现。移除恢复内置，Exit.dispose 清任务和实例。独立包本地导入，未接 COS 插件市场。"
+    ]
+  },
   mainPanelTabs: {
-    title: "主面板分页：全部功能 / 插件列表空页",
+    title: "主面板分页：全部功能 / 插件列表",
     verifiedAt: "2026-12-16",
     sourceFile: "electron-next/resources/daxiaochao.user.js",
     docFile: "doc/代码架构表.md",
     searchKeywords: ["主面板分页", "全部功能", "插件列表", "mountMainPanelTabs", "xcMainTabs", "xcPluginList", "iframe-source", "data-xc-collapsed"],
     decodedIndexes: { _0x871b: { "225": "header", "287": "closeIframe", "288": "iframe-source", "472": "iframe", "564": "createIframe", "618": "toggle-me" } },
     chain: [
-      "addFrame 新建 createIframe → 原 iframe-source 写入 window.XC.iframe → mountMainPanelTabs 在标题下插入 xcMainTabs，同级空页 xcPluginList。xcFeaturesTab / xcPluginsTab 切换 hidden，不替换功能节点，不启停业务。",
-      "_0x4484c9 的 toggle-me 折叠处理同步 data-xc-collapsed。展开保留当前页，Exit / initFrame(true) 移除时处理器随节点退出，重建默认全部功能。未接插件管理器。"
+      "addFrame 新建 createIframe → 原 iframe-source 写入 window.XC.iframe → mountMainPanelTabs 在标题下插入 xcMainTabs，同级 xcPluginList 由 builtinPlugins.mount 挂载武将评分。xcFeaturesTab / xcPluginsTab 切换 hidden，不替换功能节点，不启停业务。",
+      "_0x4484c9 的 toggle-me 折叠处理同步 data-xc-collapsed。展开保留当前页，Exit / initFrame(true) 移除时处理器随节点退出，重建默认全部功能。"
     ]
   },
   mainPanelScrollbar: {

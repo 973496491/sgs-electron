@@ -15,7 +15,9 @@ const template = vm.runInNewContext(strings.slice(strings.indexOf('[')) + ']')
   .map(s => Buffer.from([...s].map(c => alphabet.includes(c) ? base64[alphabet.indexOf(c)] : c).join(''), 'base64').toString())
   .find(s => s.includes('id="wallpaperContainer"'));
 const html = template.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/url\([^)]*\)/g, 'none').replace(/\bsrc="https?:[^"]*"/g, '');
-const create = slice('  function mountMainPanelTabs(', '    settingsLayout.mount();') + '\n}';
+const create = slice('  // BEGIN GENERATED MODULE: selection-ratings-client', '  // BEGIN GENERATED MODULE: xushao-client') +
+  slice('  function mountMainPanelTabs(', '    settingsLayout.mount();') +
+  slice('    builtinPlugins.start();\n    builtinPlugins.mount(', '    selfGeneralNameVertical.start();') + '\n}';
 const collapse = slice('    (((t = document[n(259)](n(618)))', '    document[n(259)](n(547))').trim().slice(1, -1);
 const table = require('../../doc/彩虹表.js').tables._0x871b.all;
 const payload = Buffer.from(JSON.stringify({html, table, create, collapse})).toString('base64');
@@ -23,6 +25,7 @@ const payload = Buffer.from(JSON.stringify({html, table, create, collapse})).toS
 function verify(data) {
   const {html, table, create, collapse} = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(data), c => c.charCodeAt(0))));
   window.XC = {iframe: html};
+  const laya = { class: () => ({GetWindow() {}}) };
   const _0x41a3d0 = i => table[i], n = _0x41a3d0, XIAOCHAO_VERSION = 'test';
   const globalState = {closeIframe: false}, globalConfig = {padding: 0};
   let t;
@@ -49,7 +52,10 @@ function verify(data) {
   const scroll = content.scrollTop;
   check('independent scrolling', scroll > 0 && tabs.getBoundingClientRect().top === top);
   second.click();
-  check('empty plugin panel only', visible(plugins) && plugins.clientHeight > 100 && !plugins.childNodes.length &&
+  check('plugin list shows the built-in ratings card only', visible(plugins) && plugins.clientHeight > 100 &&
+    plugins.querySelectorAll('article').length === 1 && plugins.querySelectorAll('#xcPluginImport').length === 1 &&
+    plugins.querySelector('[data-plugin="selection-ratings"] strong').textContent === '武将评分' &&
+    !content.querySelector('#xcGeneralRatingsToggle') && plugins.scrollWidth <= plugins.clientWidth &&
     !visible(content) && second.getAttribute('aria-selected') === 'true');
   mount();
   check('no duplicate tabs on repeated addFrame', document.querySelectorAll('#xcMainTabs').length === 1 && visible(plugins));
@@ -65,6 +71,8 @@ function verify(data) {
   check('expand restores feature page', visible(content) && !visible(plugins));
   panel.remove(); mount(); second.click();
   check('new panel defaults to first tab and ignores old handlers', visible(id('iframe-source')) && !visible(id('xcPluginList')));
+  id('xcPluginsTab').click();
+  check('rebuilt plugin switch fits panel', visible(id('xcGeneralRatingsToggle')) && document.querySelectorAll('#xcGeneralRatingsControl').length === 1);
   document.getElementById('result').textContent = JSON.stringify(results);
 }
 

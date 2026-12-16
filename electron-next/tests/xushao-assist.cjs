@@ -21,6 +21,7 @@ const publishEnd = source.indexOf('              }),', publishStart);
 assert(publishStart > 0 && publishEnd > publishStart);
 const publication = source.slice(publishStart + 1, publishEnd + '              })'.length);
 const scope = { Object, l: id => id === 177 ? 'assign' : '', w: {},
+  buildTenYearVoiceTargets: require('../src/adapters/ten-year-voice-targets'),
   c: { 'cha_spellextend.sgs': { XSPJ: meritFixture.entries } }, window: {}, document: {}, localStorage: {}, laya: {}, Laya: {},
   createXuShaoAssist: options => options, createXuShaoClient: options => options };
 for (const name of ['L$1','D$1','x$1','M$1','I$1','A$1','h$1','p','j$1','U$1','S$1','b$1','Z$1','N$1','H$1','K','J$1','O','V$1']) scope[name] = {};

@@ -20273,7 +20273,7 @@
     peiXiuAssist.start();
     try { _0x37c403(laya.scene); } catch (_) {}
     eightPlayerGeneralPool.start();
-    selectionRatings.start();
+    builtinPlugins.start();
     const n = _0x47c207;
     function t() { seatOverlay.request(); }
     function e(scene) { seatOverlay.attach(scene); }
@@ -22952,12 +22952,10 @@
   // END GENERATED MODULE: selection-ratings-client
   // BEGIN GENERATED MODULE: selection-ratings
   // Source: src/features/selection-ratings.js; run npm run build:userscript. Do not edit this block.
-  const createSelectionRatings = function createSelectionRatings({ window, client, document, storage,
-    placeControl = () => {}, refreshLayout = () => {}, log = () => {}, isDebug = () => true }) {
+  const createSelectionRatings = function createSelectionRatings({ window, client, storage,
+    onStateChange = () => {}, log = () => {}, isDebug = () => true }) {
     let active = false, requested = false, enabled = true, managerUndo = null, poll = null, retry = null, epoch = 0;
     const key = 'xcGeneralRatingsEnabled';
-    const description = '显示当前模式下, 所属身份和座次所在的武将评分, 当前服务器返回的评分中: 谋周瑜和曹金玉缺失信息';
-    let control = null;
     try { const saved = JSON.parse(storage?.getItem(key) ?? 'null'); if (typeof saved === 'boolean') enabled = saved; } catch (_) {}
     const scopes = new Map();
     function trace(message) { try { log(message); } catch (_) {} }
@@ -23072,7 +23070,10 @@
       if (!active || !enabled || scope.win.destroyed) return;
       if (!scope.open) scope.seenVisible = false;
       scope.open = true;
-      if (poll === null) poll = window.setInterval(tick, 250);
+      if (poll === null) {
+        const token = epoch;
+        poll = window.setInterval(() => { if (active && epoch === token) tick(); }, 250);
+      }
       // enterWindow can finish before the native Show attaches its window to the stage.
     }
     function close(scope) { scope.open = false; clear(scope); stopPollIfIdle(); }
@@ -23109,34 +23110,35 @@
       return true;
     }
     function start() {
+      if (!requested) window.addEventListener?.('xc:selection-ratings-diagnose', onDiagnose);
       requested = true;
-      window.addEventListener?.('xc:selection-ratings-diagnose', onDiagnose);
-      mount();
       if (!enabled) return;
       if (active && (managerUndo || retry !== null)) return;
       active = true; const token = ++epoch;
       let attempts = 0;
       function attempt() {
-        retry = null;
         if (!active || !enabled || epoch !== token) return;
-        try { if (install()) { trace('已安装：卡下评分验证版，无评分显示0/10'); return; } }
+        retry = null;
+        let installed = false;
+        try { installed = install(); }
         catch (e) { if (!attempts) trace('等待客户端 ' + e.message); }
-        if (++attempts < 60) retry = window.setTimeout(attempt, 500);
-        else trace('未安装：窗口管理器未就绪');
+        if (installed) trace('已安装：卡下评分验证版，无评分显示0/10');
+        else if (++attempts < 60) retry = window.setTimeout(attempt, 500);
+        else { stopRunning(); trace('未安装：窗口管理器未就绪'); }
+        if (installed || attempts === 1 || retry === null) onStateChange();
       }
       attempt();
     }
     function stopRunning() {
-      for (const scope of Array.from(scopes.values())) release(scope);
       active = false; epoch++;
       if (retry !== null) window.clearTimeout(retry); retry = null;
       if (poll !== null) window.clearInterval(poll); poll = null;
+      for (const scope of Array.from(scopes.values())) release(scope);
       managerUndo?.(); managerUndo = null;
     }
     function dispose() {
       stopRunning(); requested = false;
       window.removeEventListener?.('xc:selection-ratings-diagnose', onDiagnose);
-      control?.remove(); control = null;
     }
     function setEnabled(value) {
       const next = !!value;
@@ -23144,34 +23146,15 @@
       try { storage?.setItem(key, JSON.stringify(next)); }
       catch (error) { trace('设置保存失败 ' + String(error.message || error)); return false; }
       enabled = next;
-      const input = control?.querySelector('input'); if (input) input.checked = enabled;
-      if (!enabled) stopRunning(); else if (requested) start();
+      if (!enabled) { stopRunning(); onStateChange(); }
+      else if (requested) start();
       trace('开关 ' + (enabled ? '开启' : '关闭'));
       return true;
     }
-    function mount() {
-      if (!requested || !document) return;
-      const grid = document.getElementById('xcSettingsGeneral');
-      if (!grid?.isConnected) return;
-      if (control?.isConnected) { placeControl(control); return; }
-      control?.remove(); document.getElementById('xcGeneralRatingsControl')?.remove();
-      control = document.createElement('div'); control.id = 'xcGeneralRatingsControl'; control.className = 'switch-container';
-      control.setAttribute('data-tooltip', description);
-      const caption = document.createElement('label'); caption.className = 'explanation'; caption.htmlFor = 'xcGeneralRatingsToggle';
-      caption.textContent = '武将评分';
-      const label = document.createElement('label'); label.className = 'switch';
-      const input = document.createElement('input'); input.id = 'xcGeneralRatingsToggle'; input.type = 'checkbox'; input.checked = enabled;
-      input.setAttribute('aria-label', '武将评分'); input.setAttribute('aria-description', description);
-      const slider = document.createElement('span'), status = document.createElement('span');
-      slider.className = 'slider'; status.className = 'status';
-      label.append(input, slider, status); control.append(caption, label);
-      const owner = control;
-      input.addEventListener('change', event => {
-        event.stopImmediatePropagation();
-        if (!requested || control !== owner || !owner.isConnected) return;
-        if (!setEnabled(input.checked)) input.checked = enabled;
-      });
-      grid.appendChild(control); placeControl(control); refreshLayout();
+    function status() {
+      if (!enabled) return 'disabled';
+      if (retry !== null) return 'waiting';
+      return active && managerUndo ? 'running' : 'unavailable';
     }
     function diagnose(source = 'manual') {
       if (!isDebug()) return null;
@@ -23191,19 +23174,392 @@
       if (event.detail) event.detail.handled = true;
       try { diagnose(event.detail?.source || 'event'); } catch (e) { trace('诊断失败 ' + String(e.message || e).slice(0, 240)); }
     }
-    return Object.freeze({ start, mount, dispose, setEnabled, isEnabled: () => enabled, diagnose });
+    return Object.freeze({ start, dispose, setEnabled, isEnabled: () => enabled, status, diagnose });
   };
   // END GENERATED MODULE: selection-ratings
-  const selectionRatings = createSelectionRatings({
-    window, document, storage: localStorage,
-    placeControl: control => settingsLayout.place(control),
-    refreshLayout: () => _0x3f649d(),
-    client: createSelectionRatingsClient({ getLaya: () => laya, getEngine: () => Laya,
-      getGrades: () => window.XC?.initMap?.generalGrades,
-      getLoadState: () => window.XC?.initMap?.generalGradeLoadState }),
-    isDebug: () => !!window.XC?.isDebug,
-    log: message => window.__xcAppendLocalSkinDebugLine?.("[选将评分] " + message, false, "debug"),
-  });
+  // BEGIN GENERATED MODULE: external-plugins
+  // Source: src/features/external-plugins.js; run npm run build:userscript. Do not edit this block.
+  const createExternalPlugins = function createExternalPlugins({ window, document, coreVersion, host, makeDefinition, log }) {
+    const publisherKey = "MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA1XjjQJLB68ZHEQDUWZisa/IR0ja09i/GC0PXf+M4299Strfc1N2fv4ALMAfvPtMwTBC0WVA5ClzHVwlujNCN4+Fj+a5yVhxgTwTrYjIHldPhPsp7D+riGQyb5BuBoN17f5UwjeZwuY1VaQ+pevHG5eFkRCzzV8fOraC0DoOI0GAxw35AfTB0oZ6rAmZ6Ca7riPUqnFrAxDAW6tOGZTSgphG39DT18dm7zooHC4AWaAEXtBi1hOdWzExLAQjGwO7njYXpjOkxr3+YWe5wowVA3zSU9+OrMeT3ByY6EXo733P5vpuAfyphmfcSd1kS/rJpTwnfRYg/+mXbX2kttIHR9eclghNodIeDsmnB64kou6uQ8WQMwkMtgPLtyOE8ggnFz5cE0uhwuSKxL3Dk1J3BVh8vjVJtIi/PwkRQml1YwQV0w0CARR1Lbt6zH5ClVmxeEOweJdpiAS6mINt92NeRpcPSalYZD/ZpECdj5Y/I7bBzUKj8U9tb4ujkEXlIEiBdAgMBAAE=";
+    const cacheKey = 'xcExternalPlugins.v1';
+    const idPattern = /^[a-z][a-z0-9-]{0,47}$/;
+    const versionPattern = /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/;
+    const maxFile = 512 * 1024, maxCache = 2 * 1024 * 1024;
+    const installed = new Map();
+    let active = false, epoch = 0, busy = false, view = null, message = '', snapshot = null;
+    function requireValid(ok, reason) { if (!ok) throw Error(reason); }
+    function compare(a, b) {
+      const left = a.split('.').map(Number), right = b.split('.').map(Number);
+      return left[0] - right[0] || left[1] - right[1] || left[2] - right[2];
+    }
+    function parse(text) {
+      try { return JSON.parse(text); } catch (_) { throw Error('插件文件格式错误'); }
+    }
+    function decode(text) {
+      try { return Uint8Array.from(window.atob(text), c => c.charCodeAt(0)); }
+      catch (_) { throw Error('签名编码错误'); }
+    }
+    async function verify(text) {
+      const crypto = window.crypto?.subtle;
+      requireValid(crypto && window.TextEncoder, '当前页面无法验签，请在安全环境中加载');
+      const encoder = new window.TextEncoder();
+      requireValid(typeof text === 'string' && text.length <= maxFile &&
+        encoder.encode(text).length <= maxFile, '插件包超过 512 KiB');
+      const bundle = parse(text);
+      requireValid(bundle?.format === 1 && typeof bundle.payload === 'string' &&
+        typeof bundle.catalog === 'string' && bundle.catalog.length <= 4096, '不支持的插件包格式');
+      const algorithm = 'RSASSA-PKCS1-v1_5';
+      const key = await crypto.importKey('spki',decode(publisherKey),{name:algorithm, hash:'SHA-256'},false,['verify']);
+      const signed = (kind, body, signature) => crypto.verify(algorithm,key,decode(signature),
+        encoder.encode('xc-plugin/v1/' + kind + '\n' + body));
+      requireValid(await signed('catalog',bundle.catalog,bundle.catalogSignature), '插件目录签名无效');
+      const meta = parse(bundle.catalog);
+      requireValid(meta && typeof meta.id === 'string' && idPattern.test(meta.id) &&
+        typeof meta.version === 'string' && versionPattern.test(meta.version) &&
+        typeof meta.minCore === 'string' && versionPattern.test(meta.minCore) &&
+        [meta.name,meta.summary,meta.description].every(s => typeof s === 'string' && s.trim() && s.length <= 240) &&
+        meta.name.length <= 32, '插件信息无效');
+      requireValid(meta.api === 1, '插件接口版本不兼容');
+      requireValid(versionPattern.test(coreVersion) && compare(coreVersion,meta.minCore) >= 0,
+        '需要小抄 ' + meta.minCore + ' 或更高版本');
+      const deps = meta.dependencies;
+      requireValid(Array.isArray(deps) && deps.length <= 16 && new Set(deps).size === deps.length &&
+        deps.every(id => typeof id === 'string' && idPattern.test(id) && id !== meta.id),'插件依赖无效');
+      const bytes = encoder.encode(bundle.payload);
+      const digest = Array.from(new Uint8Array(await crypto.digest('SHA-256',bytes)),
+        byte => byte.toString(16).padStart(2,'0')).join('');
+      requireValid(bytes.length === meta.bytes && digest === meta.sha256, '插件与目录摘要不符');
+      requireValid(await signed('package',bundle.payload,bundle.signature), '插件包签名无效');
+      const body = parse(bundle.payload);
+      requireValid(body?.id === meta.id && body.version === meta.version && typeof body.source === 'string',
+        '插件标识或版本不匹配');
+      return { text, meta, source:body.source };
+    }
+    // Dependencies are installed plugin IDs. Do not execute any source while resolving the graph.
+    function order(packages, onInvalid) {
+      const stack = new Set(), done = new Set(), result = [];
+      function visit(id) {
+        if (done.has(id)) return;
+        requireValid(!stack.has(id), '插件循环依赖：' + id);
+        const entry = packages.get(id);
+        if (!entry) { requireValid(host.hasBuiltin(id), '缺少依赖：' + id); return; }
+        stack.add(id);
+        try { entry.meta.dependencies.forEach(visit); }
+        finally { stack.delete(id); }
+        done.add(id); result.push(entry);
+      }
+      for (const id of packages.keys()) {
+        if (!onInvalid) visit(id);
+        else try { visit(id); } catch (error) { onInvalid(error); }
+      }
+      return result;
+    }
+    function definition(entry) {
+      // Loaded code is trusted publisher code, not sandboxed. CSP refusal leaves the current instance intact.
+      let factory;
+      try { factory = new Function('"use strict"; return (' + entry.source + '\n);')(); }
+      catch (_) { throw Error('无法编译插件，请检查包格式或页面脚本限制'); }
+      requireValid(typeof factory === 'function', '插件缺少工厂函数');
+      return makeDefinition(entry.meta, factory);
+    }
+    function render() {
+      if (!view) return;
+      view.button.disabled = busy;
+      view.notice.textContent = message;
+      view.notice.hidden = !message;
+    }
+    function report(reason) {
+      message = String(reason?.message || reason).slice(0,160);
+      render();
+      try { log(message); } catch (_) {}
+    }
+    function current(token) { return active && epoch === token; }
+    async function task(action) {
+      if (!active || busy) return;
+      const token = epoch;
+      busy = true; render();
+      try { await action(token); }
+      catch (error) { if (current(token)) report(error); }
+      finally { if (current(token)) { busy = false; render(); } }
+    }
+    function commit(id, entry) {
+      const next = new Map(installed);
+      if (entry) next.set(id,entry); else next.delete(id);
+      order(next);
+      const saved = next.size ? JSON.stringify(Array.from(next.values(), item => item.text)) : null;
+      requireValid(next.size <= 32 && (!saved || saved.length <= maxCache), '插件缓存已满');
+      const storage = window.localStorage;
+      requireValid(storage.getItem(cacheKey) === snapshot, '其他页面已修改插件，请重新加载');
+      const spec = entry ? definition(entry) : null;
+      host.replace(id, spec, () => {
+        try {
+          if (saved === null) storage.removeItem(cacheKey);
+          else storage.setItem(cacheKey,saved);
+        } catch (_) { throw Error('本地保存失败，已保留原插件'); }
+      });
+      snapshot = saved;
+      if (entry) installed.set(id,entry); else installed.delete(id);
+    }
+    function install(file) {
+      return task(async token => {
+        requireValid(file && file.size <= maxFile, '插件包超过 512 KiB');
+        message = '正在验证签名…'; render();
+        const entry = await verify(await file.text());
+        if (!current(token)) return;
+        const {id,name,version} = entry.meta, old = installed.get(id);
+        if (old) {
+          const diff = compare(version,old.meta.version);
+          requireValid(diff > 0, diff < 0 ? '已有更高版本' : '该版本已安装');
+        }
+        commit(id,entry);
+        report(name+' '+version+' 已加载');
+      });
+    }
+    function remove(id) {
+      return task(() => {
+        const old = installed.get(id);
+        if (!old) return;
+        const dependent = Array.from(installed.values()).find(item => item.meta.dependencies.includes(id));
+        requireValid(!dependent, '请先移除依赖此插件的 ' + (dependent?.meta.name || ''));
+        commit(id,null);
+        report(old.meta.name + (host.hasBuiltin(id) ? ' 已恢复内置版' : ' 已移除'));
+      });
+    }
+    async function restore(token) {
+      snapshot = window.localStorage.getItem(cacheKey);
+      if (snapshot === null) return;
+      requireValid(snapshot.length <= maxCache, '插件缓存过大，已跳过');
+      const records = parse(snapshot);
+      requireValid(Array.isArray(records) && records.length <= 32, '插件缓存格式无效');
+      const entries = new Map(), conflicts = new Set(), errors = [];
+      for (const record of records) {
+        let entry;
+        try { entry = await verify(record); }
+        catch (error) { errors.push(error.message); }
+        if (!current(token)) return;
+        if (!entry) continue;
+        if (entries.has(entry.meta.id)) conflicts.add(entry.meta.id);
+        entries.set(entry.meta.id,entry);
+      }
+      for (const id of conflicts) {
+        entries.delete(id);
+        errors.push('重复 ID：'+id);
+      }
+      for (const entry of order(entries, error => errors.push(error.message))) {
+        const {id,dependencies} = entry.meta;
+        try {
+          requireValid(dependencies.every(dep => installed.has(dep) || host.hasBuiltin(dep)), '插件依赖未启动');
+          host.replace(id, definition(entry));
+          installed.set(id,entry);
+        } catch (error) { errors.push(id+'：'+error.message); }
+      }
+      if (errors.length) report('跳过 '+errors.length+' 个插件，'+errors[0]);
+    }
+    function start() {
+      host.start();
+      if (active) return;
+      active = true; ++epoch;
+      void task(restore);
+    }
+    function detach() {
+      if (!view) return;
+      view.input.onchange = view.button.onclick = null;
+      view.bar.remove(); view = null;
+    }
+    function mount(list) {
+      if (!active || !list?.isConnected) return;
+      host.mount(list);
+      if (view?.bar.parentNode === list) return;
+      detach();
+      const bar = document.createElement('div');
+      bar.id = 'xcPluginImport';
+      bar.innerHTML = '<button type="button">导入插件包</button><input type="file" accept=".json" hidden><div role="status" hidden></div>';
+      const input = bar.querySelector('input'), button = bar.querySelector('button');
+      view = {bar,button,input,notice:bar.querySelector('div')};
+      button.onclick = () => { if (bar.isConnected && !busy) input.click(); };
+      input.onchange = event => {
+        event.stopImmediatePropagation();
+        const file = input.files?.[0]; input.value = '';
+        if (file && bar.isConnected && view?.bar === bar) void install(file);
+      };
+      list.appendChild(bar); render();
+    }
+    function dispose() {
+      active = false; ++epoch; busy = false;
+      detach(); host.dispose(); installed.clear(); snapshot = null; message = '';
+    }
+    return Object.freeze({start,mount,dispose,remove});
+  };
+  // END GENERATED MODULE: external-plugins
+  // One slot per plugin ID. Only the signature-checking loader can override built-ins.
+  function createBuiltinPluginHost(definitions, log) {
+    const slots = new Map();
+    const originals = new Map();
+    let mountedList = null;
+    const states = { running: "已启用", disabled: "已停用", waiting: "等待客户端", unavailable: "未能启动" };
+    function report(id, error) { try { log(id, error); } catch (_) {} }
+    for (const definition of definitions) {
+      if (slots.has(definition.id)) { report(definition.id, "已跳过重复注册"); continue; }
+      originals.set(definition.id, definition);
+      slots.set(definition.id, { definition, instance: null, view: null });
+    }
+    function refresh(slot, message) {
+      const view = slot.view;
+      if (!view?.card.isConnected) return;
+      const state = slot.instance?.status() || "unavailable";
+      view.card.dataset.state = message ? "error" : state;
+      view.status.textContent = message || states[state];
+      view.toggle.checked = !!slot.instance?.isEnabled();
+      view.toggle.disabled = !slot.instance;
+      view.retry.hidden = state !== "unavailable";
+    }
+    function stop(slot) {
+      const previous = slot.instance;
+      slot.instance = null;
+      try { previous?.dispose(); } catch (error) { report(slot.definition.id, error); }
+    }
+    function run(slot, action) {
+      try {
+        action();
+        refresh(slot);
+      } catch (error) {
+        stop(slot);
+        report(slot.definition.id, error);
+        refresh(slot);
+      }
+    }
+    function startOne(slot) {
+      run(slot, () => {
+        if (!slot.instance) {
+          let instance;
+          instance = slot.definition.create(() => {
+            if (slot.instance === instance) refresh(slot);
+          });
+          slot.instance = instance;
+          if (!["start", "status", "isEnabled", "setEnabled", "dispose"].every(key => typeof instance?.[key] === "function"))
+            throw Error("插件接口不完整");
+        }
+        if (slot.instance.start()?.then) throw Error("当前接口仅支持同步启动");
+        if (!Object.prototype.hasOwnProperty.call(states, slot.instance.status())) throw Error("未知插件状态");
+      });
+    }
+    function detach(slot) {
+      if (!slot.view) return;
+      const { card, toggle, retry } = slot.view;
+      toggle.onchange = retry.onclick = null;
+      if (slot.view.remove) slot.view.remove.onclick = null;
+      card.remove();
+      slot.view = null;
+    }
+    function mount(list) {
+      if (!list?.isConnected) return;
+      mountedList = list;
+      for (const slot of slots.values()) {
+        if (slot.view?.card.parentNode === list) continue;
+        detach(slot);
+        const spec = slot.definition;
+        const card = document.createElement("article");
+        card.id = spec.controlId + "Control";
+        card.dataset.plugin = spec.id;
+        card.innerHTML = `
+          <label class="xc-plugin-heading">
+            <strong></strong><small>内置</small>
+            <input type="checkbox" role="switch">
+          </label>
+          <p></p>
+          <div class="xc-plugin-footer"><span role="status"></span><button type="button" hidden>重试</button></div>`;
+        card.querySelector("strong").textContent = spec.name;
+        card.querySelector("p").textContent = spec.summary;
+        card.title = spec.description;
+        const toggle = card.querySelector("input"), retry = card.querySelector("button");
+        toggle.id = spec.controlId + "Toggle";
+        toggle.setAttribute("aria-label", spec.name);
+        toggle.setAttribute("aria-description", spec.description);
+        slot.view = { card, toggle, retry, status: card.querySelector('[role="status"]') };
+        const current = () => slot.view?.card === card && card.isConnected;
+        if (spec.externalVersion) {
+          card.querySelector("small").textContent = "外部 " + spec.externalVersion;
+          const remove = document.createElement("button");
+          remove.type = "button"; remove.className = "xc-plugin-remove";
+          remove.textContent = originals.has(spec.id) ? "恢复内置" : "移除";
+          remove.onclick = () => { if (current()) spec.remove(); };
+          retry.parentNode.appendChild(remove);
+          slot.view.remove = remove;
+        }
+        toggle.onchange = event => {
+          event.stopImmediatePropagation();
+          if (!current() || !slot.instance) return;
+          let saved = true;
+          run(slot, () => { saved = slot.instance.setEnabled(toggle.checked); });
+          if (!saved) refresh(slot, "保存失败，已保留原设置");
+        };
+        retry.onclick = () => { if (current()) startOne(slot); };
+        list.insertBefore(card, list.querySelector("#xcPluginImport"));
+        refresh(slot);
+      }
+    }
+    function replace(id, definition, persist) {
+      const previous = slots.get(id);
+      const next = definition || originals.get(id);
+      if (previous) { detach(previous); stop(previous); }
+      try {
+        if (next) {
+          const candidate = { definition:next, instance:null, view:null };
+          slots.set(id,candidate);
+          startOne(candidate);
+          if (!candidate.instance || candidate.instance.status() === "unavailable") throw Error("插件未能启动");
+        } else slots.delete(id);
+        mount(mountedList);
+        persist?.();
+      } catch (error) {
+        const failed = slots.get(id);
+        if (failed) { detach(failed); stop(failed); }
+        if (previous) { slots.set(id,previous); startOne(previous); }
+        else slots.delete(id);
+        mount(mountedList);
+        throw error;
+      }
+    }
+    return Object.freeze({
+      start() { slots.forEach(startOne); },
+      mount, replace, hasBuiltin:id => originals.has(id),
+      dispose() {
+        mountedList = null;
+        for (const [id,slot] of slots) {
+          detach(slot); stop(slot);
+          if (originals.has(id)) slot.definition = originals.get(id);
+          else slots.delete(id);
+        }
+      },
+    });
+  }
+  const builtinPlugins = (() => {
+    const report = message => window.__xcAppendLocalSkinDebugLine?.("[插件列表] " + message, false, "debug");
+    function makeDefinition(meta, factory) {
+      const ratings = meta.id === "selection-ratings";
+      return {
+        id:meta.id, name:meta.name, summary:meta.summary, description:meta.description,
+        controlId:ratings ? "xcGeneralRatings" : "xcPlugin-" + meta.id,
+        externalVersion:meta.version, remove:() => builtinPlugins.remove(meta.id),
+        create:onStateChange => factory({
+          window, document, onStateChange,
+          storage: { getItem:key => localStorage.getItem(key), setItem:(key,value) => localStorage.setItem(key,value) },
+          client:ratings ? createSelectionRatingsClient({ getLaya: () => laya, getEngine: () => Laya,
+            getGrades: () => window.XC?.initMap?.generalGrades,
+            getLoadState: () => window.XC?.initMap?.generalGradeLoadState }) : undefined,
+          isDebug: () => !!window.XC?.isDebug,
+          log:message => ratings ? window.__xcAppendLocalSkinDebugLine?.("[选将评分] " + message, false, "debug")
+            : report(meta.id + " " + message),
+        }),
+      };
+    }
+    const host = createBuiltinPluginHost([makeDefinition({
+      id:"selection-ratings", name:"武将评分",
+      summary:"选将时，在武将卡下显示当前模式、身份和座次对应的评分。",
+      description:"显示当前模式下, 所属身份和座次所在的武将评分, 当前服务器返回的评分中: 谋周瑜和曹金玉缺失信息",
+    },createSelectionRatings)], (id,error) => report(id + " " + String(error)));
+    return createExternalPlugins({window,document,coreVersion:XIAOCHAO_VERSION,host,makeDefinition,log:report});
+  })();
 
   // BEGIN GENERATED MODULE: xushao-client
   // Source: src/adapters/xushao-client.js; run npm run build:userscript. Do not edit this block.
@@ -34153,7 +34509,7 @@
     shaCountDisplay.dispose();
     selfGeneralNameVertical.dispose();
     eightPlayerGeneralPool.dispose();
-    selectionRatings.dispose();
+    builtinPlugins.dispose();
     var n, t, e, i;
     const a = _0x41a3d0;
     window.__xcResetLocalSkinSelections?.();
@@ -35238,7 +35594,7 @@
   // 布局只维护分组与顺序；开关状态、事件及释放责任仍属于各功能。
   const settingsLayout = (() => {
     const groups = Object.freeze({
-      xcSettingsGeneral: ["skinPaperSwitch", "cardLabelSwitch", "xcXuShaoToggle", "xcPeiXiuToggle", "xcGeneralRatingsToggle", "autoSQKSwitch", "autoSignSkipSwitch", "tianshuSwitch", "CDKNotificationSwitch", "handSortPanelSwitch", "cardBackThemeSwitch", "localSkinThemeSwitch", "xcVerticalNameToggle", "xcDeckVisibilityToggle"],
+      xcSettingsGeneral: ["skinPaperSwitch", "cardLabelSwitch", "xcXuShaoToggle", "xcPeiXiuToggle", "autoSQKSwitch", "autoSignSkipSwitch", "tianshuSwitch", "CDKNotificationSwitch", "handSortPanelSwitch", "cardBackThemeSwitch", "localSkinThemeSwitch", "xcVerticalNameToggle", "xcDeckVisibilityToggle"],
       xcSettingsBlocking: ["xcTopMarqueeToggle", "xcSkinEffectToggle", "generalSwitch", "xcQuanYuDisplayToggle", "effectBlockSwitch"],
       xcSettingsDaily: ["skipProbWindowSwitch", "countDownSwitch", "seatUISwitch", "xcSecKillPanelToggle", "autoBotSwitch", "autoHGSwitch", "autoTaskSwitch", "quedingSwitch"],
       xcSettingsTrailing: ["localSkinDebugSwitch"],
@@ -35407,7 +35763,42 @@
           background:#403326; color:#ffe49b; box-shadow:inset 0 -2px #d7ae60;
         }
         #xcMainTabs > button:focus-visible { outline:1px solid #ffe49b; outline-offset:-2px; }
-        #xcPluginList { flex:1; min-height:0; overflow:auto; }
+        #xcPluginList { flex:1; min-height:0; overflow:auto; padding:9px; font:13px/1.6 "Microsoft YaHei",sans-serif; }
+        #xcPluginList article {
+          margin-bottom:8px; padding:11px; border:1px solid #514332; border-radius:8px;
+          background:linear-gradient(145deg,#342d25,#29241f); color:#f6e2b3;
+        }
+        #xcPluginList .xc-plugin-heading { display:flex; align-items:center; gap:7px; cursor:pointer; }
+        #xcPluginList strong { font-size:15px; }
+        #xcPluginList small { padding:0 5px; border-radius:4px; background:#493b29; color:#edca8b; font-size:11px; }
+        #xcPluginList input[role=switch] {
+          appearance:none; -webkit-appearance:none; box-sizing:border-box; margin:0 0 0 auto;
+          width:36px; height:20px; padding:3px; border:0; border-radius:12px; cursor:pointer; background:#655e55;
+        }
+        #xcPluginList input[role=switch]::before {
+          content:""; display:block; width:14px; height:14px; border-radius:50%; background:#fff8e6;
+        }
+        #xcPluginList input[role=switch]:checked { background:#d9ae63; }
+        #xcPluginList input[role=switch]:checked::before { transform:translateX(16px); background:#382b1b; }
+        #xcPluginList input:focus-visible { outline:2px solid #ffe49b; outline-offset:2px; }
+        #xcPluginList p { margin:7px 0 9px; color:#d1c3aa; font:inherit; }
+        #xcPluginList .xc-plugin-footer {
+          display:flex; align-items:center; justify-content:space-between; border-top:1px solid #4d4235;
+          padding-top:7px; color:#bcb2a2; font-size:12px;
+        }
+        #xcPluginList [role=status]::before {
+          content:""; display:inline-block; width:6px; height:6px; margin:0 6px 2px 0; border-radius:50%; background:currentColor;
+        }
+        #xcPluginList [data-state=running] [role=status] { color:#a7d9a3; }
+        #xcPluginList [data-state=unavailable] [role=status], #xcPluginList [data-state=error] [role=status] { color:#ffb393; }
+        #xcPluginList button { padding:1px 7px; border:1px solid #80643c; border-radius:4px; color:#f2de9c; background:#403326; cursor:pointer; }
+        #xcPluginList strong { overflow-wrap:anywhere; min-width:0; }
+        #xcPluginList small, #xcPluginList input[role=switch] { flex-shrink:0; }
+        #xcPluginList small { overflow-wrap:anywhere; max-width:82px; }
+        #xcPluginList .xc-plugin-footer { flex-wrap:wrap; gap:4px; }
+        #xcPluginList #xcPluginImport > button { padding:6px; width:100%; font:inherit; }
+        #xcPluginList button:disabled { opacity:.6; cursor:wait; }
+        #xcPluginImport [role=status] { margin-top:6px; color:#dcc6a4; font-size:12px; overflow-wrap:anywhere; }
         #createIframe > #iframe-source[hidden], #xcPluginList[hidden],
         #createIframe[data-xc-collapsed] > #xcMainTabs,
         #createIframe[data-xc-collapsed] > #xcPluginList { display:none !important; }
@@ -35613,8 +36004,8 @@
     handCards.mount();
     xuShaoAssist.start();
     xuShaoAssist.mount();
-    selectionRatings.start();
-    selectionRatings.mount();
+    builtinPlugins.start();
+    builtinPlugins.mount(document.getElementById("xcPluginList"));
     selfGeneralNameVertical.start();
     selfGeneralNameVertical.mountControls();
     topMarquee.start();

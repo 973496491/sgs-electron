@@ -78,12 +78,19 @@ test('实际配置加载导出语句保留CharGrade引用，无额外网络请�
   const end = source.indexOf('              }),', begin);
   assert(begin > 0 && end > begin);
   const expression = source.slice(begin, end + '              })'.length).slice(1);
-  const context = { Object, l: id => id === 177 ? 'assign' : '', w: {}, c: { 'character.sgs': { WuJiangs: { CharGrade: fixture.ratings } } } };
+  const context = { Object, l: id => id === 177 ? 'assign' : '', w: {}, c: { 'character.sgs': { WuJiangs: { CharGrade: fixture.ratings } } },
+    buildTenYearVoiceTargets: require('../src/adapters/ten-year-voice-targets') };
   for (const name of ['L$1','D$1','x$1','M$1','I$1','A$1','h$1','p','j$1','U$1','S$1','b$1','Z$1','N$1','H$1','K','J$1','O','V$1']) context[name] = {};
   vm.createContext(context); vm.runInContext(expression, context);
   assert.equal(context.w.generalGrades, fixture.ratings);
   assert(source.includes('getGrades: () => window.XC?.initMap?.generalGrades'));
-  assert(source.includes('selectionRatings.start();') && source.includes('selectionRatings.dispose();'));
+  assert(sliceHost('async function setProto()', 'function t()').includes('builtinPlugins.start();'));
+  assert(sliceHost('function addFrame()', 'function _0x4484c9()').includes('builtinPlugins.mount(document.getElementById("xcPluginList"))'));
+  assert(sliceHost('function Exit()', 'cleanupSkinEffectBlocker();').includes('builtinPlugins.dispose();'));
+  function sliceHost(from, to) {
+    const begin = source.indexOf(from), end = source.indexOf(to, begin);
+    assert(begin >= 0 && end > begin); return source.slice(begin, end);
+  }
   assert(source.includes('"[选将评分] " + message, false, "debug"'));
 });
 test('首开真实Card setter候选显示当前身份7/10，缺评分0/10', () => {
@@ -179,6 +186,26 @@ test('晚窗口管理器重试有界，Exit后旧回调不能重启', () => {
   const old = [...h.timeouts.values()][0]; h.feature.dispose(); old();
   assert.equal(h.timeouts.size, 0); assert.equal(h.manager.GetWindow, h.originalGet);
 });
+test('插件等待期间快速启停，旧回调不清新任务，预算耗尽可重试', () => {
+  const h = harness(); h.setManagerReady(false); h.feature.start();
+  const old = [...h.timeouts.values()][0]; assert.equal(h.feature.status(), 'waiting');
+  h.feature.setEnabled(false); assert.equal(h.feature.status(), 'disabled');
+  h.feature.setEnabled(true); old(); h.feature.start(); assert.equal(h.timeouts.size, 1);
+  for (let i = 0; i < 59; ++i) {
+    const [id, callback] = [...h.timeouts][0]; h.timeouts.delete(id); callback();
+  }
+  assert.equal(h.timeouts.size, 0); assert.equal(h.feature.status(), 'unavailable');
+  h.setManagerReady(true); h.feature.start(); assert.equal(h.feature.status(), 'running');
+  h.feature.dispose();
+});
+test('旧轮询不更新重新启用的评分，现有窗口只保留一份标签', () => {
+  const h = harness(), w = h.win(); h.show(w);
+  const old = [...h.intervals.values()][0];
+  h.feature.setEnabled(false); h.feature.setEnabled(true); old();
+  assert.equal(h.label(w.generalUis[0]), undefined); h.tick();
+  assert.equal(h.label(w.generalUis[0]).text, '7/10'); assert.equal(h.intervals.size, 1);
+  h.feature.dispose();
+});
 test('卸载不覆盖后装包装器；旧包装层失活后不再建立评分', () => {
   const h = harness(), w = h.win(); h.show(w);
   const previous = h.manager.GetWindow; function later() { return previous.apply(this, arguments); }
@@ -196,7 +223,7 @@ test('调试晚打开：实际debug-open派发即时快照，不依赖丢弃的�
   const h = harness({ debug: false, pending: true }), w = h.win(); h.show(w); h.tick();
   assert.equal(h.logs.length, 0); h.setDebug(true);
   const a = source.indexOf('      const ratingRequest = { source: "debug-open", handled: false };');
-  const b = source.indexOf('      // 用于区分', a); assert(a > 0 && b > a);
+  const b = source.indexOf('      const poolRequest =', a); assert(a > 0 && b > a);
   const fallback = [];
   vm.runInNewContext(source.slice(a, b), { window: h.host,
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } },

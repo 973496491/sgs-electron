@@ -1,10 +1,8 @@
-// Owns the persisted switch, settings control, native window leases and score labels.
-module.exports = function createSelectionRatings({ window, client, document, storage,
-  placeControl = () => {}, refreshLayout = () => {}, log = () => {}, isDebug = () => true }) {
+// Built-in plugin. The host renders its switch; this controller owns preferences and native leases.
+module.exports = function createSelectionRatings({ window, client, storage,
+  onStateChange = () => {}, log = () => {}, isDebug = () => true }) {
   let active = false, requested = false, enabled = true, managerUndo = null, poll = null, retry = null, epoch = 0;
   const key = 'xcGeneralRatingsEnabled';
-  const description = '显示当前模式下, 所属身份和座次所在的武将评分, 当前服务器返回的评分中: 谋周瑜和曹金玉缺失信息';
-  let control = null;
   try { const saved = JSON.parse(storage?.getItem(key) ?? 'null'); if (typeof saved === 'boolean') enabled = saved; } catch (_) {}
   const scopes = new Map();
   function trace(message) { try { log(message); } catch (_) {} }
@@ -119,7 +117,10 @@ module.exports = function createSelectionRatings({ window, client, document, sto
     if (!active || !enabled || scope.win.destroyed) return;
     if (!scope.open) scope.seenVisible = false;
     scope.open = true;
-    if (poll === null) poll = window.setInterval(tick, 250);
+    if (poll === null) {
+      const token = epoch;
+      poll = window.setInterval(() => { if (active && epoch === token) tick(); }, 250);
+    }
     // enterWindow can finish before the native Show attaches its window to the stage.
   }
   function close(scope) { scope.open = false; clear(scope); stopPollIfIdle(); }
@@ -156,34 +157,35 @@ module.exports = function createSelectionRatings({ window, client, document, sto
     return true;
   }
   function start() {
+    if (!requested) window.addEventListener?.('xc:selection-ratings-diagnose', onDiagnose);
     requested = true;
-    window.addEventListener?.('xc:selection-ratings-diagnose', onDiagnose);
-    mount();
     if (!enabled) return;
     if (active && (managerUndo || retry !== null)) return;
     active = true; const token = ++epoch;
     let attempts = 0;
     function attempt() {
-      retry = null;
       if (!active || !enabled || epoch !== token) return;
-      try { if (install()) { trace('已安装：卡下评分验证版，无评分显示0/10'); return; } }
+      retry = null;
+      let installed = false;
+      try { installed = install(); }
       catch (e) { if (!attempts) trace('等待客户端 ' + e.message); }
-      if (++attempts < 60) retry = window.setTimeout(attempt, 500);
-      else trace('未安装：窗口管理器未就绪');
+      if (installed) trace('已安装：卡下评分验证版，无评分显示0/10');
+      else if (++attempts < 60) retry = window.setTimeout(attempt, 500);
+      else { stopRunning(); trace('未安装：窗口管理器未就绪'); }
+      if (installed || attempts === 1 || retry === null) onStateChange();
     }
     attempt();
   }
   function stopRunning() {
-    for (const scope of Array.from(scopes.values())) release(scope);
     active = false; epoch++;
     if (retry !== null) window.clearTimeout(retry); retry = null;
     if (poll !== null) window.clearInterval(poll); poll = null;
+    for (const scope of Array.from(scopes.values())) release(scope);
     managerUndo?.(); managerUndo = null;
   }
   function dispose() {
     stopRunning(); requested = false;
     window.removeEventListener?.('xc:selection-ratings-diagnose', onDiagnose);
-    control?.remove(); control = null;
   }
   function setEnabled(value) {
     const next = !!value;
@@ -191,34 +193,15 @@ module.exports = function createSelectionRatings({ window, client, document, sto
     try { storage?.setItem(key, JSON.stringify(next)); }
     catch (error) { trace('设置保存失败 ' + String(error.message || error)); return false; }
     enabled = next;
-    const input = control?.querySelector('input'); if (input) input.checked = enabled;
-    if (!enabled) stopRunning(); else if (requested) start();
+    if (!enabled) { stopRunning(); onStateChange(); }
+    else if (requested) start();
     trace('开关 ' + (enabled ? '开启' : '关闭'));
     return true;
   }
-  function mount() {
-    if (!requested || !document) return;
-    const grid = document.getElementById('xcSettingsGeneral');
-    if (!grid?.isConnected) return;
-    if (control?.isConnected) { placeControl(control); return; }
-    control?.remove(); document.getElementById('xcGeneralRatingsControl')?.remove();
-    control = document.createElement('div'); control.id = 'xcGeneralRatingsControl'; control.className = 'switch-container';
-    control.setAttribute('data-tooltip', description);
-    const caption = document.createElement('label'); caption.className = 'explanation'; caption.htmlFor = 'xcGeneralRatingsToggle';
-    caption.textContent = '武将评分';
-    const label = document.createElement('label'); label.className = 'switch';
-    const input = document.createElement('input'); input.id = 'xcGeneralRatingsToggle'; input.type = 'checkbox'; input.checked = enabled;
-    input.setAttribute('aria-label', '武将评分'); input.setAttribute('aria-description', description);
-    const slider = document.createElement('span'), status = document.createElement('span');
-    slider.className = 'slider'; status.className = 'status';
-    label.append(input, slider, status); control.append(caption, label);
-    const owner = control;
-    input.addEventListener('change', event => {
-      event.stopImmediatePropagation();
-      if (!requested || control !== owner || !owner.isConnected) return;
-      if (!setEnabled(input.checked)) input.checked = enabled;
-    });
-    grid.appendChild(control); placeControl(control); refreshLayout();
+  function status() {
+    if (!enabled) return 'disabled';
+    if (retry !== null) return 'waiting';
+    return active && managerUndo ? 'running' : 'unavailable';
   }
   function diagnose(source = 'manual') {
     if (!isDebug()) return null;
@@ -238,5 +221,5 @@ module.exports = function createSelectionRatings({ window, client, document, sto
     if (event.detail) event.detail.handled = true;
     try { diagnose(event.detail?.source || 'event'); } catch (e) { trace('诊断失败 ' + String(e.message || e).slice(0, 240)); }
   }
-  return Object.freeze({ start, mount, dispose, setEnabled, isEnabled: () => enabled, diagnose });
+  return Object.freeze({ start, dispose, setEnabled, isEnabled: () => enabled, status, diagnose });
 };

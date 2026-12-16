@@ -68,6 +68,11 @@
     },
     {
       "sourceRoot": "repo",
+      "source": "electron-next/src/features/external-plugins.js",
+      "target": "modules/features/external-plugins.js"
+    },
+    {
+      "sourceRoot": "repo",
       "source": "electron-next/src/features/deck-visibility.js",
       "target": "modules/features/deck-visibility.js"
     },
