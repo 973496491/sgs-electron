@@ -40,14 +40,14 @@ function fixture() {
     },
     ActivityManager: {
       GetTaskItemType: () => 1, SendDDZTLLInfoReq: record('ddz-info'),
-      GetNewFestivalSignData: id => id === 71 ? { id, awards: [{ date: 20261021 }, { date: 20261020 }] } : null,
+      NewFestivalSignDataDic:{_maps:{71:{id:71,awards:[{date:20261021},{date:20261020}]}}}, NewFestivalSignNeedShow:()=>true,
       GetFesSignAwdState: award => award.date === 20261021 ? 2 : 0,
       SendNewClientFestivalSignGetRewardReq: record('sign'),
       HasDDZTLLRewardRed: true, SendDDZTLLAwardReq: record('ddz-award'),
       HasJDRewardRed: true, ReqDrawAllJDRwd: record('jd-award'),
       SendGetNewJDInfoReq: record('jieyue-query'), ReqDrawAllNewJDRwd: record('jieyue-award'),
     },
-    WelfareManger: { ReqJgqyInfo: record('wine-query'), ReqJgqyGetStoreWine: record('wine'),
+    WelfareManger: { JgqyuserInfo:{IsBuyStoreWine:()=>true,CurrentStoreWineCount:1}, ReqJgqyInfo: record('wine-query'), ReqJgqyGetStoreWine: record('wine'),
       ReqJbpInfo: record('tree-query'), ReqJbpTreeUsing: record('tree-chop'), ReqJbpAwd: record('tree-award'),
       JbpUserData: {Status:1,Level:1}, LotteryHasFreeNode:true, SendClientLotteryReq:record('lottery') },
     BlessManager: {CanFreeBless:true, FreeBlessItemEnough:true},
@@ -65,7 +65,12 @@ function fixture() {
       atlasGeneralDict: { _maps: { 11: true, 12: false } }, GeneralAtlasRewardReq: record('atlas'),
     },
   };
-  const signView={signState:2,itemList:[{type:1,baseData:{ID:1000},OnSignClick:record('daily-sign')}],totalItemList:[{type:3,OnSignClick:record('total-sign')}]};
+  Object.assign(managers.WelfareManger, emitter(), {
+    GetKanShuPropID:()=>0, ReqJbpInfo(){ calls.push(['tree-query']); this.event('UPDATE_JBP_USER_INFO'); }
+  });
+  Object.assign(managers.GameGoodsManager,{SelfBagFinished:true,GetGoodsNumByBaseID:()=>1});
+  managers.LoginManager={signDataInit:true,CheckInfo:[1,2,3],SubCheckGetInfo:[1,2],TotalSignNum:7,
+    VipPrizeGetInfo:[],AddupprizeDays:[],RequestLoginPrize(day,type){record(type===1?'daily-sign':type===2?'extra-sign':'total-sign')(day,type);}};
   const context = {
     Promise, Set, Map,
     Date: class extends Date { static now() { return now; } },
@@ -73,18 +78,27 @@ function fixture() {
       addEventListener(name, fn) { if (!events.has(name)) events.set(name, new Set()); events.get(name).add(fn); },
       removeEventListener(name, fn) { if (events.has(name)) events.get(name).delete(fn); },
     },
-    document: { getElementById: id => controls.get(id) || null },
+    document: {
+      getElementById: id => controls.get(id) || null,
+      createElement: () => ({
+        set id(v){controls.set(v,this);}, append(){}, setAttribute(){},
+        click(){return this.onclick({stopPropagation(){}});},
+        change(value){this.checked=value;return this.onchange({currentTarget:this,stopPropagation(){}});}
+      })
+    },
     setTimeout(fn, delay) { const id = ++sequence; jobs.set(id, { at: now + delay, fn }); return id; },
     clearTimeout(id) { jobs.delete(id); },
     appendLocalSkinDebugLine: (...args) => { logs.push(args[0]); logCalls.push(args); },
     globalState: { autoTaskRunning: false }, globalConfig: { autoTaskSwitch: true, yuekaRemindSwitch: true },
-    timer: { clear() {} },
+    timer: { clear() {}, now:()=>Date.UTC(2026,11,16) },
+    XIAOCHAO_VERSION:"1.1.0", localStorage: {getItem:()=>null, setItem(){}}, Laya:{},
     _0x1a312f:record('free-gift'),
-    laya: { get:()=>signView, ged: emitter(), class: name => managers[name], goods: id => ({ CheckHasPropItem: id === 99 }) },
-    _0x1e5192: { taskIds: new Set(), seriesList: [1], goodsID: id => ({ name: id === 98 ? '抵价券' : '普通道具' }) },
+    laya: { get:()=>assert.fail("领取不创建签到视图"), ged: emitter(), class: name => managers[name], goods: id => ({ CheckHasPropItem: id === 99 }) },
+    _0x1e5192: { signAwards:[{month:12,loginday:3,goods:"1000,1"},{month:12,loginday:7,totalRewards:"1000,1"}],treeAwards:[{grade:1,buyItem:12130101,needMoney:100}], taskIds: new Set(), seriesList: [1], goodsID: id => ({ name: id === 98 ? '抵价券' : '普通道具' }) },
     _0x46e1d4: { v: true }, _0x1804b1() {},
     drum() {}, wujiang() {}, kanshu() {}, yueka() {}, dummy() {}, openAutoShouQiConfig() {},
     autoSign() {}, closeBaiShengGenerals() {}, reorderCard() {},
+    openSkinPackPurchaseWindow() { assert.fail('领取不得触发皮肤包商城'); },
   };
   for (const [name, table] of [['_0x41a3d0', '_0x871b'], ['_0x47c207', '_0x3812'], ['_0x4efae6', '_0x3911'], ['J', '_0x497b']]) {
     const values = { ...tables[table].all, ...tables[table].used };
@@ -92,16 +106,24 @@ function fixture() {
   }
   vm.createContext(context);
   vm.runInContext('laya.caller = ({' + slice('    caller: (() => {', '    class(n, t, e) {') + '}).caller;', context);
-  if (source.includes('  const autoTasks = (() => {')) {
-    vm.runInContext(slice('  const autoTasks = (() => {', '  window.__xcRunEightPveFigureOut') + '\nglobalThis.api = autoTasks;', context);
-    const boundary = source.includes('  // 统一领取拥有') ? '  };\n  // 统一领取' : '  };\n  // 自动任务';
-    vm.runInContext('Object.assign(laya, {' + slice('    task(enabled, source = "TASK_VIP") {', boundary) + '});', context);
-  } else {
-    // Baseline: real initAllButtons dispatches to an event without a registered receiver.
-    context.api = { start() {}, request() { return Promise.resolve(false); } };
-  }
+  context.window.localStorage = context.localStorage;
+  context.createSelectionRatingsClient=()=>({});
+  context.createSelectionRatings=()=>({start(){},dispose(){},status:()=>'disabled',setEnabled(){},isEnabled:()=>false});
+  // Exercise the assembled plugin's controls with a minimal DOM. Browser tests cover the host container.
+  vm.runInContext(slice('  // BEGIN GENERATED MODULE: external-plugins','  // BEGIN GENERATED MODULE: xushao-client')
+    .replace('owner = bound = api;', 'owner = bound = api; globalThis.activeClaims = api;') +
+    '\nglobalThis.api = {...autoTasks,dispose(){builtinPlugins.dispose();autoTasks.dispose();}};',context);
+  vm.runInContext('Object.assign(laya, {' + slice('    task(enabled, source = "TASK_VIP") {', '  };\n  // 统一领取') + '});',context);
   vm.runInContext(slice('  const _0x408e48 = {', '  function _0x1804b1()') + '\nglobalThis.initButtons = initAllButtons;', context);
-  for (const id of ['autoTaskSwitch', 'task']) controls.set(id, { id, checked: true, disabled: false, type: 'checkbox' });
+  const init = context.initButtons;
+  let mounted;
+  context.initButtons = () => {
+    init();
+    if (context.activeClaims && mounted !== context.activeClaims) {
+      mounted = context.activeClaims;
+      mounted.mountControls({isConnected:true,append(){}});
+    }
+  };
   function addTask(id, changes = {}) {
     const task = { id, CanAward: true, CanRewardCount: 2, baseVo: { TaskRewardItem: [] }, ...changes };
     taskData.set(id, task); context._0x1e5192.taskIds.add(id); return task;
@@ -125,11 +147,11 @@ function fixture() {
   function daily(day) {
     context.day = day;
     // Evaluate the actual conditional block from the secret-info response branch.
-    const begin = source.includes('        if (timer[J(420)] !== t)') ? '        if (timer[J(420)] !== t)' : '        timer[J(420)] != t &&';
+    const begin = '        if (autoTasks.loginDue(t))';
     const body = slice(begin, '\n      } else if');
     vm.runInContext('{ const t = day; ' + body + ' }', context);
   }
-  return { ...context, context, managers, calls, logs, logCalls, controls, taskData, addTask, advance, setEnabled, daily, jobs, events, signView };
+  return { ...context, context, managers, calls, logs, logCalls, controls, taskData, addTask, advance, setEnabled, daily, jobs, events };
 }
 function nativeManager(f, lookup = native.methods.lookup) {
   for (const task of f.taskData.values()) task.baseVo.CheckVersionFiltrate = () => false;
@@ -237,6 +259,7 @@ function gameLifecycle(f) {
   Object.assign(f.context, {
     shaCountDisplay: { start: noop, stop: noop }, selfGeneralNameVertical: { request: noop, reset: noop },
     handCards: { setMatchActive: noop }, xinYouCardTags: { reset: noop },
+    cardEffectsFeature: null, shiXiTags: { resetForStart: noop, stop: noop, start: noop }, peiXiuAssist: {resume:noop},
     aliveCountrySummary: { stop: noop, start: noop }, UI: {}, room: { size: 8, reset: noop },
     closeAutoShouQiDialog: noop, clearAdvancedFeatureTrial: noop, getSeatUIs: noop,
     _0x30ee40: noop, _0x3cdad4: {}, getseven: noop, retry: noop, console: { warn: noop },
@@ -280,7 +303,8 @@ if (require.main === module) (async () => {
     for (const source of ['daily','switch','button']) {
       const f = fixture(); f.addTask(58538); f.initButtons();
       if (source === 'daily') f.daily(200);
-      else f.controls.get(source === 'button' ? 'task' : 'autoTaskSwitch')[tables._0x871b.all[source === 'button' ? 236 : 504]]();
+      else if (source === 'button') f.controls.get('xcClaimsCollect').click();
+      else { f.setEnabled(false); f.controls.get('xcClaimsAutomatic').change(true); }
       await f.advance(7000); assertDaily(f, true);
       assert.equal(f.timer.lastTaskDate, source === 'daily' ? 200 : undefined);
     }
@@ -290,7 +314,7 @@ if (require.main === module) (async () => {
       const f = fixture(); f.addTask(58538); f.initButtons();
       const p = f.api.request(true, 'game.end'); await f.advance(at);
       if (source === 'daily') f.daily(201);
-      const joined = source === 'button' ? f.controls.get('task').onmousedown() : f.api.request(true, source, source === 'daily' ? 201 : null);
+      const joined = source === 'button' ? f.controls.get('xcClaimsCollect').click() : f.api.request(true, source, source === 'daily' ? 201 : null);
       assert.equal(p, joined, source + '@' + at);
       f.api.request(true, 'button'); f.api.request(true, 'TASK_VIP');
       await f.advance(12000); assert.equal(await p, true); assertDaily(f, true);
@@ -305,7 +329,7 @@ if (require.main === module) (async () => {
   });
   await test('完整领取中合并局后不降级每日范围，同局后续通知仍去重', async () => {
     const f = fixture(); f.addTask(58538); f.initButtons();
-    const p = f.controls.get('task').onmousedown(); await f.advance(500);
+    const p = f.controls.get('xcClaimsCollect').click(); await f.advance(500);
     assert.equal(p, f.api.request(true, 'game.end')); await f.advance(7000); assert.equal(await p, true);
     assertDaily(f, true); const count = f.calls.length;
     assert.equal(await f.api.request(true, 'game.end'), false); assert.equal(f.calls.length, count);
@@ -328,7 +352,7 @@ if (require.main === module) (async () => {
     }
   });
   await test('十四条链路从真实手动按钮全部提交，不需要任何回包', async () => {
-    const f = fixture(); f.initButtons(); const p = f.controls.get('task').onmousedown();
+    const f = fixture(); f.initButtons(); const p = f.controls.get('xcClaimsCollect').click();
     await f.advance(7000); assert.equal(await p, true);
     for (const name of ['award','qifu','qifu-new','jd-award','jieyue-award','ddz-award','card','wine','daily-sign','drum','recruit','salary-day','tree-award'])
       assert(f.calls.some(c => c[0] === name), name + ': ' + JSON.stringify(f.calls));
@@ -373,7 +397,10 @@ if (require.main === module) (async () => {
   await test('第一张卡/签到项/任务/军典等级失败不阻断同组后续项目', async () => {
     const f=fixture(); f.addTask(2); f.managers.TaskManager.RequestTaskAward=id=>{if(id===1)throw Error('task');f.calls.push(['award',id]);};
     f.managers.NewPrivilegeCardManager.SendNewPrivilegeCardDailyRewardReq=id=>{if(id===1)throw Error('card');f.calls.push(['card',id]);};
-    f.signView.itemList.unshift({type:1,baseData:{ID:1},OnSignClick(){throw Error('sign');}});
+    f.managers.LoginManager.SubCheckGetInfo=[2];
+    f.context._0x1e5192.signAwards.unshift({month:12,loginday:1,goods:"1000,1"});
+    const sign=f.managers.LoginManager.RequestLoginPrize;
+    f.managers.LoginManager.RequestLoginPrize=(day,type)=>{if(day===1)throw Error('sign'); sign(day,type);};
     f.managers.TaskManager.SendGetJdCalcQuestRewardReq=level=>{if(level===1)throw Error('jd');f.calls.push(['jd-task',level]);};
     f.initButtons(); const p=f.api.request(true,'button'); await f.advance(7000); assert.equal(await p,true);
     for(const [name,id] of [['award',2],['card',2],['jd-task',3]])assert(f.calls.some(c=>c[0]===name&&c[1]===id));
@@ -382,10 +409,14 @@ if (require.main === module) (async () => {
   await test('原任务查询别名兼容当前和旧原生方法，不能绑定歧义查询', async () => {
     for(const lookup of [native.methods.lookup,native.oldLookup]){
       const f=fixture(), manager=nativeManager(f,lookup); f.taskData.get(1).IsNewQusetType=true;
+      f.taskData.get(1).HasServerData=true;
+      f.managers.ServerProxy={_events:{decodeUserQuestInfoRep:{caller:{
+        getTaskListFromServer(){},UpTaskState(){},GetServerTaskDataByTaskID:id=>f.taskData.get(id)
+      }}}};
       assert.equal(manager.GetAllTaskDataByTaskID(1),f.taskData.get(1));
       if (lookup === native.oldLookup) continue; // 旧查询单独验证，不能拼接不同快照的领奖内部名。
       f.initButtons();
-      const p=f.controls.get('task').onmousedown(); await f.advance(7000); assert.equal(await p,true);
+      const p=f.controls.get('xcClaimsCollect').click(); await f.advance(7000); assert.equal(await p,true);
       assert(f.calls.some(c=>c[0]==='new-award'&&c[1]===1));
     }
     const f=fixture(); const proto=vm.runInContext('({'+native.methods.lookup+','+native.methods.lookup.replace(/^Z\(/,'Other(')+'})',f.context);
@@ -406,11 +437,12 @@ if (require.main === module) (async () => {
     f.setEnabled(false);const count=f.calls.length;
     for(const from of ['daily','game.end','TASK_VIP'])assert.equal(await f.api.request(true,from,101),false);
     await f.advance(10000);assert.equal(f.calls.length,count);
-    const manual=f.controls.get('task').onmousedown();await f.advance(7000);assert.equal(await manual,true);
+    const manual=f.controls.get('xcClaimsCollect').click();await f.advance(7000);assert.equal(await manual,true);
   });
-  await test('开关先触发action再写回配置也能执行，关开关立即取消后续发送', async () => {
-    const f=fixture();f.initButtons();f.setEnabled(false);f.controls.get('autoTaskSwitch').checked=true;
-    const p=f.api.request(true,'switch');f.setEnabled(true);await f.advance(500);const count=f.calls.length;
+  await test('插件先写回自动配置再领取，关开关立即取消后续发送', async () => {
+    const f=fixture();f.initButtons();f.setEnabled(false);
+    const p=f.controls.get('xcClaimsAutomatic').change(true);assert.equal(f.globalConfig.autoTaskSwitch,true);
+    await f.advance(500);const count=f.calls.length;
     f.setEnabled(false);await f.advance(10000);assert.equal(await p,false);assert.equal(f.calls.length,count);assert.equal(f.jobs.size,0);
     assert.equal(f.globalState.autoTaskRunning,false);assert.equal(f.timer.lastTaskDate,undefined);
   });
@@ -464,12 +496,18 @@ if (require.main === module) (async () => {
     f.daily(100);await f.advance(7000);assert.equal(f.timer.lastTaskDate,100);
     f.daily(100);await f.advance(7000);assert.equal(f.calls.filter(c=>c[0]==='refresh').length,1);
     f.daily(101);await f.advance(7000);assert.equal(f.timer.lastTaskDate,101);assert.equal(f.calls.filter(c=>c[0]==='refresh').length,2);
-    f.managers.Self={};const next=f.api.request(true,'daily',101);await f.advance(7000);assert.equal(await next,true);
+    f.managers.Self={};f.daily(101);await f.advance(7000);
     assert.equal(f.calls.filter(c=>c[0]==='refresh').length,3,'新账号同日不能继承旧日期');
+    f.managers.Self.ClientId=78;f.daily(101);await f.advance(7000);
+    assert.equal(f.calls.filter(c=>c[0]==='refresh').length,4,'复用 Self 换账号同日也应触发');
   });
   await test('返回Promise的领取拒绝也被忽略，后续链路执行且没有重复记录', async () => {
     const f=fixture();f.managers.ActivityManager.SendGetNewJDInfoReq=()=>Promise.reject(Error('async-query'));
     f.context._0x1a312f=()=>Promise.reject(Error('async-gift'));f.managers.GameShopManager.CheckGoodsLimit=()=>false;
+    f.timer.now=()=>Date.UTC(2026,11,16);
+    f.context._0x1e5192.claimSales=[13360001,11578201].map(item_id=>({item_id,time1:'20250101T000000',time2:'20280101T000000'}));
+    f.laya.goods=ID=>({ID,pricetype:140,yuanbao:0,tongqian:0,IsInSellTime:true,IsCanBuy:true});
+    Object.assign(f.managers.GameShopManager,{IsTargetSaleCountReady:()=>true,IsDailyFreeGoodsCanBuy:()=>true,GetItemPrice:(id,t)=>[t,0]});
     f.initButtons();const p=f.api.request(true,'button');await f.advance(7000);assert.equal(await p,true);
     assert.equal(f.logs.filter(x=>x.includes('async-query')).length,1);assert.equal(f.logs.filter(x=>x.includes('async-gift')).length,2);
     assert.equal(f.calls.filter(c=>c[0]==='drum').length,3);

@@ -58,6 +58,16 @@
     },
     {
       "sourceRoot": "repo",
+      "source": "electron-next/src/adapters/auto-claims-client.js",
+      "target": "modules/adapters/auto-claims-client.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/features/auto-claims.js",
+      "target": "modules/features/auto-claims.js"
+    },
+    {
+      "sourceRoot": "repo",
       "source": "electron-next/src/adapters/selection-ratings-client.js",
       "target": "modules/adapters/selection-ratings-client.js"
     },

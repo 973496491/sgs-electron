@@ -23,8 +23,12 @@ function install(f,target,...keys){
   install(f,m.OfficerManager,'salaryDay','salaryWeek');
   install(f,m.WelfareManger,'tree','treeChop','wine');m.WelfareManger.proxy=proxy;
   install(f,m.ActivityManager,'tll','jdAll','jd');m.ActivityManager.proxy=proxy;
-  f.signView.itemList=[{type:1,baseData:{ID:1000},days:3,vip:false}];install(f,f.signView.itemList[0],'sign');
-  f.signView.totalItemList=[{type:3,days:7}];install(f,f.signView.totalItemList[0],'sign');
+  // December OL dispatch method, with the transport intercepted.
+  f.context.Fo=class Sign{};
+  const proto=vm.runInContext('(class Login { Et(t,i){t=t||this.checkInfo.length,i=i||Fo.PRIZE_BIG;let s=new Fo;s.bigdays=t,s.reqtype=i,this.proxy.G(s)} }).prototype',f.context);
+  delete m.LoginManager.RequestLoginPrize;
+  Object.setPrototypeOf(m.LoginManager,proto);
+  m.LoginManager.proxy={G:msg=>wire.push({sign:[msg.bigdays,msg.reqtype]})};
   f.initButtons();const p=f.api.request(true,'button');await f.advance(7000);assert.equal(await p,true);
   const byId=id=>wire.filter(x=>x.id===id);
   assert(wire.some(x=>x.message?.GoodsBaseID===123&&x.message.Count===0),'old prayer is free count=0');

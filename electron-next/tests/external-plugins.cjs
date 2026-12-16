@@ -20,6 +20,11 @@ const sign = (overrides={}, factory=code) => signBundle({...manifest,...override
 const minimal = '({onStateChange})=>{let enabled=true;return {start(){},status:()=>enabled?"running":"disabled",isEnabled:()=>enabled,setEnabled(v){enabled=v;onStateChange();return true},dispose(){}}}';
 const other = (id,dependencies=[],version='1.0.0')=>sign({id,name:id,dependencies,version},minimal);
 const packages = {
+  claims:sign({id:'auto-claims',name:'自动领取'},require('../src/features/auto-claims').toString()),
+  claims2:sign({id:'auto-claims',name:'自动领取',version:'1.1.0'},require('../src/features/auto-claims').toString()),
+  headlessClaims:other('auto-claims',[],'1.2.0'),
+  brokenControls:sign({id:'auto-claims',name:'自动领取',version:'1.2.0'},
+    'ctx=>({...('+minimal+')(ctx),mountControls(){throw Error("fixture")}})'),
   valid:sign(), updated:sign({version:'1.1.0'}), newer:sign({minCore:'999.0.0'}),
   error:sign({version:'1.2.0'},'()=>{throw Error("broken")}'),
   broken:sign({version:'1.2.0'},'()=>({})'),
@@ -35,6 +40,15 @@ if (real) {
   packages.valid = text;
 } else runtime = runtime.replace(keyMatch[1],publicKey(key));
 const tabs = slice('  function mountMainPanelTabs(', '  function addFrame() {');
+const tables = require('../../doc/彩虹表.js').tables;
+const preferences = [
+  slice('  function isClaimPreference(', '  let Id_Key_Value ='),
+  'let Id_Key_Value = [' + slice('    [_0x4efae6(560), _0x4efae6(538)', '\n') +
+    slice('    [_0x4efae6(261), _0x4efae6(591)', '\n') + '];',
+  'const ' + slice('    globalConfig = new Proxy(', '  window.XC[_0x4efae6(260)]'),
+  slice('  async function setServerSetting(', '  async function postBlacklist('),
+  slice('  function _0x2b0073() {','  const _0x12fbeb ='),
+].join('\n');
 const version = source.match(/const XIAOCHAO_VERSION = "([^"]+)"/)[1];
 const map = require('../release-files.json');
 assert(map.files.some(row=>row.target==='modules/features/external-plugins.js' && row.source==='electron-next/src/features/external-plugins.js'));
@@ -105,7 +119,68 @@ async function verify(pkgs,release) {
     q('[data-plugin="base"] .xc-plugin-remove').click();await idle();
     check('protect required plugin',notice().includes('请先移除'));
     for(const id of ['dependent','base']) {q('[data-plugin="'+id+'"] .xc-plugin-remove').click();await idle();}
-    check('remove independent IDs',document.querySelectorAll('article').length===1);
+    check('remove independent IDs',document.querySelectorAll('article').length===2);
+    const claimTitle=()=>q('[data-plugin="auto-claims"] small').textContent;
+    const enable=()=>q('#xcPlugin-auto-claimsToggle').click();
+    const controls=()=>q('[data-plugin="auto-claims"] .xc-plugin-controls');
+    const collect=()=>q('#xcClaimsCollect'), automatic=()=>q('#xcClaimsAutomatic'), skip=()=>q('#xcClaimsSkipTrial');
+    const oldButton=collect();
+    check('one enabled action area',controls().contains(oldButton)&&automatic().checked&&!skip().checked);
+    skip().click();
+    check('trial skip writes existing key only',globalConfig.autoSignSkipSwitch&&localStorage.getItem('AUTO_SIGN_SKIP_SWITCH')==='true'&&!sent.length);
+    enable();
+    await setServerSetting(true,[{settingKey:'autoTaskSwitch',value:'false'}]);
+    check('server settings restore without controls',!controls()&&!globalConfig.autoTaskSwitch&&writes.length===1);
+    enable();
+    check('plugin enable restores preferences without claims',!automatic().checked&&skip().checked&&!sent.length);
+    oldButton.click();
+    check('detached manual button inert',!oldButton.onclick&&!sent.length);
+    await setServerSetting(true,[{settingKey:'autoTaskSwitch',value:'true'}]);
+    check('server refresh updates UI silently',automatic().checked&&writes.length===1&&!sent.length);
+    automatic().click();
+    check('auto off retains manual',!globalConfig.autoTaskSwitch&&!collect().disabled&&writes.length===2);
+    collect().click();
+    await wait(10);
+    check('manual click starts one full cycle',collect().disabled&&sent.join()==='query');
+    enable();enable();
+    automatic().click();await wait(10);
+    check('switch explicitly triggers once',globalConfig.autoTaskSwitch&&sent.join()==='query,query');
+    automatic().click();await wait(10);
+    check('switch off cancels remaining steps',!globalState.autoTaskRunning&&!collect().disabled&&!automatic().checked);
+    sent.length=0;
+    await setServerSetting(true,[{settingKey:'autoTaskSwitch',value:'true'}]);
+    const stale=collect();
+    await load(pkgs.claims);
+    check('claim v1 activates without sending',claimTitle()==='外部 1.0.0'&&!sent.length&&!stale.onclick&&collect()!==stale);
+    builtinPlugins.dispose();start();
+    const early=autoTasks.request(true,'daily',10);
+    await idle();
+    check('early login restored once',await early && sent.join()==='query,58538,drum,drum,drum,jd');
+    const active=autoTasks.request(true,'button');
+    await load(pkgs.claims2);
+    check('active replacement refused',claimTitle()==='外部 1.0.0'&&notice().includes('正在领取'));
+    enable();const count=sent.length;
+    check('stop cancels manual and automatic',!controls()&&!await active&&!await autoTasks.request(true,'button')&&!await autoTasks.request(true,'game.end'));
+    _0x46e1d4.v=false;
+    enable();
+    check('restore respects original privileges',collect().disabled&&automatic().disabled&&!skip().disabled&&!await autoTasks.request(true,'button'));
+    _0x46e1d4.v=true;autoTasks.start();
+    check('restored access updates single plugin UI',!collect().disabled&&!automatic().disabled&&document.querySelectorAll('#xcClaimsCollect').length===1);
+    Storage.prototype.setItem=()=>{throw Error('quota')};
+    await load(pkgs.claims2);Storage.prototype.setItem=nativeSet;
+    check('claim rollback no replay',claimTitle()==='外部 1.0.0'&&sent.length===count);
+    await load(pkgs.claims2);
+    check('claim upgrade keeps login day',claimTitle()==='外部 1.1.0'&&await autoTasks.request(true,'daily',10)&&sent.length===count);
+    for(const pkg of [pkgs.headlessClaims,pkgs.brokenControls]){
+      await load(pkg);
+      check('control failure restores prior controller and UI',claimTitle()==='外部 1.1.0'&&sent.length===count&&
+        controls().contains(collect())&&document.querySelectorAll('#xcClaimsCollect').length===1);
+    }
+    q('[data-plugin="auto-claims"] .xc-plugin-remove').click();await idle();
+    check('claim revert no replay',claimTitle()==='内置'&&sent.length===count);
+    autoTasks.beginMatch();
+    await autoTasks.request(true,'game.end');
+    check('one post-match cycle',!await autoTasks.request(true,'game.end')&&sent.slice(count).join()==='query,jd');
   }
   q('.xc-plugin-remove').click();await idle();await wait(330);
   check('revert to built-in',!isExternal()&&!localStorage.getItem(cache)&&card.children.length===1);
@@ -118,7 +193,7 @@ async function verify(pkgs,release) {
     check('unrelated valid cached plugins load in dependency order',q('[data-plugin="dependent"]')&&q('[data-plugin="base"]'));
     builtinPlugins.dispose();
     localStorage.setItem(cache,JSON.stringify([pkgs.valid,pkgs.cycle,pkgs.missing]));start();await idle();
-    check('cyclic cached graph isolated',isExternal()&&notice().includes('循环依赖')&&document.querySelectorAll('article').length===1);
+    check('cyclic cached graph isolated',isExternal()&&notice().includes('循环依赖')&&document.querySelectorAll('article').length===2);
     builtinPlugins.dispose();
     localStorage.setItem(cache,JSON.stringify([pkgs.valid,pkgs.updated]));start();await idle();
     check('duplicate cache IDs fail closed',!isExternal()&&notice().includes('重复 ID'));
@@ -137,7 +212,21 @@ class Sprite { constructor(){Object.assign(this,{width:94,height:131,x:0,y:40,ch
   addChild(c){c.parent=this;this.children.push(c)} destroy(){this.destroyed=true;this.parent.children=this.parent.children.filter(c=>c!==this)} }
 const card=new Sprite();card.Card={CardId:716};const win=new Sprite();win.generalUis=[card];
 const original=()=>win,manager={GetWindow:original,GetWindowData:name=>name==='SelectGeneralWindow'?win:null};
-const laya={class:key=>key==='WindowManager'?manager:{IsFigureMode:true,SelfFigure:2}},Laya={Text:Sprite};
+const sent=[],globalState={},timer={},_0x1e5192={taskIds:[],seriesList:[]},_0x46e1d4={v:true},_0x3cdad4=_0x46e1d4;
+const writes=[],recSetting=v=>writes.push(v),_0x2dd085=recSetting;
+const _0x4efae6=k=>(${JSON.stringify(tables._0x3911.all)})[k],_0x1ca036=k=>(${JSON.stringify(tables._0x2e57.all)})[k];
+const _0x3bd896=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const _0x18bfd1=(k,d)=>JSON.parse(localStorage.getItem(k))??d,_0x3a819e=_0x18bfd1;
+${preferences}
+function appendLocalSkinDebugLine(){}
+function _0x1a312f(){sent.push('shop')}
+const managers={WindowManager:manager, Self:{}, TaskManager:{getTaskListFromServer(){sent.push('query')},
+  GetAllTaskDataByTaskID(){return {CanAward:true,baseVo:{},CanRewardCount:1}},RequestTaskAward(id){sent.push(id)}},
+  ActivityManager:{ReqDrawAllNewJDRwd(){sent.push('jd')}},
+  NewPrivilegeCardManager:{CanShowNewPrivilegeDaliyReward:true},
+  GuildManager:{CanDrum:true,LeftFreeDrumTimes:3,SendGuildDonate(){sent.push('drum')}}};
+const fallback={IsFigureMode:true,SelfFigure:2};
+const laya={class:key=>managers[key]||fallback},Laya={Text:Sprite};
 window.XC={initMap:{generalGrades:[{id:716,Grade_4:7}]}};
 ${runtime}
 ${tabs}

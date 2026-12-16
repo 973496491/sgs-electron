@@ -145,6 +145,13 @@
 
 八人页比例布局尺寸补核（2026-11-30）：复用同一11月21日普通ES6明文，qN.measure直接设置this.width=_kt.gameWidth/this.height=_kt.gameHeight，qN.OnStageResize先measure，再通知绘图子节点；Coi/W$t原生resize沿super调用该方法。既有八人页包装器在原调用后执行sync，可直接使用最新scene逻辑宽高计算百分比。此前用户日志Stage为3492×2043，而场景为1333⅓×766⅔、祖先scale约2.6186，不能把Stage物理尺寸再乘到场景内坐标；该对快照尺寸仅为已核实参考，不是永久设计常量。fixture补sceneLayoutEvidence；37项模拟包含比例缩放及坐标命中通过，无新下载、解密、协议或_w变化，实际缩放观感待重载。实现/比例/清理与部署见架构表。
 
+## 自动领取与新版任务（2026-12-16）
+
+复用已存在的 `tmp/ten-year-mingzhaoyun-20261212/ol/main.js` 普通 ES6 明文、12 月 7 日的 `ff_jubaopen / sys_h5_shop / gn_zonghe` 配置和 12 月 13 日商品表。检索路径与样本见[专项复验](自动领取优化与回归.md#claim-checks)，未新增下载或处理 WASM。
+
+- 本快照 `_hi` 和 `uri` 分开查询旧任务、新版任务。新版消息 107009 / 107014 可定位既有代理监听者。旧 `Z` 先查缓存、再查本地、最后回退新版，`st` 按 `IsNewQusetType` 分发。仅配置命中不能证明实时资格。原生 `REQ_ITEM_COUNT_CONSUME=30`。
+- 签到回复 `ClientLoginCheckinPrizeRep` 为 20324。原生 `OnSignClick` 委托具备 `.bigdays=` 和 `.reqtype=` 的方法，1 为普通、2 为已领普通后的额外、5 为累计。酒馆界面 `setState` 检查 `IsBuyStoreWine()` 与 `CurrentStoreWineCount`。发财树 `GetKanShuPropID` 遍历已持有工具，`CheckGoodsLimit` 只判断商品限购。以上为静态核对及离线模拟，无账号到账结论。
+
 ## 自动任务查询别名定向核验（2026-11-21）
 
 - 用户反馈点击自动领任务未领取。复用已保存的11月10日普通ES6明文，并定向获取当前公开普通 `https://web.sanguosha.com/220/h5_2/sgsGame_a.sgs`；UTC获取时间 `2026-11-21T15:21:34.564326+00:00`。ZIP为5,647,901字节、SHA256 `473b4c67921161a021d1393e4ac80aac735196b7c869c0ddfcc0deb61e8680eb`；ZIP直接解出的JS为24,139,039字节、SHA256 `5e26cc635c4e0cdc2a7ee12d480a0372061cd768ec07ab1d9812ae851b063553`。未下载配置、未涉及AES或WASM `_w`，未发送账号请求。

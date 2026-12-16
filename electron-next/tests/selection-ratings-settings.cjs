@@ -35,6 +35,7 @@ const card=new Node();card.Card={CardId:716};const win=new Node();win.name='Sele
 const manager={GetWindow:()=>win,GetWindowData:name=>name===win.name?win:null};
 const originalGet=manager.GetWindow;
 let ready=true;
+const globalConfig={},_0x46e1d4={v:true};
 const laya={class:n=>n==='WindowManager'?(ready?manager:null):{IsFigureMode:true,SelfFigure:2}},Laya={Text:Node};
 window.XC={initMap:{generalGrades:[{id:716,Grade_4:7}]}};
 const XIAOCHAO_VERSION=${JSON.stringify(source.match(/const XIAOCHAO_VERSION = "([^"]+)"/)[1])};
@@ -51,7 +52,7 @@ const wait=()=>new Promise(resolve=>setTimeout(resolve,300));
  check(control.parentNode.id==='xcPluginList'&&!panel.contains(input),'only in plugin list');
  check(control.dataset.state==='running'&&!control.getClientRects().length,'active before opening plugin list');
  check([...panel.querySelectorAll(':scope > h4[data-xc-settings-heading]')].map(n=>n.textContent).join(',')==='常用设置,屏蔽设置,普通设置,调试','four section headings exact and ordered');
- for(const id of ['skipProbWindowSwitch','countDownSwitch','seatUISwitch','autoTaskSwitch'])check(document.getElementById(id).closest('.xc-settings-grid').id==='xcSettingsDaily','normal group '+id);
+ for(const id of ['skipProbWindowSwitch','countDownSwitch','seatUISwitch'])check(document.getElementById(id).closest('.xc-settings-grid').id==='xcSettingsDaily','normal group '+id);
  const sqk=document.getElementById('autoSQKSwitch');check(sqk.closest('.xc-settings-grid').id==='xcSettingsGeneral'&&sqk.closest('.xc-settings-flow-item').querySelector('.explanation').textContent==='定向刷牌'&&sqk.closest('.xc-settings-flow-item').getAttribute('data-tooltip')==='斗地主使用, 自动使用手气卡定向刷到选中的牌','directed reroll caption and description in common group');
  check(card.children.some(c=>c.name==='xcSelectionRating'&&c.text==='7/10'),'enabled reaches score labels');
  const debug=document.createElement('label');debug.className='switch';const caption=document.createElement('span');caption.className='explanation';caption.textContent='打开调试';

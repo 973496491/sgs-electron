@@ -142,8 +142,8 @@ module.exports = function createXuShaoAssist({ window, document, storage, client
   }
   function mount() {
     if (!active) return;
-    const anchor = document.getElementById("autoTaskSwitch");
-    if (!anchor?.isConnected || control?.isConnected) return;
+    const grid = document.getElementById("xcSettingsGeneral");
+    if (!grid?.isConnected || control?.isConnected) return;
     control?.remove(); document.getElementById("xcXuShaoControl")?.remove();
     control = document.createElement("div"); control.id = "xcXuShaoControl"; control.className = "switch-container";
     const caption = document.createElement("label"); caption.className = "explanation"; caption.textContent = "许劭辅助";
@@ -157,8 +157,7 @@ module.exports = function createXuShaoAssist({ window, document, storage, client
       event.stopPropagation(); if (!control?.contains(input)) return;
       if (!setEnabled(input.checked)) input.checked = options.enabled;
     });
-    const reference = anchor.closest(".xc-settings-flow-item") || anchor.closest(".expandable-switch") || anchor.parentNode;
-    reference.parentNode.insertBefore(control, reference); placeControl(control); refreshLayout();
+    grid.appendChild(control); placeControl(control); refreshLayout();
   }
   function start() { if (active) return; active = true; mount(); run(); }
   function dispose() { active = false; stopPolling(); control?.remove(); control = null; }

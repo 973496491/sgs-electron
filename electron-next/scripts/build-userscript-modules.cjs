@@ -11,6 +11,8 @@ const definitions = [
   { id: "peixiu-solver", file: "src/features/peixiu-solver.js", name: "createPeiXiuSolver" },
   { id: "peixiu-assist", file: "src/features/peixiu-assist.js", name: "createPeiXiuAssist" },
   { id: "sha-count", file: "src/features/sha-count.js", name: "createShaCountDisplay" },
+  { id: "auto-claims-client", file: "src/adapters/auto-claims-client.js", name: "createAutoClaimsClient" },
+  { id: "auto-claims", file: "src/features/auto-claims.js", name: "createAutoClaims" },
   { id: "selection-ratings-client", file: "src/adapters/selection-ratings-client.js", name: "createSelectionRatingsClient" },
   { id: "selection-ratings", file: "src/features/selection-ratings.js", name: "createSelectionRatings" },
   { id: "external-plugins", file: "src/features/external-plugins.js", name: "createExternalPlugins" },

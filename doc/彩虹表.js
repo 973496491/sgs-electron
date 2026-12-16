@@ -33286,18 +33286,21 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     ]
   },
   autoTaskChain: {
-    title: "自动任务：TASK_VIP 接线与原生任务查询别名断链修复",
-    verifiedAt: "2026-12-01",
+    title: "自动任务：auto-claims 内置插件、TASK_VIP 与原生任务查询",
+    verifiedAt: "2026-12-16",
     sourceFile: "electron-next/resources/daxiaochao.user.js",
     docFile: "doc/代码架构表.md",
-    searchKeywords: ["局后跳过每日", "每日项目", "入口分工", "includesDaily", "prepareDailyClaims", "collectDailyClaims", "dailyRequested", "daily-added", "58538", "自动领取", "失败忽略", "不等待回包", "临时跳过出货", "skipProbWindowSwitch", "collectMonthCards", "collectBless", "免费祈福", "公会三敲", "酒馆储酒", "每日招募", "每日俸禄", "发财树", "自动任务", "TASK_VIP", "autoTasks", "autoTaskSwitch", "AUTO_TASK_SWITCH", "autoTaskRunning", "autoTaskGuard", "lastTaskDate", "initAllButtons", "decodeClientSecretInfoRep", "RequestTaskAward", "GetAllTaskDataByTaskID", "任务查询别名", "missingMethods", "NewFuLiManager", "空派发", "auto-task-chain.cjs", "节约令", "节钺令", "NEW_JD_JIEYUE", "prepareJieYue", "collectJieYue", "REWARD_REP", "170296", "170298", "170299", "170306"],
+    searchKeywords: ["xcClaimsAutomatic","xcClaimsSkipTrial","xcClaimsCollect","mountControls","restoreClaimPreference","auto-claims","loginDue","xcAutoClaimsEnabled","decodeUserQuestInfoRep","ClientLoginCheckinPrizeRep","UPDATE_JBP_USER_INFO","局后跳过每日", "每日项目", "入口分工", "includesDaily", "prepareDailyClaims", "collectDailyClaims", "dailyRequested", "daily-added", "58538", "自动领取", "失败忽略", "不等待回包", "临时跳过出货", "skipProbWindowSwitch", "collectMonthCards", "collectBless", "免费祈福", "公会三敲", "酒馆储酒", "每日招募", "每日俸禄", "发财树", "自动任务", "TASK_VIP", "autoTasks", "autoTaskSwitch", "AUTO_TASK_SWITCH", "autoTaskRunning", "autoTaskGuard", "lastTaskDate", "initAllButtons", "decodeClientSecretInfoRep", "RequestTaskAward", "GetAllTaskDataByTaskID", "任务查询别名", "missingMethods", "NewFuLiManager", "空派发", "auto-task-chain.cjs", "节约令", "节钺令", "NEW_JD_JIEYUE", "prepareJieYue", "collectJieYue", "REWARD_REP", "170296", "170298", "170299", "170306"],
     decodedIndexes: {
-      _0x3812: { "199": "autoTaskGuard", "420": "autoTaskRunning", "685": "GetNoGetTaskDataByTaskID", "821": "RequestTaskAward", "1108": "TaskRewardSelectWindow", "1110": "taskIds", "1238": "getTaskListFromServer", "1328": "TaskManager", "1525": "GetPropSpecialWindow", "1576": "SmsgTaskFailed", "1602": "skipProbWindowSwitch", "1748": "GetAllTaskDataByTaskID" },
-      _0x3911: { "191": "start", "261": "autoTaskSwitch", "366": "TASK_VIP", "370": "isGameStart", "458": "end", "527": "xc:config-change", "591": "AUTO_TASK_SWITCH", "624": "isPassed" },
-      _0x871b: { "278": "autoTaskSwitch", "538": "TASK_VIP", "569": "task" },
+      _0x3812: { "291": "BuySingleItem", "453": "confirmBuy", "660": "enterWindow", "760": "ServerProxy", "1274": "_events", "1666": "NormalShopBuyWindow", "199": "autoTaskGuard", "420": "autoTaskRunning", "685": "GetNoGetTaskDataByTaskID", "821": "RequestTaskAward", "1108": "TaskRewardSelectWindow", "1110": "taskIds", "1238": "getTaskListFromServer", "1328": "TaskManager", "1525": "GetPropSpecialWindow", "1576": "SmsgTaskFailed", "1602": "skipProbWindowSwitch", "1748": "GetAllTaskDataByTaskID" },
+      _0x3911: { "191": "start", "261": "autoTaskSwitch", "538": "AUTO_SIGN_SKIP_SWITCH", "560": "autoSignSkipSwitch", "366": "TASK_VIP", "370": "isGameStart", "458": "end", "527": "xc:config-change", "591": "AUTO_TASK_SWITCH", "624": "isPassed" },
+      _0x2e57: { "164": "settingKey", "166": "server-sync", "272": "value", "293": "true", "375": "local-only" },
+      _0x871b: { "278": "autoTaskSwitch", "292": "autoSignSkipSwitch", "538": "TASK_VIP", "569": "task" },
       _0x497b: { "420": "lastTaskDate", "566": "小抄正在执行自动签到每日三敲领武将包等每日任务", "613": "TASK_VIP", "791": "autoTaskSwitch" }
     },
     chain: [
+      "2026-12-16 控件迁移：旧 task、autoTaskSwitch、autoSignSkipSwitch 已移出 D 和主面板。auto-claims.mountControls 生成 xcClaimsCollect/xcClaimsAutomatic/xcClaimsSkipTrial，宿主 clearControls 清理。autoTaskSwitch 与 autoSignSkipSwitch 仅保留为配置键，restoreClaimPreference 无 DOM 回填。许劭改挂 xcSettingsGeneral。",
+      "2026-12-16：autoTasks 现为桥，auto-claims 负责轮次，xcAutoClaimsEnabled 停用会移除手动入口。loginDue 同查 Self/ClientId 与日期。ServerProxy._events 的 decodeUserQuestInfoRep/107009 提供新版任务管理器，ClientLoginCheckinPrizeRep/20324 定位签到实例，签名 bigdays/reqtype 的方法按 1/2/5 发送。动态三类活动签到，酒馆任务定向刷新。消费资格检查在 auto-claims-client.js。旧签到视图和直接按等级买道具已替换，隔离验证见自动领取优化与回归。",
       "2026-12-01当前入口分工：includesDaily仅daily/switch/button包含招募、酒馆储酒、普通每日/累计签到、公会三敲、官阶日/周俸禄、月周卡和58538；game.end、默认TASK_VIP/laya.task及未知来源跳过每日查询/签到视图/领取。酒馆任务及71/72活动签到等常规奖励保留，不泛化过滤任务。autoTaskSwitch/AUTO_TASK_SWITCH和版本不变，面板说明同步。",
       "autoTasks为唯一owner，prepareDailyClaims/collectDailyClaims维护job的dailyRequested/dailyPrepared/dailyReadyAt/dailyDone/signView，每日准备时才追加卡/公会管理器快照，固定1秒给原生更新。局后运行中合并daily/switch/button单向升级并记录daily-added，同Promise内每日阶段或尾部补一次；含末尾4秒等待期间新入口，补后再保留4秒，不重发常规奖励。反向合并不降级；只有完整登录范围走完才写日期，pure game.end不写。共用timer/wake、live/finally/cancel，取消清签到引用，无新成功缓存/重试/场景门槛。21组控制器含15种合并时机、5组原生月周卡、10条发送链、28项日志及面板/装配/版本检查通过；新增局后用例修前card-query=1而期望0，未账号实测；部署/回退见架构表。",
       "2026-11-29当前策略，替代下方回包等待与失败退避：自动签到/自动任务/月卡奖励/月卡提醒/自动砍树/公会三敲/领武将包合为一个自动领取，沿用autoTaskSwitch/AUTO_TASK_SWITCH；移除六个旧input/默认配置/action，旧存储值不参与。initAllButtons -> autoTasks.start，switch/daily/game.end/TASK_VIP/laya.task与一键领取所有奖励(button)共用request/run；所有自动来源受总开关控制，button允许关开关手动领。autoTasks唯一owner，原autoMonthCards及autoSign/drum/wujiang/kanshu/yueka独立入口删除；许劭辅助锚点改为autoTaskSwitch。",

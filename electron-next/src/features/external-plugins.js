@@ -1,5 +1,5 @@
 // P08: locally imported publisher-signed packages. No remote fetch, page-supplied key or unsigned path.
-module.exports = function createExternalPlugins({ window, document, coreVersion, host, makeDefinition, log }) {
+module.exports = function createExternalPlugins({ window, document, coreVersion, host, makeDefinition, log, claims }) {
   const publisherKey = "MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA1XjjQJLB68ZHEQDUWZisa/IR0ja09i/GC0PXf+M4299Strfc1N2fv4ALMAfvPtMwTBC0WVA5ClzHVwlujNCN4+Fj+a5yVhxgTwTrYjIHldPhPsp7D+riGQyb5BuBoN17f5UwjeZwuY1VaQ+pevHG5eFkRCzzV8fOraC0DoOI0GAxw35AfTB0oZ6rAmZ6Ca7riPUqnFrAxDAW6tOGZTSgphG39DT18dm7zooHC4AWaAEXtBi1hOdWzExLAQjGwO7njYXpjOkxr3+YWe5wowVA3zSU9+OrMeT3ByY6EXo733P5vpuAfyphmfcSd1kS/rJpTwnfRYg/+mXbX2kttIHR9eclghNodIeDsmnB64kou6uQ8WQMwkMtgPLtyOE8ggnFz5cE0uhwuSKxL3Dk1J3BVh8vjVJtIi/PwkRQml1YwQV0w0CARR1Lbt6zH5ClVmxeEOweJdpiAS6mINt92NeRpcPSalYZD/ZpECdj5Y/I7bBzUKj8U9tb4ujkEXlIEiBdAgMBAAE=";
   const cacheKey = 'xcExternalPlugins.v1';
   const idPattern = /^[a-z][a-z0-9-]{0,47}$/;
@@ -103,6 +103,7 @@ module.exports = function createExternalPlugins({ window, document, coreVersion,
     finally { if (current(token)) { busy = false; render(); } }
   }
   function commit(id, entry) {
+    requireValid(id !== "auto-claims" || !claims?.busy(), "正在领取，请在本轮结束后再更换插件");
     const next = new Map(installed);
     if (entry) next.set(id,entry); else next.delete(id);
     order(next);
@@ -148,6 +149,7 @@ module.exports = function createExternalPlugins({ window, document, coreVersion,
   async function restore(token) {
     snapshot = window.localStorage.getItem(cacheKey);
     if (snapshot === null) return;
+    claims?.restore(true);
     requireValid(snapshot.length <= maxCache, '插件缓存过大，已跳过');
     const records = parse(snapshot);
     requireValid(Array.isArray(records) && records.length <= 32, '插件缓存格式无效');
@@ -179,7 +181,8 @@ module.exports = function createExternalPlugins({ window, document, coreVersion,
     host.start();
     if (active) return;
     active = true; ++epoch;
-    void task(restore);
+    const token = epoch;
+    void task(restore).finally(() => { if (current(token)) claims?.restore(false); });
   }
   function detach() {
     if (!view) return;

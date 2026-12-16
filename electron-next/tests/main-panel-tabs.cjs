@@ -27,7 +27,7 @@ function verify(data) {
   window.XC = {iframe: html};
   const laya = { class: () => ({GetWindow() {}}) };
   const _0x41a3d0 = i => table[i], n = _0x41a3d0, XIAOCHAO_VERSION = 'test';
-  const globalState = {closeIframe: false}, globalConfig = {padding: 0};
+  const globalState = {closeIframe: false}, globalConfig = {padding: 0}, _0x46e1d4={v:true};
   let t;
   const noop = () => {}, _0x327542 = noop, _0x378fb5 = '', _0x5fdac7 = noop, initCardThemePopup = noop;
   const _0x310ee8 = noop, _0x3f649d = noop, _0x47344d = noop;
@@ -52,8 +52,12 @@ function verify(data) {
   const scroll = content.scrollTop;
   check('independent scrolling', scroll > 0 && tabs.getBoundingClientRect().top === top);
   second.click();
-  check('plugin list shows the built-in ratings card only', visible(plugins) && plugins.clientHeight > 100 &&
-    plugins.querySelectorAll('article').length === 1 && plugins.querySelectorAll('#xcPluginImport').length === 1 &&
+  check('claims appear only inside plugin, old controls removed', !document.querySelector('#task,#autoTaskSwitch,#autoSignSkipSwitch') &&
+    ['xcClaimsAutomatic','xcClaimsSkipTrial','xcClaimsCollect'].every(key=>id(key)?.closest('article')?.dataset.plugin==='auto-claims') &&
+    visible(id('xcClaimsCollect')));
+  check('plugin list shows ratings and claims', visible(plugins) && plugins.clientHeight > 100 &&
+    plugins.querySelectorAll('article').length === 2 && plugins.querySelectorAll('#xcPluginImport').length === 1 &&
+    plugins.querySelector('[data-plugin="auto-claims"] strong').textContent === '自动领取' &&
     plugins.querySelector('[data-plugin="selection-ratings"] strong').textContent === '武将评分' &&
     !content.querySelector('#xcGeneralRatingsToggle') && plugins.scrollWidth <= plugins.clientWidth &&
     !visible(content) && second.getAttribute('aria-selected') === 'true');
@@ -69,9 +73,12 @@ function verify(data) {
     input.checked === changed && settings.previousElementSibling.classList.contains('active') && content.scrollTop === scroll);
   toggle.click(); toggle.click();
   check('expand restores feature page', visible(content) && !visible(plugins));
+  const staleClaim = id('xcClaimsCollect');
   panel.remove(); mount(); second.click();
   check('new panel defaults to first tab and ignores old handlers', visible(id('iframe-source')) && !visible(id('xcPluginList')));
   id('xcPluginsTab').click();
+  check('claim controls detach and rebind once',!staleClaim.onclick&&visible(id('xcClaimsCollect'))&&
+    document.querySelectorAll('#xcClaimsCollect').length===1&&id('xcClaimsCollect')!==staleClaim);
   check('rebuilt plugin switch fits panel', visible(id('xcGeneralRatingsToggle')) && document.querySelectorAll('#xcGeneralRatingsControl').length === 1);
   document.getElementById('result').textContent = JSON.stringify(results);
 }
