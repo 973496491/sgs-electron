@@ -33995,7 +33995,6 @@
     } = window.XC,
     { json2html: _0x2c2351, array2table: _0x216df9 } = window.XC,
     _0x46e1d4 = C3rHCNrFDgLTzq();
-  let _0x2cfc9b = null;
   const _0x378fb5 =
       "1: 优化十周年皮肤设置;2: 新增十周年台词设置;3: 添加橘子妹拾昔,坚白标记"
         [_0x41a3d0(555)](/；/g, _0x41a3d0(526))
@@ -35380,6 +35379,89 @@
     }
     return Object.freeze({ mount, dispose });
   })();
+  // Pages and their handlers live on this panel only. Keep the original scroll node intact.
+  function mountMainPanelTabs(content) {
+    const panel = content.parentElement;
+    if (panel.querySelector("#xcMainTabs")) return;
+    const tabs = document.createElement("div");
+    tabs.id = "xcMainTabs";
+    tabs.setAttribute("role", "tablist");
+    tabs.setAttribute("aria-label", "小抄分页");
+    tabs.innerHTML = `
+      <style>
+        #xcMainTabs {
+          display:flex; flex:none; gap:4px; padding:5px 7px;
+          background:#201d1a; border-block:1px solid #44392c;
+        }
+        #xcMainTabs > button {
+          display:flex; flex:1; align-items:center; justify-content:center; gap:6px;
+          height:34px; padding:0; border:0; border-radius:5px; cursor:pointer;
+          color:#c4b28a; background:transparent; font:14px/1 "Microsoft YaHei",sans-serif;
+        }
+        #xcMainTabs svg {
+          width:17px; height:17px; fill:none; stroke:currentColor;
+          stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;
+        }
+        #xcMainTabs > button:hover { background:#332c24; color:#f2de9c; }
+        #xcMainTabs > button[aria-selected="true"] {
+          background:#403326; color:#ffe49b; box-shadow:inset 0 -2px #d7ae60;
+        }
+        #xcMainTabs > button:focus-visible { outline:1px solid #ffe49b; outline-offset:-2px; }
+        #xcPluginList { flex:1; min-height:0; overflow:auto; }
+        #createIframe > #iframe-source[hidden], #xcPluginList[hidden],
+        #createIframe[data-xc-collapsed] > #xcMainTabs,
+        #createIframe[data-xc-collapsed] > #xcPluginList { display:none !important; }
+      </style>
+      <button id="xcFeaturesTab" type="button" role="tab">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+        </svg>全部功能
+      </button>
+      <button id="xcPluginsTab" type="button" role="tab">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 3v5m8-5v5M5 8h14v3a7 7 0 0 1-14 0zM12 18v3"/>
+        </svg>插件列表
+      </button>`;
+    const plugins = document.createElement("div");
+    plugins.id = "xcPluginList";
+    const pages = [content, plugins];
+    const buttons = tabs.querySelectorAll('button[role="tab"]');
+    function select(index) {
+      if (!panel.isConnected || buttons[index].getAttribute("aria-selected") === "true") return;
+      const restoring = index === 0 && content.hidden;
+      buttons.forEach((button, i) => {
+        button.setAttribute("aria-selected", String(i === index));
+        button.tabIndex = i === index ? 0 : -1;
+        pages[i].hidden = i !== index;
+      });
+      // An expanded section may have changed while its scroll container was hidden.
+      if (restoring && content.clientHeight)
+        content.querySelectorAll(".panel-header.active + .panel-content").forEach(section => {
+          section.style.maxHeight = section.scrollHeight + "px";
+        });
+    }
+    buttons.forEach((button, i) => {
+      button.setAttribute("aria-controls", pages[i].id);
+      pages[i].setAttribute("role", "tabpanel");
+      pages[i].setAttribute("aria-labelledby", button.id);
+      button.onclick = () => select(i);
+      button.onkeydown = event => {
+        let next;
+        if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = buttons.length - 1;
+        else if (event.key === "ArrowRight" || event.key === "ArrowLeft") next = 1 - i;
+        else return;
+        event.preventDefault();
+        event.stopPropagation();
+        select(next);
+        buttons[next].focus();
+      };
+    });
+    content.before(tabs);
+    content.after(plugins);
+    select(0);
+  }
   function addFrame() {
     shiXiTags.mount();
     shaCountDisplay.mount();
@@ -35471,14 +35553,14 @@
         localStorage[n(388)](n(627)) != XIAOCHAO_VERSION &&
           (_0x327542(n(313) + XIAOCHAO_VERSION + n(526) + _0x378fb5, n(314), 15e3),
           localStorage[n(352)](n(627), XIAOCHAO_VERSION)),
-        document[n(503)][n(293)](t),
-        (_0x2cfc9b = document[n(162)](n(389))),
-        (_0x2cfc9b[n(580)] =
-          n(318) + n(494) + n(119) + n(267) + n(591) + n(416)),
-        (_0x2cfc9b.id = n(288)),
-        t[n(615)](_0x2cfc9b),
-        (_0x2cfc9b[n(394)] = window.XC[n(472)]);
-      _0x2cfc9b[n(215)](n(321))[n(257)]((t) => {
+        document[n(503)][n(293)](t);
+      const content = document.createElement("div");
+      content.style.cssText = n(318) + n(494) + n(119) + n(267) + n(591) + n(416);
+      content.id = "iframe-source";
+      t.append(content);
+      content.innerHTML = window.XC.iframe;
+      mountMainPanelTabs(content);
+      content[n(215)](n(321))[n(257)]((t) => {
         const e = n,
           i = document[e(162)](e(321));
         t[e(324)]
@@ -35604,6 +35686,7 @@
     (((t = document[n(259)](n(618)))[n(593)] = function () {
       const e = n;
       (globalState[e(287)] = !globalState[e(287)]),
+        document.getElementById("createIframe").toggleAttribute("data-xc-collapsed", globalState.closeIframe),
         globalState[e(287)]
           ? ((document[e(259)](e(564))[e(580)][e(316)] = e(184)),
             (document[e(259)](e(564))[e(580)][e(548)] = e(195)),

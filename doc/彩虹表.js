@@ -33137,6 +33137,18 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "来源与本次字符偏移见sanguosha.md；仅调查及索引，无运行代码/配置/安装变更，未发账号请求或游戏内实测。"
     ]
   },
+  mainPanelTabs: {
+    title: "主面板分页：全部功能 / 插件列表空页",
+    verifiedAt: "2026-12-16",
+    sourceFile: "electron-next/resources/daxiaochao.user.js",
+    docFile: "doc/代码架构表.md",
+    searchKeywords: ["主面板分页", "全部功能", "插件列表", "mountMainPanelTabs", "xcMainTabs", "xcPluginList", "iframe-source", "data-xc-collapsed"],
+    decodedIndexes: { _0x871b: { "225": "header", "287": "closeIframe", "288": "iframe-source", "472": "iframe", "564": "createIframe", "618": "toggle-me" } },
+    chain: [
+      "addFrame 新建 createIframe → 原 iframe-source 写入 window.XC.iframe → mountMainPanelTabs 在标题下插入 xcMainTabs，同级空页 xcPluginList。xcFeaturesTab / xcPluginsTab 切换 hidden，不替换功能节点，不启停业务。",
+      "_0x4484c9 的 toggle-me 折叠处理同步 data-xc-collapsed。展开保留当前页，Exit / initFrame(true) 移除时处理器随节点退出，重建默认全部功能。未接插件管理器。"
+    ]
+  },
   mainPanelScrollbar: {
     title: "主面板区域滚动模式：隐藏滚动条，保留滚轮滚动",
     verifiedAt: "2026-11-10",
