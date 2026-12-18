@@ -1,6 +1,6 @@
 // Keep the seat's original selection, overlap/delay queue, volume and completion handler.
 // Only substitute the URL of a positively identified native playback.
-module.exports = function createTenYearVoiceClient({ window, log, mobile }) {
+module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvpClass }) {
   const root = 'https://web.sanguosha.com/10/pc/res/assets/runtime/voice/skin/';
   const engine = () => window.Laya || window.laya;
   const read = fn => { try { return fn(); } catch (_) { return undefined; } };
@@ -53,6 +53,17 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile }) {
     if (kind === 'dead') {
       if (skill && (skill === main || skill === deputy)) return {owner:skill, target:'dead', gid:Number(skill.CardId)};
       return;
+    }
+    if (kind === 'skill' && second === 'card') {
+      if (!skill || skill.IsGeneral !== false || (skill.Seat && skill.Seat !== seat)) return;
+      const raw = read(() => skill.SkillName) || read(() => skill.Name);
+      const name = String(raw || '').normalize('NFKC').trim();
+      if (!name) return;
+      const specified = Number(third?.GeneralID || 0);
+      const owner = specified > 0 ? [main, deputy].find(g => Number(g?.CardId) === specified) : (main || deputy);
+      const gid = Number(owner?.CardId);
+      if (!owner || !(gid > 0)) return;
+      return {owner, gid, target:'card:' + name, key:''};
     }
     const event = kind === 'hurt' ? second : third;
     if (!skill?.IsGeneral || (skill.Seat && skill.Seat !== seat) || (kind === 'skill' && second === 'card')) return;
@@ -110,7 +121,7 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile }) {
       try { return play(); }
       finally {
         direct = previous;
-        if (action && kind==='skill') notify(action);
+        if (action && kind==='skill' && !action.target.startsWith('card:')) notify(action);
         if (key) read(() => {
           const group = queue(key);
           if (!Array.isArray(group) || group.length < 2 || (group === before && group.length !== size + 1)) return;
@@ -167,6 +178,126 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile }) {
     detach();
     return null;
   }
+  function victoryVolume() {
+    const laya = engine(), mixer = laya?.SoundManager;
+    if (mixer?.muted || mixer?.soundMuted) return 0;
+    const get = key => {
+      const direct = read(() => laya?.LocalStorage?.getItem?.(key));
+      return direct != null ? direct : read(() => window.localStorage?.getItem?.(key));
+    };
+    const value = (key, legacy) => {
+      const direct = get(key);
+      return direct == null || direct === '' ? get(legacy) : direct;
+    };
+    const muted = v => v === true || v === 1 || v === '1' || v === 'true';
+    if (muted(value('mobileMainClose', 'mainClose')) || muted(value('mobileOtherClose', 'otherClose'))) return 0;
+    const percent = (v, fallback) => {
+      if (v == null || v === '') return fallback;
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : fallback;
+    };
+    const main = percent(value('mobileMainVol', 'mainVol'), 70);
+    const other = percent(value('mobileOtherVol', 'otherVol'), 70);
+    if (!main || !other) return 0;
+    return Math.min(main, other) / 100;
+  }
+  function hookProto(owner, key, handle) {
+    const descriptor = Object.getOwnPropertyDescriptor(owner, key), original = owner[key];
+    if (typeof original !== 'function' || (descriptor && !descriptor.configurable && !descriptor.writable)) return;
+    let enabled = true;
+    function wrapper(...args) {
+      if (!enabled) return original.apply(this, args);
+      return handle.call(this, args, (next = args, context = this) => original.apply(context, next));
+    }
+    Object.defineProperty(owner, key, descriptor && !descriptor.configurable ? {value: wrapper} :
+      {value: wrapper, configurable: true, writable: true, enumerable: !!descriptor?.enumerable});
+    return () => {
+      enabled = false;
+      if (owner[key] !== wrapper) return;
+      if (descriptor) Object.defineProperty(owner, key, descriptor);
+      else delete owner[key];
+    };
+  }
+  function mvpPrototype() {
+    const type = read(() => getMvpClass?.()) ||
+      read(() => (window.Laya || window.laya)?.ClassUtils?.getClass?.('GameMvpWindow')) ||
+      read(() => window.__xcLayaFacade?.('GameMvpWindow'));
+    const proto = type?.prototype || type;
+    return proto && typeof proto.showMvpEgg === 'function' && typeof proto.playRandomSound === 'function' ? proto : null;
+  }
+  function watchVictory(resolve) {
+    const proto = mvpPrototype();
+    if (!proto) return null;
+    const played = new WeakSet(), channels = new Set(), undos = [];
+    let released = false;
+    function stopChannels() {
+      for (const channel of channels) read(() => channel?.stop?.());
+      channels.clear();
+    }
+    function play(sound) {
+      const level = victoryVolume();
+      if (!level) return;
+      const laya = engine(), mixer = laya?.SoundManager, loader = laya?.Loader;
+      if (!mixer?.playSound) return;
+      let installed = false;
+      if (loader?.cacheRes && loader?.getRes && loader?.clearRes) {
+        installed = !!read(() => {
+          loader.cacheRes(sound.url, sound);
+          return loader.getRes(sound.url) === sound;
+        });
+      }
+      let channel;
+      try { channel = mixer.playSound(sound.url, 1); }
+      catch (error) { log('胜利语音播放失败 ' + error?.message); return; }
+      finally {
+        if (installed) read(() => { if (loader.getRes(sound.url) === sound) loader.clearRes(sound.url); });
+      }
+      if (channel && (typeof channel === 'object' || typeof channel === 'function')) {
+        read(() => { channel.volume = level; });
+        channels.add(channel);
+        const stop = channel.stop;
+        if (typeof stop === 'function') read(() => {
+          channel.stop = function (...args) {
+            channels.delete(channel);
+            return stop.apply(this, args);
+          };
+        });
+      }
+    }
+    function claim(win) {
+      const result = win?.gameResult, mvp = result?.MvpResult;
+      if (!mvp) return {status:'none'};
+      if (played.has(result)) return {status:'duplicate'};
+      let sound = null;
+      try { sound = resolve({mvp, gameResult:result, window:win}); } catch (_) { sound = null; }
+      if (!sound?.loaded || !sound.audioBuffer) return {status:'none'};
+      played.add(result);
+      return {status:'sound', sound};
+    }
+    const undoEgg = hookProto(proto, 'showMvpEgg', function (args, original) {
+      const result = original(args);
+      if (this?.hasEgg) return result;
+      const next = claim(this);
+      if (next.status === 'sound') play(next.sound);
+      return result;
+    });
+    if (undoEgg) undos.push(undoEgg);
+    const undoRandom = hookProto(proto, 'playRandomSound', function (args, original) {
+      if (this?.hasEgg) return original(args);
+      const next = claim(this);
+      if (next.status === 'duplicate') return;
+      if (next.status !== 'sound') return original(args);
+      play(next.sound);
+    });
+    if (undoRandom) undos.push(undoRandom);
+    if (!undos.length) return null;
+    return function release() {
+      if (released) return;
+      released = true;
+      for (const undo of undos.splice(0).reverse()) read(undo);
+      stopChannels();
+    };
+  }
   return {load,attach:(seat,resolve)=>subscribe(seat,'voices',resolve),
-    watchSkills:(seat,notify)=>subscribe(seat,'skills',notify)};
+    watchSkills:(seat,notify)=>subscribe(seat,'skills',notify),watchVictory};
 };

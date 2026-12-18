@@ -9,7 +9,37 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
   const emptyAuto = () => ({sameName:false, randomUnmatched:false, randomTargets:[]});
   const configured = ({manual,auto}) => Object.keys(manual).length > 0 ||
     auto.sameName || auto.randomUnmatched || auto.randomTargets.length > 0;
-  let active = false, session, timer, unwatch;
+  const nameKey = value => String(value || '').normalize('NFKC').trim();
+  const lineKind = line => line.kind || (line.skill === -1 ? 'death' : 'skill');
+  const cardTarget = title => 'card:' + nameKey(title);
+  function targetKind(id) {
+    if (id === 'dead') return 'death';
+    if (id === 'victory') return 'victory';
+    if (String(id).startsWith('card:')) return 'card';
+    return 'skill';
+  }
+  // Card and victory targets only exist for lines in the current skin result or saved manual refs.
+  function kindTargets(result, manual) {
+    const list = [], seen = new Set();
+    const add = target => { if (!seen.has(target.id)) { seen.add(target.id); list.push(target); } };
+    for (const line of result?.lines || []) {
+      const kind = lineKind(line), title = nameKey(line.title);
+      if (kind === 'card' && title) {
+        add({id:cardTarget(title),kind:'card',name:'卡牌 ' + title,text:'卡牌 ' + title});
+      } else if (kind === 'victory') {
+        add({id:'victory',kind:'victory',name:'胜利',text:'胜利'});
+      }
+    }
+    for (const [id, binding] of Object.entries(manual || {})) {
+      const kind = targetKind(id);
+      if (kind !== 'card' && kind !== 'victory') continue;
+      const title = kind === 'card' ? String(id).slice(5) : '胜利';
+      const text = binding?.name || (kind === 'card' ? '卡牌 ' + title : '胜利');
+      add({id,kind,name:text,text});
+    }
+    return list;
+  }
+  let active = false, session, timer, unwatch, victoryHook;
   function readProfiles() {
     const raw = window.localStorage.getItem(storageKey);
     const legacy = raw == null;
@@ -35,21 +65,20 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     const skills = safe(() => getSkills(gid)) || [];
     for (const { id, name, derived } of skills) {
       const suffix = derived ? '（派生）' : '';
-      list.push({id:'skill:'+id, name, text:name+suffix, derived},
-        {id:'hurt:'+id, name, text:name+' · 伤害'+suffix, derived});
+      list.push({id:'skill:'+id, kind:'skill', name, text:name+suffix, derived},
+        {id:'hurt:'+id, kind:'skill', name, text:name+' · 伤害'+suffix, derived});
     }
-    return [...list, {id:'dead', name:'阵亡', text:'阵亡'}];
+    return [...list, {id:'dead', kind:'death', name:'阵亡', text:'阵亡'}];
   }
 
-  const nameKey = value => String(value || '').normalize('NFKC').trim();
   function automaticTargets(options) {
     const counts = new Map();
     for (const o of options) {
-      if (!o.id.startsWith('skill:')) continue;
+      if ((o.kind || 'skill') !== 'skill' || !o.id.startsWith('skill:')) continue;
       const name = nameKey(o.name);
       counts.set(name,(counts.get(name) || 0) + 1);
     }
-    return options.filter(o => o.id.startsWith('skill:') && !o.derived &&
+    return options.filter(o => (o.kind || 'skill') === 'skill' && o.id.startsWith('skill:') && !o.derived &&
       nameKey(o.name) && counts.get(nameKey(o.name)) === 1);
   }
 
@@ -61,10 +90,11 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     const all = new Set(), reserved = new Set(), death = new Set(), byName = new Map();
     for (const line of result.lines) {
       if (line.form) continue;
+      const kind = lineKind(line);
       const name = nameKey(line.title);
-      if (line.skill === -1) {
+      if (kind === 'death') {
         for (const [file] of line.clips) death.add(file);
-      } else if (line.skill > 0 && name) {
+      } else if (kind === 'skill' && line.skill > 0 && name) {
         if (!byName.has(name)) byName.set(name,new Set());
         for (const [file] of line.clips) {
           all.add(file);
@@ -77,10 +107,11 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     const entries = new Map();
     for (const option of options) {
       const {id,name} = option;
+      const kind = option.kind || targetKind(id);
       let mode = '', pool = [];
-      if (id === 'dead' && auto.sameName) {
+      if (kind === 'death' && auto.sameName) {
         mode = '阵亡'; pool = death;
-      } else if (eligible.has(option)) {
+      } else if (kind === 'skill' && eligible.has(option)) {
         const same = byName.get(nameKey(name));
         if (auto.randomTargets.includes(id)) {
           mode = '指定随机'; pool = all;
@@ -106,7 +137,7 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
   function editor(gid, skin, label, result) {
     const user = account(getContext()), key = keyOf(user,gid,skin);
     if (!user || !(Number(gid)>0)) return null;
-    const options = targets(gid);
+    const options = [...targets(gid), ...kindTargets(result, saved?.[key]?.manual)];
     const ref = (line,file) => ({ label, clip:clipId(line,file), version:result.version });
     function current() {
       return saved?.[key] || {enabled:false,manual:{},auto:emptyAuto()};
@@ -119,21 +150,31 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
       else delete latest[key];
       window.localStorage.setItem(storageKey, JSON.stringify(latest));
       saved = latest;
+      if (profile.enabled && profile.manual?.victory?.clips?.length) preloadVictory(user,gid,skin,profile);
       sync();
     }
     function match(line) {
-      if (line.skill === -1) return options.find(o => o.id === 'dead');
-      return automaticTargets(options).find(o => nameKey(o.name) === nameKey(line.title));
+      const kind = lineKind(line);
+      if (kind === 'death') return options.find(o => o.id === 'dead');
+      if (kind === 'skill') return automaticTargets(options).find(o => nameKey(o.name) === nameKey(line.title));
+      if (kind === 'card') return options.find(o => o.id === cardTarget(line.title));
+      if (kind === 'victory') return options.find(o => o.id === 'victory');
     }
     function allowed(line, target) {
-      return target && (line.skill === -1) === (target.id === 'dead');
+      if (!target) return false;
+      const kind = lineKind(line), targetType = targetKind(target.id);
+      if (kind === 'death') return targetType === 'death';
+      if (kind === 'skill') return targetType === 'skill';
+      if (kind === 'card') return targetType === 'card' && target.id === cardTarget(line.title);
+      if (kind === 'victory') return targetType === 'victory';
+      return false;
     }
     function bound(line,file,target) {
       return current().manual[target?.id]?.clips.some(c => c.clip === clipId(line,file) &&
         c.label === label && c.version === result.version);
     }
     function toggle(line,file,target) {
-      if (!allowed(line,target)) throw Error('请选择相应的技能或阵亡');
+      if (!allowed(line,target)) throw Error('请选择相应的技能、阵亡或卡牌');
       const state = current(), manual = {...state.manual};
       const old = manual[target.id]?.clips || [];
       const remove = bound(line,file,target);
@@ -155,7 +196,11 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     }
     function bindMatching() {
       if (label !== labelFor(gid) || current().auto.sameName) return 0;
-      const count = result.lines.filter(l => !l.form && l.clips.length && match(l)).length;
+      const count = result.lines.filter(l => {
+        if (l.form || !l.clips.length) return false;
+        const kind = lineKind(l), target = match(l);
+        return (kind === 'skill' || kind === 'death') && target && allowed(l,target);
+      }).length;
       if (count) setAuto({sameName:true});
       return count;
     }
@@ -200,41 +245,53 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
   }
   function resolve(s, action) {
     if (!stillCurrent(s)) return;
-    const item = s.items.find(i => i.owner === action.owner && i.gid === action.gid);
-    if (!item || Number(item.owner.CardId) !== action.gid ||
-      ![s.seat.General || s.seat.general,s.seat.General2 || s.seat.general2].includes(item.owner) ||
-      selected(s.user,item.gid)?.config !== item.config) return;
+    const seatOwners = [s.seat.General || s.seat.general, s.seat.General2 || s.seat.general2];
+    const card = String(action.target).startsWith('card:');
+    const candidates = s.items.filter(i => seatOwners.includes(i.owner) && selected(s.user,i.gid)?.config === i.config);
+    const item = card ? [candidates.find(i => i.owner === action.owner), ...candidates]
+      .find(i => i && i.ready.get(action.target)?.sounds.length)
+      : candidates.find(i => i.owner === action.owner && i.gid === action.gid);
+    if (!item || (!card && Number(item.owner.CardId) !== action.gid) || !seatOwners.includes(item.owner)) return;
     const slot = item.ready.get(action.target);
     if (!slot?.sounds.length) return;
     const sound = slot.manual ? slot.sounds[slot.next++ % slot.sounds.length]
-      : pick(slot.sounds,action.target === 'dead' ? slot : item);
+      : pick(slot.sounds, action.target === 'dead' ? slot : item);
     log('局内取音 ' + item.gid + ' ' + action.target + ' ' + item.key + ' ' + slot.source);
     return sound;
   }
 
   function referencedFile(result,ref,id) {
-    if (result.version !== ref.version) return;
+    if (!result || result.version !== ref.version) return;
+    const kind = targetKind(id);
     for (const line of result.lines) {
-      if ((line.skill === -1) !== (id === 'dead')) continue;
+      if (lineKind(line) !== kind) continue;
+      if (kind === 'card' && cardTarget(line.title) !== id) continue;
       const file = line.clips.find(f=>clipId(line,f) === ref.clip);
       if (file) return file[0];
     }
   }
 
   async function prepare(s,item) {
-    const options = targets(item.gid), queries = new Map();
+    const {auto} = item.config;
+    const label = skins.label(item.gid);
+    const useAuto = auto.sameName || auto.randomUnmatched || auto.randomTargets.length;
+    const extraManual = Object.keys(item.config.manual).some(id => {
+      const kind = targetKind(id);
+      return kind === 'card' || kind === 'victory';
+    });
+    const queries = new Map();
     function query(label) {
       if (!queries.has(label)) queries.set(label,library.query(item.key,label));
       return queries.get(label);
     }
-    const {auto} = item.config;
-    const label = skins.label(item.gid);
-    const useAuto = auto.sameName || auto.randomUnmatched || auto.randomTargets.length;
-    const result = label && useAuto ? await query(label) : {lines:[]};
+    const result = label && (useAuto || extraManual) ? await query(label) : {lines:[]};
     if (!stillCurrent(s)) return;
+    const options = [...targets(item.gid), ...kindTargets(result, item.config.manual)];
     const entries = plans(options,item.config,result);
     const jobs = [];
     for (const {id,name} of options) {
+      // Victory sounds are preloaded by preloadVictory; the seat session never resolves them.
+      if (id === 'victory') continue;
       const {mode,files,binding} = entries.get(id);
       if (binding) {
         if (binding.name !== name) continue;
@@ -277,6 +334,127 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     old.files.clear();
     old.items.length = 0;
   }
+
+  // Victory voices are loaded independently of the seat session so cleanup of a scene
+  // cannot discard a pending result-window sound. Only detach/disable releases them.
+  const victoryCache = new Map();
+  const victoryKey = (user,gid,skin) => JSON.stringify([user,Number(gid),skin]);
+  const victorySignature = config => {
+    const clips = config?.manual?.victory?.clips;
+    return Array.isArray(clips) && clips.length ?
+      JSON.stringify(clips.map(c => [c.label,c.clip,c.version])) : '';
+  };
+  function victoryEntry(user,gid,skin) {
+    const key = victoryKey(user,gid,skin);
+    let entry = victoryCache.get(key);
+    if (!entry) {
+      entry = {sounds:new Map(),jobs:new Map(),pending:new Set(),signature:'',last:null};
+      victoryCache.set(key,entry);
+    }
+    return entry;
+  }
+  function resetVictoryEntry(entry) {
+    for (const controller of entry.pending) controller.abort();
+    entry.pending.clear();
+    entry.jobs.clear();
+    entry.sounds.clear();
+  }
+  async function loadVictory(entry,file) {
+    if (entry.sounds.has(file)) return;
+    if (entry.jobs.has(file)) return entry.jobs.get(file);
+    const controller = new window.AbortController();
+    entry.pending.add(controller);
+    const timeout = window.setTimeout(()=>controller.abort(),12000);
+    const job = client.load(file,controller.signal).then(sound => {
+      if (entry.pending.has(controller) && sound) entry.sounds.set(file,sound);
+    }).catch(error => {
+      if (entry.pending.has(controller)) log('胜利配音加载失败，保留原声 ' + file + ' ' + error.message);
+    }).finally(() => {
+      window.clearTimeout(timeout);
+      entry.pending.delete(controller);
+      entry.jobs.delete(file);
+    });
+    entry.jobs.set(file,job);
+    return job;
+  }
+  function preloadVictory(user,gid,skin,config) {
+    const signature = victorySignature(config);
+    if (!signature) return null;
+    const entry = victoryEntry(user,gid,skin);
+    if (entry.signature !== signature) {
+      resetVictoryEntry(entry);
+      entry.signature = signature;
+      entry.scanned = false;
+      entry.last = null;
+    }
+    if (entry.scanned) return entry;
+    entry.scanned = true;
+    const binding = config?.manual?.victory;
+    for (const ref of binding.clips) {
+      const p = safe(() => library.query(String(skin),ref.label));
+      Promise.resolve(p).then(result => {
+        if (entry.signature !== signature) return;
+        const file = referencedFile(result,ref,'victory');
+        if (file) return loadVictory(entry,file);
+      }).catch(error => {
+        if (entry.signature === signature) {
+          entry.scanned = false;
+          log('胜利配音目录不可用 ' + gid + ' ' + error.message);
+        }
+      });
+    }
+    return entry;
+  }
+  function resolveVictory(info) {
+    if (!active || !info) return null;
+    const ctx = getContext(), user = account(ctx);
+    const mvp = info.mvp, seat = ctx?.selfSeat, scene = ctx?.scene;
+    if (!user || !mvp || !seat || seat.IsSelf !== true || seat.destroyed) return null;
+    if (scene?.IsReplay || scene?.replayBar || scene?.IsViewer || scene?.SelfSeatUi?.viewer) return null;
+    const game = safe(() => manager('GameContext'));
+    if (game?.IsViewer || game?.IsMatchOB || game?.IsPokerDDZ || game?.IsViewerOrReplay?.()) return null;
+    const seatId = Number(mvp.SeatID), gid = Number(mvp.GeneralId);
+    const seatIndex = Number(seat.Index ?? seat.index);
+    if (!Number.isSafeInteger(seatId) || !Number.isSafeInteger(seatIndex) || seatId !== seatIndex || !(gid > 0)) return null;
+    const owners = [seat.General || seat.general, seat.General2 || seat.general2].filter(Boolean);
+    if (!owners.some(owner => Number(owner.CardId) === gid)) return null;
+    const choice = selected(user,gid);
+    if (!choice) return null;
+    const signature = victorySignature(choice.config);
+    if (!signature) return null;
+    const entry = victoryEntry(user,gid,choice.key);
+    if (entry.signature !== signature) preloadVictory(user,gid,choice.key,choice.config);
+    if (entry.signature !== signature || !entry.sounds.size) return null;
+    const sounds = [...entry.sounds.values()].filter(sound => sound?.loaded && sound.audioBuffer);
+    if (!sounds.length) return null;
+    const sound = pick(sounds, entry);
+    log('胜利语音 ' + gid + ' ' + choice.key + ' ' + sound.url);
+    return sound;
+  }
+  function syncVictoryHook() {
+    const needed = !!active && !!saved && Object.values(saved).some(row =>
+      row.enabled && row.manual?.victory?.clips?.length);
+    if (needed) {
+      if (!victoryHook && typeof client.watchVictory === 'function') {
+        const release = client.watchVictory(resolveVictory);
+        if (release) victoryHook = release;
+      }
+    } else if (victoryHook) {
+      const release = victoryHook;
+      victoryHook = null;
+      safe(() => release());
+    }
+  }
+  function releaseVictory() {
+    if (victoryHook) {
+      const release = victoryHook;
+      victoryHook = null;
+      safe(() => release());
+    }
+    for (const entry of victoryCache.values()) resetVictoryEntry(entry);
+    victoryCache.clear();
+  }
+
   function update() {
     const ctx = live();
     if (!ctx) return reset();
@@ -288,6 +466,7 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
       if (choice) items.push({gid,owner,...choice,skills:getSkills(gid),ready:new Map()});
     }
     if (!items.length) return reset();
+    for (const item of items) if (victorySignature(item.config)) preloadVictory(ctx.user,item.gid,item.key,item.config);
     if (session && stillCurrent(session) && session.items.length === items.length &&
       items.every((item,i)=>session.items[i].owner === item.owner && session.items[i].gid === item.gid &&
         session.items[i].config === item.config && session.items[i].skills === item.skills)) return;
@@ -301,6 +480,7 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     const enabled = active && saved && Object.values(saved).some(row=>row.enabled);
     try { if (enabled) update(); else reset(); }
     catch (_) { reset(); }
+    syncVictoryHook();
     if (!session) {
       if (timer != null) window.clearInterval(timer);
       timer = null;
@@ -319,7 +499,8 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     active = false;
     unwatch?.();
     unwatch = null;
+    releaseVictory();
     sync();
   }
-  return { attach, detach, sync, editor };
+  return { attach, detach, sync, editor, victory: resolveVictory };
 };

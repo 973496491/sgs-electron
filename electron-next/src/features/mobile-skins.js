@@ -30,13 +30,19 @@ module.exports = function createMobileSkins({window,catalog,assets,motion,log,of
     const row=byId.get(id);
     const lines=[];
     if (!row || !row[8].some(p=>p[1]===label)) return {lines,unresolved:true,version:catalog.version};
-    for (const [skill,title,files] of row[10].voices) {
+    for (const [skill,title,kind,files,texts] of row[10].voices) {
       files.forEach((index,i)=>{
-        if (offline && !offline.has(index)) return;
+        const text=typeof texts?.[i]==='string'?texts[i]:'';
+        if (offline && !offline.has(index)) {
+          // Keep the line visible so offline import gaps are explicit instead of silently dropped.
+          lines.push({source:id,conf:skill,skill,title,form:0,slot:i+1,text,clips:[],
+            refs:[[row[0],skill]],fallback:false,kind,missingAudio:true});
+          return;
+        }
         const file='mobile/'+catalog.assets[index][0];
         audio.set(file,index);
-        lines.push({source:id,conf:skill,skill,title,form:0,slot:i+1,text:'',
-          clips:[[file,true]],refs:[[row[0],skill]],fallback:false});
+        lines.push({source:id,conf:skill,skill,title,form:0,slot:i+1,text,
+          clips:[[file,true]],refs:[[row[0],skill]],fallback:false,kind});
       });
     }
     return {lines,unresolved:false,version:catalog.version};

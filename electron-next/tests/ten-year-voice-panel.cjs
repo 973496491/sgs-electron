@@ -241,5 +241,147 @@ async function races(){
   assert.match(e.body.textContent,/重新读取/);panel.close();
   assert.equal(e.timers.size+e.listeners.size,0);
 }
-(async()=>{await integration();await races();process.stdout.write('PASS assembled picker, read-only voice controls, M10-M12, lifecycle and playback failures\n')})()
+async function handMobile() {
+  const catalog=require('../src/features/mobile-skin-catalog')();
+  const makeSkins=require('../src/features/mobile-skins');
+  const createLibrary=require('../src/features/ten-year-voice-library');
+  const assets={url:id=>catalog.assets[id][0],image:async()=>({width:138,height:253}),read:async()=>new ArrayBuffer(4),clear(){}};
+  const logs=[];
+  function setup(offline) {
+    const e=environment();
+    const writes=[];
+    e.window.localStorage={getItem(){return null;},setItem(k,v){writes.push(k);}};
+    const mobile=makeSkins({window:e.window,catalog,assets,log:t=>logs.push(t),offline:offline||null});
+    const library=createLibrary({window:e.window,mobile,getData:()=>{throw Error('unexpected ten year lookup');}});
+    const editor=lines=>({
+      options:[{id:'skill:11',name:'缮甲',text:'缮甲'},{id:'dead',name:'阵亡',text:'阵亡'},
+        ...lines.some(l=>l.kind==='victory')?[{id:'victory',name:'胜利',text:'胜利'}]:[],
+        ...[...new Set(lines.filter(l=>l.kind==='card').map(l=>l.title))].map(t=>({id:'card:'+t,name:'卡牌 '+t,text:'卡牌 '+t}))],
+      name:'曹纯',
+      current:()=>({manual:{},auto:{sameName:false,randomUnmatched:false,randomTargets:[]},enabled:false}),
+      match:line=>line.kind==='card'?{id:'card:'+line.title,name:'卡牌 '+line.title,text:'卡牌 '+line.title}:
+        line.kind==='victory'?{id:'victory',name:'胜利',text:'胜利'}:line.kind==='death'?{id:'dead',name:'阵亡',text:'阵亡'}:null,
+      allowed:(line,target)=>!!target&&((line.kind==='card'&&target.id==='card:'+line.title)||
+        (line.kind==='victory'&&target.id==='victory')||(line.kind==='death'&&target.id==='dead')),
+      bound:()=>false,toggle(){},clearManual(){},setAuto(){},bindMatching:()=>0,configured:()=>false,
+      plans:()=>new Map(),
+      worn:()=>false,setEnabled(){},clear(){}
+    });
+    // Give the stub editor a complete plan map per rendered result.
+    const wrapped={editor:(gid,key,label,result)=>{
+      const mock=editor(result.lines);
+      const plans=new Map(mock.options.map((o,i)=>[o.id,{mode:'',files:[],binding:null,eligible:false,
+        invalid:0}]));
+      mock.plans=()=>plans;
+      return mock;
+    }};
+    const panel=create({...e.options,library,bindings:wrapped,mobile});
+    let generation=0;
+    return {e,writes,mobile,library,panel,logs,open(view,label,entries){
+      return panel.open(view,label,entries,()=>true);
+    }};
+  }
+  // 1) Mixed entries: source prefix, title distinction, grouping, audition success/failure/timeout and bind controls.
+  const a=setup();
+  const view={realGeneralID:3000408,clickCheck:false,closeSelectSkinId:0,closeSelectDynamicState:0,commits:[],sent:[]};
+  const before=state(view);
+  a.open(view,'曹纯',[{__xcMobileEntry:'cloud-3000408',skinname:'神锋靖世'},{__xcTenYearEntry:'1',skinname:'旧台词'}]);
+  currentSelect(a.e,'cloud-3000408');
+  await until(()=>clips(a.e).length>0);
+  assert.ok(a.e.body.textContent.includes('曹纯 · 皮肤配音'));
+  const options=a.e.body.all('option').map(o=>o.textContent);
+  assert.ok(options.includes('手杀 · 神锋靖世'));
+  assert.ok(options.includes('十周年 · 旧台词'));
+  const text=a.e.body.textContent;
+  assert.ok(text.includes('技能配音')&&text.includes('卡牌配音')&&text.includes('胜利配音')&&text.includes('阵亡配音'));
+  assert.ok(text.includes('释卷纵马，小试吾锋！'));
+  assert.ok(text.includes('天下兵锋在曹氏，曹氏兵锋虎豹骑！'));
+  assert.ok(!text.includes('本句暂无文字'));
+  assert.ok(text.includes('共 40 句'));
+  assert.ok(a.e.body.all('button').filter(b=>b.textContent==='绑定').length===40);
+  assert.ok(a.e.body.all('button').filter(b=>b.textContent==='试听').length===40);
+  assert.equal(a.e.sounds.length,0);
+  const firstPlay=clips(a.e)[0];
+  firstPlay.onclick();
+  const played=a.e.sounds.at(-1);
+  assert.ok(played&&played.src.endsWith('.mp3'));
+  assert.equal(played.volume,0.27);
+  assert.ok(a.e.body.textContent.includes('加载中'));
+  played.resolve();await wait();
+  assert.ok(a.e.body.textContent.includes('试听中'));
+  assert.equal(firstPlay.textContent,'重播');
+  // Switching skin while a track is active stops it; late resolution is ignored.
+  const oldAudio=played;
+  currentSelect(a.e,'cloud-3000408');
+  await until(()=>a.e.body.textContent.includes('共 40 句'));
+  assert.ok(!oldAudio.playing&&!oldAudio.src);
+  // Timeout and retry on the same button.
+  const play=a.e.body.all('button').filter(b=>b.textContent==='试听')[0];
+  play.onclick();const timed=a.e.sounds.at(-1);
+  a.e.tick(12000);
+  assert.ok(a.e.body.textContent.includes('加载超时，可点击重试'));
+  play.onclick();const retried=a.e.sounds.at(-1);
+  assert.notEqual(retried,timed);
+  retried.reject({name:'NotAllowedError'});await wait();
+  assert.ok(a.e.body.textContent.includes('播放被浏览器阻止，可点击重试'));
+  play.onclick();const ok=a.e.sounds.at(-1);
+  ok.resolve();await wait();ok.onended();
+  assert.ok(a.e.body.textContent.includes('播放完毕'));
+  // Clicking bind/trial never touches the native view submit/preview state.
+  const bindButtons=a.e.body.all('button').filter(b=>b.textContent==='绑定');
+  bindButtons[0].onclick();bindButtons[1].onclick();
+  assert.deepEqual(before,state(view));
+  assert.equal(a.writes.length,0);
+  // Local binding controls exist for card/victory/skill/death lines.
+  assert.ok(a.e.body.all('button').some(b=>b.textContent==='绑定同名与阵亡'));
+  a.panel.close();
+  assert.equal(a.e.timers.size+a.e.listeners.size,0);
+  // 2) Unidentified lines stay playable but have no bind button.
+  const b=setup();
+  b.open({realGeneralID:205501},'孔融',[{__xcMobileEntry:'cloud-205501',skinname:'凛然重义'}]);
+  currentSelect(b.e,'cloud-205501');
+  await until(()=>b.e.body.textContent.includes('未识别配音'));
+  assert.ok(b.e.body.textContent.includes('未识别配音仅试听，不参与绑定'));
+  assert.ok(b.e.body.textContent.includes('本句暂无文字'));
+  assert.ok(b.e.body.textContent.includes('覆巢之下，岂有完卵'));
+  assert.equal(b.e.body.all('button').filter(x=>x.textContent==='绑定').length,1); // death line only
+  assert.equal(b.e.body.all('button').filter(x=>x.textContent==='试听').length,5);
+  b.panel.close();
+  // 3) Offline import lacks audio: explicit hint, no playable clips, no throw.
+  const c=setup({has:()=>false,url(){throw Error('offline');},bytes(){throw Error('offline');}});
+  c.open({realGeneralID:205501},'孔融',[{__xcMobileEntry:'cloud-205501',skinname:'凛然重义'}]);
+  currentSelect(c.e,'cloud-205501');
+  await until(()=>c.e.body.textContent.includes('离线未导入此配音'));
+  assert.ok(c.e.body.textContent.includes('覆巢之下，岂有完卵'));
+  assert.equal(c.e.body.all('button').filter(x=>x.textContent==='试听').length,0);
+  assert.equal(c.e.body.all('button').filter(x=>x.textContent==='绑定').length,0);
+  c.panel.close();
+  // 4) Unregistered source after clear() throws inside guarded preview path, not out of the click.
+  const d=setup();
+  const viewD={realGeneralID:3000408};
+  d.open(viewD,'曹纯',[{__xcMobileEntry:'cloud-3000408',skinname:'神锋靖世'}]);
+  currentSelect(d.e,'cloud-3000408');
+  await until(()=>clips(d.e).length>0);
+  d.mobile.clear();
+  const broken=clips(d.e)[0];
+  assert.doesNotThrow(()=>broken.onclick());
+  assert.ok(d.e.body.textContent.includes('无法播放，可点击重试'));
+  assert.ok(d.e.errors.some(t=>t.includes('配音来源无效')||t.includes('试听失败')));
+  d.panel.close();
+  // 5) Stale async response after close/switch is ignored and cleaned up.
+  const e=environment();e.window.localStorage={getItem(){return null;},setItem(){}};
+  const pending=[];let mode='ok';
+  const fakeLibrary={query:(key,label)=>new Promise((resolve,reject)=>{pending.push({key,label,resolve,reject});})};
+  const deferredPanel=create({...e.options,library:fakeLibrary});
+  deferredPanel.open({realGeneralID:1},'曹纯',[{__xcMobileEntry:'cloud-1',skinname:'甲'},{__xcMobileEntry:'cloud-2',skinname:'乙'}],()=>true);
+  currentSelect(e,'cloud-2');
+  deferredPanel.close();
+  assert.equal(e.timers.size+e.listeners.size,0);
+  pending[0].reject(Error('late'));pending[1].resolve({lines:[{source:'cloud-2',conf:1,skill:1,title:'甲',form:0,slot:1,text:'',clips:[],refs:[['cloud-2',1]],fallback:false,kind:'skill'}],unresolved:false,version:1});
+  await wait();
+  assert.equal(e.body.children.length,0);
+  assert.equal(e.errors.length+e.timers.size+e.listeners.size,0);
+}
+(async()=>{await integration();await races();await handMobile();
+  process.stdout.write('PASS assembled picker, read-only voice controls, M10-M12, lifecycle, playback failures, mobile panel\n')})()
   .catch(error=>{process.stderr.write(error.stack);process.exitCode=1;});

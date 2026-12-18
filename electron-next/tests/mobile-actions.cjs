@@ -25,7 +25,7 @@ async function run(){
   const zhao=await library.query('cloud-505','赵云');
   assert(zhao.lines.some(l=>l.skill===-1));
   assert.equal(zhao.lines[0].title,'龙胆');
-  assert.equal(zhao.lines[0].text,'');
+  assert.equal(zhao.lines[0].text,'金鳞难掩碧血，银铠照我丹心。');
   assert((await library.query('cloud-505','魏延')).unresolved);
   assert.throws(()=>mobile.audioUrl('mobile/audio/unknown.mp3'));
   const env=setup({mobile}),owner={CardId:27},seat=env.seat;

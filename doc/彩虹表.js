@@ -32906,7 +32906,9 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "工具箱 openMobile → yjcm-picker → local.mobile → createMobileCatalogue → 云清单与配置 → applyYjcm 或 rememberYjcm。新引用保留 cloud-、char- 与 #形态。旧画廊只用于旧引用。",
       "云版本 462011，隔离 Electron 10.4.5 的 fetch 分段响应缺 Content-Range，fallback 2122 项。单独改用 XHR 读取分段并保留原校验后 official 2234 项。普通 Chrome 跨域路径另验，见架构表手杀皮肤节。",
       "项目 getMobileSkinCatalog → createMobileSkins → nativeSkinTabs.extension / tenYearNative。__xcMobileEntry 只在显示层使用，验证后按账号和 OL 将 ID 写 xcTenYearMergedSkins.v1，原生提交沿用默认 0。浏览器导入走 xcMobileMedia.v1。",
-      "mobile-motion → openMobileZip → createMobileMotion 转换双层待机。主将齿轮 xcMobileSkinActions.v1 与配音共享 PlaySkillSound，voiceEntries → mobile.query 按完整来源键绑定。换局清临时形态，detach 恢复原生，详见迁移任务列表。"
+      "mobile-motion → openMobileZip → createMobileMotion 转换双层待机。主将齿轮 xcMobileSkinActions.v1 与配音共享 PlaySkillSound，voiceEntries → mobile.query 按完整来源键绑定。换局清临时形态，detach 恢复原生，详见迁移任务列表。",
+      "2026-12-19 台词面板无文字修复：SoundCfg.lua 行自带 text（type=2 技能/卡牌/未识别；type=3/4 阵亡/胜利，部分含 textWithNotation、filename2/text2）。盒子 mobile-config-lua.js 的 readMobileConfigTable 用 keep && key !== 'text' 丢弃该字段，mobile-config-data.js 也不复制，旧快照仅 [id,name,kind,urls] 导致 mobile.query text 恒为空。snapshot-mobile-skins.mjs 已用加载钩子保留文本并解析三型行按音频路径取最长文本；固定快照离线补 texts 第五元（sha 9caad0d0→7fa218c5），build-mobile-skins 投影 [id,name,kind,clips,texts]，mobile-skins.query 逐文件写入 text，面板直接显示；13,682/13,748 有正文、66 回退本句暂无文字，离线缺音行保留文字。",
+      "2026-12-19 V01～V09 台词补充：build-mobile-skins 输出 kind（skill/death/card/victory/unidentified）并恢复24条缺省技能；mobile-skins.query只追加 kind/missingAudio；ten-year-voice-bindings 按 kind 限流并新增 card:<卡牌名>/victory 手动目标，仍用 xcTenYearVoiceBindings.v2；ten-year-voice-client 识别 PlaySkillSound(skill,'card',event)（U9t.IsGeneral===false、SkillName||Name、dF.Card=card）并新增 watchVictory 包装 GameMvpWindow(WTs).showMvpEgg/playRandomSound（MvpResult.SeatID/GeneralId，保留彩蛋优先、同结果去重、mobile 音量键、通道/挂起加载清理）；面板按 kind 分组、未识别仅试听、离线缺音提示、audioUrl 移入 try。原生契约取自 tmp/ten-year-mingzhaoyun-20261212/ol/main.js，真实出牌/结算触发待现场，详见迁移任务列表 V 组。"
     ]
   },
   tenYearVoiceInvestigation: {

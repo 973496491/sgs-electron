@@ -172,7 +172,6 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
       const audio = document.createElement('audio');
       const active = current = {audio,button,caption:button.textContent};
       const title = line.title + ' · 第 ' + line.slot + ' 句';
-      const url = file[0].startsWith('mobile/') ? mobile.audioUrl(file[0]) : base + file[0];
       function failed(reason) {
         if (current !== active || !live()) return;
         stop(reason + '，可点击重试');
@@ -187,6 +186,8 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
       message.textContent = title + (file[1] ? ' · 加载中' : ' · 正在尝试未列出的配音');
       active.timeout = window.setTimeout(() => failed('加载超时'), 12000);
       try {
+        // Unregistered or cleared mobile sources throw here; keep the failure inside the guarded path.
+        const url = file[0].startsWith('mobile/') ? mobile.audioUrl(file[0]) : base + file[0];
         audio.volume = level;
         audio.src = url;
         // Keep play inside the click gesture, including on embedded Chromium.
@@ -322,26 +323,34 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
       try {
         const result = await library.query(key, label);
         if (token !== generation || !live()) return;
-        const { lines, unresolved } = result;
+        const { lines: rawLines, unresolved } = result;
+        const kindRank = kind => ({skill:0, death:1, card:2, victory:3, unidentified:4})[kind] ?? 5;
+        const lines = rawLines.some(line => line.kind) ?
+          rawLines.slice().sort((a,b) => kindRank(a.kind) - kindRank(b.kind)) : rawLines;
         const editor = bindings?.editor(Number(view.realGeneralID),key,label,result);
-        const actions = bindingControls(editor,token);
+        const bindable = lines.some(line => line.kind !== 'unidentified' && line.clips.length);
+        const actions = bindable ? bindingControls(editor,token) : null;
         let group = '';
         const groups = new Set(lines.map(line => line.refs.map(ref => ref[0]).join('/')));
         const forms = new Set(lines.map(line => line.form));
+        const kindTitles = {skill:'技能配音', death:'阵亡配音', card:'卡牌配音', victory:'胜利配音', unidentified:'未识别配音'};
         for (const line of lines) {
-          const heading = [line.title, line.form ? '形态 ' + line.form : forms.size > 1 ? '基础形态' : '',
+          const kindTitle = line.kind ? (kindTitles[line.kind] || line.kind) : '';
+          const heading = [kindTitle, line.title, line.form ? '形态 ' + line.form : forms.size > 1 ? '基础形态' : '',
             line.fallback ? '关联静态配音' : '',
             groups.size > 1 ? '来源 ' + line.refs.map(ref => ref[0]).join('/') : ''].filter(Boolean).join(' · ');
           if (group !== heading) { add(body, 'h3', heading); group = heading; }
           const row = add(body,'div',null,'line');
           add(row,'small',String(line.slot).padStart(2,'0'));
           add(row,'span',line.text || '本句暂无文字');
-          if (!line.clips.length) add(row,'small','暂无配音');
+          if (line.missingAudio) add(row,'small','离线未导入此配音');
+          else if (!line.clips.length) add(row,'small','暂无配音');
+          if (line.kind === 'unidentified') add(row,'small','未识别配音仅试听，不参与绑定');
           line.clips.forEach((file,i) => {
             const button = add(row,'button',line.clips.length > 1 ? '试听 ' + (i+1) : '试听');
             button.setAttribute('aria-label', heading + ' 第' + line.slot + '句 ' + button.textContent);
             button.onclick = () => play(line, file, button);
-            actions?.add(row,line,file);
+            if (line.kind !== 'unidentified') actions?.add(row,line,file);
           });
         }
         actions?.update();
