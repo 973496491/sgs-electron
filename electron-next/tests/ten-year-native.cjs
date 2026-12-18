@@ -72,8 +72,8 @@ function setup(options = {}) {
   const avatar = new Avatar(seat, 8), other = new Avatar({ IsSelf: false }, 8);
   ctx.selfSeat=seat;
   let avatars = options.noAvatar ? [] : [avatar];
-  const extensionWindow = {};
-  const extension = create({ window: extensionWindow, storage, catalog: options.catalog || catalog,
+  const extensionWindow = {AbortController};
+  const extension = create({ window: extensionWindow, mobile:options.mobile, storage, catalog: options.catalog || catalog,
     canSendNative: (...args) => boot?.localSkinSelections.canSendNative(...args) || false,
     dynamicCatalog: options.dynamicCatalog || [], dynamic: options.dynamic || null,
     getContext: () => ctx, getAvatars: () => avatars,
@@ -123,7 +123,8 @@ function setup(options = {}) {
     open(id=8, name='ChangeSkinWindow', loading=false) { seat.GeneralId=id;avatar.generalCard.CardId=id;return h.open(id,true,name,loading); } };
 }
 
-(async () => {
+module.exports = {setup};
+if (require.main === module) (async () => {
   const bridgeStart=source.indexOf('  window.__xcGetLocalSkinScene = () => {');
   const bridgeEnd=source.indexOf('  window.__xcGetServerSkinDefault',bridgeStart);
   const fallbackSeat={Index:2,PlayerInfo:{ClientId:42}};

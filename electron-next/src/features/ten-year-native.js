@@ -1,6 +1,6 @@
-// Ten-year entries in native OL picker pages. Source IDs never become protocol skin IDs.
+// Shared external entries in native OL picker pages. Source IDs never become protocol skin IDs.
 module.exports = function createTenYearNative({ window, storage, catalog, getContext, getAvatars,
-  loadImage, dynamicCatalog = [], dynamic = null, canSendNative = () => false, notify = () => {}, log = () => {} }) {
+  loadImage, mobile = null, dynamicCatalog = [], dynamic = null, canSendNative = () => false, notify = () => {}, log = () => {} }) {
   const STORAGE = 'xcTenYearMergedSkins.v1', BASE = 'https://web.sanguosha.com/10/pc/res/assets/runtime/general/';
   const SCALE_STORAGE = 'xcTenYearDisplayScale.v1';
   const percent = value => typeof value === 'number' && Number.isFinite(value) ?
@@ -29,7 +29,12 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   }
   const generals = new Map(catalog.generals.map(row => [row[0], { family: row[1], label: row[2] }]));
   const rows = new Map([...catalog.skins, ...dynamicCatalog].map(row => [String(row[0]), row]));
-  const artKey = row => row[9] ? 'dynamic:' + row[9].resource : 'static:' + row[1];
+  function rowFor(id) {
+    const row=rows.get(String(id)) || mobile?.byId.get(String(id));
+    return row?.[10] && !mobile.ready(row) ? null : row;
+  }
+  const entryId = item => item?.__xcMobileEntry || item?.__xcTenYearEntry;
+  const artKey = row => row[10] ? 'mobile:' + row[1] : row[9] ? 'dynamic:' + row[9].resource : 'static:' + row[1];
   const views = new WeakMap(), boundViews = new Set(), avatarHooks = new Map(), checked = new Map(), renderedAvatars = new Set();
   const pendingImages = new Set();
   const fitMasks = new Map();
@@ -43,9 +48,33 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   try { saved = JSON.parse(storage.getItem(STORAGE)) || {}; } catch (_) {}
   function context() { try { return getContext() || {}; } catch (_) { return {}; } }
   function account(c = context()) { return String(c.account || c.selfClientID || ''); }
+  const failed = new Set(), formChoices = new Map(), formJobs = new Map();
+  function clearForms() {
+    for (const job of formJobs.values()) job.abort();
+    formJobs.clear(); formChoices.clear();
+  }
+  async function changeForm(target,id,manual=false) {
+    const row=mobile?.byId.get(id), gid=target.gid;
+    if (!row || !mobile.ready(row) || row[10].root!==target.row[10].root || !sameTarget(target,targetFor(target.avatar))) return false;
+    formJobs.get(gid)?.abort();
+    const job=new window.AbortController();
+    formJobs.set(gid,job);
+    try {
+      await mobile.validate(row,job.signal);
+      if (job.signal.aborted || !sameTarget(target,targetFor(target.avatar))) return false;
+      if (manual) setChoice(gid,row);
+      else formChoices.set(gid,{row,scene:target.scene,seat:target.seat,owner:target.owner});
+      refresh(gid); onSeatReady();
+      return true;
+    } catch(error) { if(!job.signal.aborted) log('手杀形态切换失败 '+error.message); return false; }
+    finally { if(formJobs.get(gid)===job) formJobs.delete(gid); }
+  }
   function choice(gid, c = context()) {
+    const form=formChoices.get(gid);
+    if (active && form && c.scene===form.scene && c.selfSeat===form.seat && account(c)===form.owner) return form.row;
     const id = saved[account(c)]?.[String(gid)];
-    return active && id != null ? rows.get(String(id)) || null : null;
+    if (failed.size && failed.has(JSON.stringify([account(c),gid,id]))) return null;
+    return active && id != null ? rowFor(id) || null : null;
   }
   function setChoice(gid, row) {
     const owner = account();
@@ -53,10 +82,14 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     const next = { ...saved, [owner]: { ...saved[owner] } };
     if (row) next[owner][gid] = String(row[0]); else delete next[owner][gid];
     storage.setItem(STORAGE, JSON.stringify(next)); saved = next;
+    formChoices.delete(gid);
+    formJobs.get(gid)?.abort();
+    if(row?.[10]) failed.delete(JSON.stringify([owner,gid,row[0]]));
     refreshGear();
     voiceObserver?.();
   }
   function urls(row) {
+    if (row[10]) return mobile.urls(row);
     const version = (path, value) => BASE + path + row[1] + '.png' + (value ? '?v=' + value : '');
     return { big: version('big/static/', row[6]), seat: version('seat/static/', row[7]) };
   }
@@ -75,7 +108,8 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     pendingImages.add(cancel);
     image.onload = () => done(image.naturalWidth > 0); image.onerror = () => done(false); image.src = url;
   }));
-  async function validate(row) {
+  async function validate(row, signal) {
+    if (row[10]) return mobile.validate(row,signal || new window.AbortController().signal);
     const key = String(row[0]);
     let pending = checked.get(key);
     if (!pending) {
@@ -97,6 +131,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     if (!general) return [];
     const labels = new Set((catalog.versions || []).filter(p => p[0] === general.family).map(p => p[1]));
     for (const row of rows.values()) for (const [family, label] of row[8]) if (family === general.family) labels.add(label);
+    for (const label of mobile?.pages.get(general.family)?.keys() || []) labels.add(label);
     // Same-name OL members are also candidates when this family has no ten-year art.
     // The picker checks actual entries; names alone do not claim an image is available.
     for (const g of generals.values()) if (g.family === general.family) labels.add(g.label);
@@ -117,6 +152,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     const dynamicNames = new Set(candidates.filter(row => row[9]).map(row => nameKey(row[2])).filter(Boolean));
     return candidates.filter(row => row[9] || !dynamicStatics.has(String(row[1])) && !dynamicNames.has(nameKey(row[2])))
       .sort((a, b) => Number(!!a[9]) - Number(!!b[9]) || Number(a[0] !== Number(a[1])) - Number(b[0] !== Number(b[1])) || Number(a[0]) - Number(b[0]))
+      .concat((mobile?.pages.get(general.family)?.get(label) || []).filter(mobile?.ready || Boolean))
       .filter(row => {
         const key = artKey(row), name = nameKey(row[2]);
         if (seen.has(key) || name && seenNames.has(name)) return false;
@@ -125,9 +161,11 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       const pair = urls(row);
       // Native item.InitData consumes these static display fields. 0 is a real OL default,
       // while the separate entry key distinguishes every source row and its using marker.
-      return { skinID: 0, generalID: Number(gid), skinname: row[2], __xcTenYearEntry: String(row[0]),
-        __xcSkinKey: 'ten:' + row[0], SkinSeatUrl: pair.seat, SkinUrlInWindow: pair.seat,
-        SkinUrlInTip: pair.seat, SkinBigUrl: () => pair.big, SkinMaxUrl: () => pair.big,
+      const identity = row[10] ? { __xcMobileEntry: row[0], __xcSkinKey:'mobile:'+row[0] } :
+        { __xcTenYearEntry:String(row[0]), __xcSkinKey:'ten:'+row[0] };
+      return { skinID:0, generalID:Number(gid), skinname:row[2], ...identity,
+        SkinSeatUrl:pair.seat, SkinUrlInWindow:pair.seat,
+        SkinUrlInTip:pair.seat, SkinBigUrl:()=>pair.preview || pair.big, SkinMaxUrl:()=>pair.preview || pair.big,
         BaseInfo: null, CanUpdate: false, CanCompose: false, IsManyStateDyskin: false, IsSkillEffect: false,
         canUpdateDynamic: () => false, skinlevel1: () => Math.min(4, Math.max(0, row[3] - 1)),
         IsBanner: !!row[5], SkinsizeType: row[5] ? 1 : 2 };
@@ -152,11 +190,11 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     if (!active) return;
     const selected = choice(view.realGeneralID), id = selected && String(selected[0]);
     for (const item of view.itemList || []) {
-      const entry = item.skinData?.__xcTenYearEntry;
+      const entry = entryId(item.skinData);
       if (!entry && !id) continue;
       // Alternate IDs can reference identical artwork. Retain old preferences while
       // showing just one card for that resource in a merged page.
-      const using = entry ? !!selected && rows.has(entry) && artKey(rows.get(entry)) === artKey(selected) : false;
+      const using = entry ? !!selected && rowFor(entry) && artKey(rowFor(entry)) === artKey(selected) : false;
       item.isUsing = using;
       // Some host test/adaptation builds expose writable public state instead of native getters.
       const publicUsing = Object.getOwnPropertyDescriptor(item, 'IsUsing');
@@ -182,8 +220,19 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     if (seat && typeof seat.SetGeneralSkin === 'function' && [Number(seat.GeneralId), Number(seat.General2Id)].includes(Number(gid)))
       seat.SetGeneralSkin(Number(gid), skinID, !!dynamic);
   }
+  function cancelView(view) {
+    const state=views.get(view);
+    if (!state) return;
+    state.token++; state.loading?.abort(); state.loading=null;
+  }
   function bindView(view) {
-    if (!view || views.has(view)) return;
+    if (!view) return;
+    if (views.has(view)) {
+      cancelView(view);
+      const state=views.get(view);
+      state.scene=context().scene; state.account=account();
+      return;
+    }
     const state = { token: 0, disposed: false, scene: context().scene, account: account(), undo: [] };
     views.set(view, state); boundViews.add(view);
     for (const name of ['updateContent', 'RefreshShareSkin']) {
@@ -193,13 +242,15 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       if (undo) state.undo.push(undo);
     }
     const clickUndo = wrap(view, 'itemClick', function (original, args) {
-      const item = args[0]?.currentTarget, source = item?.skinData?.__xcTenYearEntry;
+      const item = args[0]?.currentTarget, source = entryId(item?.skinData);
       const gid = Number(this.realGeneralID), c = { ...context() }, token = ++state.token;
       if (!active || !item) return original.apply(this, args);
       if (state.scene !== c.scene || state.account !== account(c)) { log('跳过旧场景选肤窗口'); return; }
+      state.loading?.abort();
+      state.loading = null;
       if (!source) {
         const previous = choice(gid), server = canSendNative(gid, item.SkinID, item.DynamicState, this.clientID);
-        if (previous) {
+        if (previous || String(saved[account(c)]?.[gid] || '').startsWith('cloud-')) {
           try { setChoice(gid, null); } catch (error) { log('切回OL失败：' + error.message); return; }
           item.isUsing = false;
           if (Object.getOwnPropertyDescriptor(item, 'IsUsing')?.writable) item.IsUsing = false;
@@ -220,32 +271,49 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
           throw error;
         }
       }
-      const row = rows.get(source);
+      const row = rowFor(source);
       if (!row) return;
-      log('检查' + (row[9] ? '动态与静态回退' : '静态图片') + '：' + row[2]);
-      return validate(row).then(() => {
+      const seat = c.selfSeat, previous = choice(gid);
+      const canApply=()=>c.scene && !c.scene.destroyed && !c.scene.IsViewer && !c.scene.IsReplay &&
+        !c.scene.replayBar && !c.scene.SelfSeatUi?.viewer && seat && !seat.destroyed &&
+        seat.IsSelf!==false && (!this.clientID || !c.selfClientID || Number(this.clientID)===Number(c.selfClientID));
+      const seated = () => [Number(seat?.GeneralId),Number(seat?.General2Id)].includes(gid);
+      if (row[10] && (!canApply() || !seated())) return;
+      const loading = row[10] ? state.loading = new window.AbortController() : null;
+      log('检查' + (row[10] ? '手杀' : '') + (row[9] ? '动态与静态回退' : '静态图片') + '：' + row[2]);
+      return validate(row,loading?.signal).then(() => {
         const now = context();
         if (!active || state.disposed || state.token !== token || now.scene !== c.scene || account(now) !== account(c)) return;
+        if (row[10] && (Number(this.realGeneralID)!==gid || now.selfSeat!==seat || !canApply() || !seated() ||
+            entryId(item.skinData)!==source || !this.itemList?.includes(item))) return;
         setChoice(gid, row);
         // The native close/destroy/send chain receives only the OL default ID and static state.
         this.closeSelectSkinId = 0; this.closeSelectDynamicState = 0;
         item.isUsing = false; item.dynamicState = 0;
         if (Object.getOwnPropertyDescriptor(item, 'IsUsing')?.writable) item.IsUsing = false;
         if (Object.getOwnPropertyDescriptor(item, 'DynamicState')?.writable) item.DynamicState = 0;
-        log('选择' + (row[9] ? '动态' : '静态') + '皮肤：gid=' + gid + ' ' + row[2] + '（十周年' + row[0] + '）');
+        log('选择' + (row[9] ? '动态' : '静态') + '皮肤：gid=' + gid + ' ' + row[2] + '（' + (row[10] ? '手杀' : '十周年') + row[0] + '）');
         const alternate = !row[9] && dynamicCatalog.find(candidate => candidate[9].staticId === row[0]);
         if (alternate) log('同页动态项：' + alternate[2] + '（需单独选择）');
-        const result = original.apply(this, args); refresh(gid); return result;
+        try {
+          const result = original.apply(this, args); refresh(gid); return result;
+        } catch (error) {
+          if (active && context().scene===c.scene && account()===account(c) && choice(gid)===row) {
+            setChoice(gid,previous); refresh(gid);
+          }
+          throw error;
+        }
       }).catch(error => {
+        if (loading?.signal.aborted || state.token!==token || state.disposed) return;
         log('选择失败：' + row[2] + ' ' + error.message);
         if (active && !state.disposed && state.token === token && state.scene === context().scene && state.account === account()) {
-          try { notify('十周年皮肤加载失败：' + row[2] + '，保留原选择，请重新选择'); } catch (_) {}
+          try { notify((row[10] ? '手杀' : '十周年')+'皮肤加载失败：' + row[2] + '，保留原选择，请重新选择'); } catch (_) {}
         }
       });
     });
     if (clickUndo) state.undo.push(clickUndo);
     const destroyUndo = wrap(view, 'destroy', function (original, args) {
-      state.disposed = true; state.token++;
+      state.disposed = true; state.token++; state.loading?.abort();
       try { return original.apply(this, args); }
       finally { for (const undo of state.undo.reverse()) undo(); views.delete(this); boundViews.delete(this); }
     });
@@ -269,7 +337,8 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     if (container?.destroyed) return null;
     const gid = Number(avatar.generalCard?.CardId), row = choice(gid, c);
     const id = row?.[9]?.id ?? row?.[0];
-    if (!Number.isSafeInteger(id) || id <= 0) return null;
+    if (row?.[10] && (c.scene.IsViewer || c.scene.IsReplay || c.scene.replayBar || ui?.viewer)) return null;
+    if (!row?.[10] && (!Number.isSafeInteger(id) || id <= 0)) return null;
     return { scene: c.scene, owner, seat, ui, container, avatar, gid, row, id: String(id) };
   }
   function avatarChoice(avatar) { return targetFor(avatar)?.row || null; }
@@ -282,10 +351,19 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     return { scale: value.dynamic, x: value.dynamicX, y: value.dynamicY };
   }
   function applyDynamicSettings(target) {
-    if (target.row[9]) dynamic?.setTransform?.(target.avatar, dynamicTransform(target));
+    if (target.row[10]) showDynamic(target.avatar,target.row);
+    else if (target.row[9]) dynamic?.setTransform?.(target.avatar, dynamicTransform(target));
   }
   function showDynamic(avatar, row) {
     const target = targetFor(avatar);
+    if (row?.[10] && target?.row===row && avatar.__xcTenYearFitted) {
+      dynamic?.stop(avatar);
+      const mode=mobile.profile(target).mode;
+      if(mode==='off') mobile.motion?.stop(avatar);
+      else mobile.motion?.show(avatar,row,()=>sameTarget(target,targetFor(avatar)),()=>dynamicTransform(target),mode==='enter');
+      return;
+    }
+    mobile?.motion?.stop(avatar);
     if (!row?.[9] || target?.row !== row) { dynamic?.stop(avatar); return; }
     dynamic?.show(avatar, row[9], () => sameTarget(target, targetFor(avatar)), () => dynamicTransform(target));
   }
@@ -297,7 +375,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     if (!texture || !(image?.width > 0 && image?.height > 0)) return;
     const width = avatar.width || 146, height = avatar.height || 172;
     // Native yP.ShowType owns the visible rectangle (including the half-card viewport).
-    // Cover that rectangle symmetrically; keep source proportions and add no skin-specific offset.
+    // Portrait-shaped mobile art keeps its upper subject visible. Existing Ten-year crops stay centered.
     const owned = fitMasks.get(avatar);
     if (owned && avatar.scrollRect === owned.rect) { owned.rect.width = width; owned.rect.height = height; }
     let clip = avatar.scrollRect;
@@ -315,7 +393,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     const w = image.width * scale, h = image.height * scale;
     texture.size?.(w, h);
     texture.pos?.((clipped ? clip.x || 0 : 0) + (wBox - w) / 2 + display.staticX,
-      (clipped ? clip.y || 0 : 0) + (hBox - h) / 2 + display.staticY);
+      (clipped ? clip.y || 0 : 0) + (hBox - h) * (target.row[10] && h>hBox ? 0.16 : 0.5) + display.staticY);
     texture.scaleX = texture.scaleY = 1;
     if (!clipped && !avatar.__xcTenYearFitWarned) {
       avatar.__xcTenYearFitWarned = true; log('裁切区域不可用，暂按完整图显示');
@@ -339,18 +417,23 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   }
   function sync() {
     if (!active) return;
-    voiceObserver?.();
     const current = context();
+    if (avatarScene!==current.scene || avatarAccount!==account(current)) clearForms();
+    for (const [gid,form] of formChoices) {
+      if (form.seat!==current.selfSeat || ![Number(form.seat.GeneralId),Number(form.seat.General2Id)].includes(gid)) formChoices.delete(gid);
+    }
+    voiceObserver?.();
+    mobile?.watch(current.selfSeat,()=>renderAvatars().map(a=>targetFor(a)),changeForm);
     const avatars = renderAvatars(current);
     syncGear(current);
     for (const avatar of renderedAvatars) {
       if (!avatar.destroyed && avatar.seat === current.selfSeat && avatars.includes(avatar)) continue;
-      dynamic?.stop(avatar);
+      dynamic?.stop(avatar); mobile?.motion?.stop(avatar);
       if (avatar.__xcTenYearFitted) resetFit(avatar);
       renderedAvatars.delete(avatar); requests.delete(avatar);
     }
     if (avatarScene !== current.scene || avatarAccount !== account(current)) {
-      dynamic?.reset();
+      failed.clear(); dynamic?.reset(); mobile?.motion?.reset();
       for (const records of avatarHooks.values()) for (const release of [...records.values()].reverse()) release();
       avatarHooks.clear(); avatarScene = current.scene; avatarAccount = account(current);
     }
@@ -368,7 +451,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       add('loadSkin', function (original, args) {
         const target = targetFor(this);
         if (this === hover?.avatar) refreshGear();
-        dynamic?.stop(this);
+        dynamic?.stop(this); mobile?.motion?.stop(this);
         requests.delete(this);
         if (!target) {
           if (this.__xcTenYearFitted) resetFit(this);
@@ -405,8 +488,17 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
         if (url && row && url !== urls(row).big) return;
         if (row && !args[0]) {
           requests.delete(this);
-          try { setChoice(Number(this.generalCard?.CardId), null); } catch (_) {}
+          if (row[10]) {
+            formChoices.delete(target.gid);
+            failed.add(JSON.stringify([account(),target.gid,row[0]]));
+            this.__xcTenYearFitted && resetFit(this);
+            voiceObserver?.();
+          }
+          else try { setChoice(Number(this.generalCard?.CardId), null); } catch (_) {}
           log('原生纹理加载失败，恢复OL默认图：' + row[2]);
+        }
+        if (row?.[10] && !args[0] && this.skinTex?.texture && typeof this.loadDefaultSkin==='function') {
+          return this.loadDefaultSkin();
         }
         const result = original.apply(this, args);
         if (row && args[0] && sameTarget(target, targetFor(this))) { this.removeSkeleton?.(); fit(this); this.__xcTenYearFitted = true; showDynamic(this, row); }
@@ -422,10 +514,10 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
             else { hover.pressed = null; hover.gear.visible = false; closeSettings(); }
           }
         }
-        dynamic?.stop(this); return original.apply(this, args);
+        dynamic?.stop(this); mobile?.motion?.stop(this); return original.apply(this, args);
       });
       add('ShowSkeleton', function (original, args) {
-        const result = original.apply(this, args); dynamic?.visible(this, args[0]); return result;
+        const result = original.apply(this, args); dynamic?.visible(this, args[0]); mobile?.motion?.visible(this,args[0]); return result;
       });
       for (const name of ['ShowType', 'ClearFilter']) add(name, function (original, args) {
         const result = original.apply(this, args), row = avatarChoice(this);
@@ -437,6 +529,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   }
   function attach() {
     active = true; dynamic?.attach(); onSeatReady();
+    mobile?.offline?.attach().then(()=>{ if(active) onSeatReady(); });
     log('已启用全表同名合页：' + catalog.skins.length + '条静态/' + dynamicCatalog.length + '条SK动态候选，选择时验证');
   }
   function onSeatReady() {
@@ -449,17 +542,17 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
         if (avatar.__xcTenYearFitted) fit(avatar);
         showDynamic(avatar, row);
       }
-      else dynamic?.stop(avatar);
+      else {dynamic?.stop(avatar); mobile?.motion?.stop(avatar);}
     }
   }
   function detach() {
-    active = false;
+    active = false; clearForms();
     unmountSettings();
-    dynamic?.detach();
+    dynamic?.detach(); mobile?.motion?.reset(); mobile?.clear(); failed.clear();
     for (const cancel of [...pendingImages]) cancel();
     checked.clear();
     for (const view of boundViews) {
-      const state = views.get(view); state.disposed = true; state.token++;
+      const state = views.get(view); state.disposed = true; state.token++; state.loading?.abort();
       for (const release of state.undo.reverse()) release();
       views.delete(view);
     }
@@ -620,7 +713,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-labelledby', 'xcTenYearScaleTitle');
     dialog.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:340px;max-width:calc(100vw - 40px);max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;padding:18px;background:#262626;color:#eee;border:1px solid #9b8154;border-radius:8px;box-shadow:0 8px 30px #0009;z-index:2147483646;font:14px sans-serif;pointer-events:auto;';
     dialog.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><strong id="xcTenYearScaleTitle">本地皮肤设置</strong><button type="button" data-close aria-label="关闭皮肤设置">关闭</button></div>' +
-      '<p style="margin:0 0 14px;line-height:1.6">调整十周年皮肤，实时生效并自动保存。<br>右移、下移为正，左移、上移为负。<br>牌框大小不变，超出部分裁切。</p>';
+      '<p style="margin:0 0 14px;line-height:1.6">调整本地皮肤，实时生效并自动保存。<br>右移、下移为正，左移、上移为负。<br>牌框大小不变，超出部分裁切。</p>';
     const identity = document.createElement('strong');
     identity.textContent = target.row[2] + ' · ID ' + target.id;
     dialog.insertBefore(identity, dialog.querySelector('p'));
@@ -630,6 +723,9 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       if (dialog.isConnected && sameTarget(target, targetFor())) return true;
       closeSettings(); return false;
     };
+    if (target.row[10]) mobile.settings(dialog,target,live,changeForm,()=>{
+      mobile.motion?.stop(target.avatar); sync(); showDynamic(target.avatar,target.row);
+    });
     dialog.querySelector('[data-close]').addEventListener('click', () => { if (live()) closeSettings(); });
     dialog.addEventListener('keydown', event => { if (event.key === 'Escape' && live()) closeSettings(); });
     for (const [kind, title] of [['static', '静态皮肤'], ['dynamic', '动态皮肤']]) {
@@ -665,7 +761,10 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     dialog.appendChild(reset); document.body.appendChild(dialog);
     renderSettings(); dialog.querySelector('input')?.focus({ preventScroll: true });
   }
-  return { attach, detach, sync, onSeatReady, bindView, fixItems, entries, pages, urls, validate, observeVoice,
+  const importMedia=mobile?.offline ? done=>mobile.offline.choose(()=>{
+    if (active) { onSeatReady(); done(); }
+  }) : null;
+  return { attach, detach, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
     unmountSettings, setScales, getScales: () => {
       const { static, dynamic } = displayFor(targetFor()); return { static, dynamic };
     },

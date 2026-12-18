@@ -32894,6 +32894,21 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "神孙权OL22601同辉日月与十周年122401经典/522401碧海潮生同页，吕玲绮716无旧互通组仍可显示。ten-year-native.cjs44项真实摘录及选择/响应/渲染模拟通过，原有皮肤/日志/DOM/版本回归通过；发布包测试因环境Expand-Archive失败未称全过。同步/备份见迁移报告12节，当前未游戏内实测。"
     ]
   },
+  mobileSkinInvestigation: {
+    title: "手杀皮肤 / 移动版云目录与本地选肤 M01～M11（已接入，待实战）",
+    verifiedAt: "2026-12-17",
+    sourceFile: "electron-next/src/features/mobile-skins.js",
+    reference: "doc/手杀皮肤获取与迁移分析.md",
+    migrationPlan: "doc/手杀皮肤迁移任务列表.md",
+    searchKeywords: ["手杀皮肤", "移动版皮肤", "createMobileCatalogue", "cloud-505", "mobileSkinPartialLength", "Content-Range", "readMobileSpine36", "3207001", "__xcMobileEntry", "xcMobileMedia.v1", "xcMobileSkinActions.v1", "mobile-motion", "mobile-actions.cjs"],
+    decodedIndexes: {},
+    chain: [
+      "工具箱 openMobile → yjcm-picker → local.mobile → createMobileCatalogue → 云清单与配置 → applyYjcm 或 rememberYjcm。新引用保留 cloud-、char- 与 #形态。旧画廊只用于旧引用。",
+      "云版本 462011，隔离 Electron 10.4.5 的 fetch 分段响应缺 Content-Range，fallback 2122 项。单独改用 XHR 读取分段并保留原校验后 official 2234 项。普通 Chrome 跨域路径另验，见架构表手杀皮肤节。",
+      "项目 getMobileSkinCatalog → createMobileSkins → nativeSkinTabs.extension / tenYearNative。__xcMobileEntry 只在显示层使用，验证后按账号和 OL 将 ID 写 xcTenYearMergedSkins.v1，原生提交沿用默认 0。浏览器导入走 xcMobileMedia.v1。",
+      "mobile-motion → openMobileZip → createMobileMotion 转换双层待机。主将齿轮 xcMobileSkinActions.v1 与配音共享 PlaySkillSound，voiceEntries → mobile.query 按完整来源键绑定。换局清临时形态，detach 恢复原生，详见迁移任务列表。"
+    ]
+  },
   tenYearVoiceInvestigation: {
     title: "十周年台词 / 一将成名皮肤配音（查词试听及局内绑定已接入）",
     verifiedAt: "2026-12-15",
@@ -33097,9 +33112,9 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     searchKeywords: ["许劭", "自动连线", "交叉战功", "xcXuShaoAutoConnect", "randomLastSecond", "checkSelectIds", "xushao-assist", "xcPlugin-xushao-assistToggle", "xcXuShaoAssist", "世论", "评鉴", "棋盘", "濯名", "757", "3911", "3912", "ShiLun", "PingJianWindow", "XSPJ", "WordsStr", "gridSkillIdArr", "OPT_PINGJIAN_DATAS", "108016", "棋盘操作可行性", "可连技能识别", "横竖限定", "干扰鸡蛋", "eggHideSps", "eggHideEffs", "clearEggs"],
     decodedIndexes: {},
     chain: [
-      "2026-12-17 许劭自动连线微端补修：旧文案 当前仅提示，等待可操作棋盘和战功表 对应 drive 资格失败。operationStatus/desktopBlock 在 GameContext 缺失时复核 scene.Manager.SelfSeat、SelfSeatUi、cardContainer.Seat、本人按钮和绑定本人的 countdownTimer.tweenPos 推进。明确拒绝、失配、停表或暂停不操作。调试搜 xushao-assist 自动连线。无新增混淆索引，真实牌局待复验。",
+      "2026-12-17 许劭自动连线微端补修：旧文案 当前仅提示，等待可操作棋盘和战功表 对应 drive 资格失败。operationStatus/desktopBlock 在 GameContext 缺失时复核 scene.Manager.SelfSeat、SelfSeatUi、cardContainer.Seat、本人按钮和绑定本人的 countdownTimer.tweenPos 推进。明确拒绝、失配、停表或暂停不操作。调试搜 xushao-assist 自动连线。无新增混淆索引。用户确认微端自动连线实测通过，油猴扩展待验。",
       "2026-12-17 A01～A08：xushao-assist.mountControls -> xcXuShaoAutoConnect，旧 mode/delay 忽略。autoConnect、randomLastSecond 默认关，minSeconds/maxSeconds 默认 1～3，hideEggs 默认开。缺五项操作接口的旧核心拒装新业务包。无新增混淆索引。",
-      "实时 XSPJ 字序与字符计数分开。仅严格候选可操作，交叉战功两条完整路线解释唯一共字错格。tick -> drive -> schedule -> connect 重查本人 3911、CanOperationInGame 和当前窗口。原生拖动，临时共字 gridSkillIdArr 仅在自动精确检查时使用并恢复。observe 捕捉手选，attempted/awaiting 按 WordsStr 去重等 matchedIds 确认，stopActions 取消延迟和观察。75 项隔离验证，未实战。",
+      "实时 XSPJ 字序与字符计数分开。仅严格候选可操作，交叉战功两条完整路线解释唯一共字错格。tick -> drive -> schedule -> connect 重查本人 3911、CanOperationInGame 和当前窗口。原生拖动，临时共字 gridSkillIdArr 仅在自动精确检查时使用并恢复。observe 捕捉手选，attempted/awaiting 按 WordsStr 去重等 matchedIds 确认，stopActions 取消延迟和观察。初版隔离验证 75 项，补修后 82 项，微端实测见上方记录。",
       "2026-12-05新增战功同步：原79条固定lexicon漏项；最新普通Config XSPJ为62条，新增20/移除37，示例109年轻有为→872制衡、307恃才傲物→236散谣、812文明皇后→7017宴戏、95纠结之心→699仁德、1465涓流汇海→4016心幽、1033狂谋谬算→3275失路、822景献皇后→7026才媛。该数量只属本次快照。原生3911/3912配置核对，协议链沿原调查，无新增decoder索引。",
       "当前词库链：loadConfig_w(k)在既有Object.assign(w)保留c[cha_spellextend.sgs].XSPJ为xuShaoMerits；XC.initMap.xuShaoMerits及spellDict[id].name经显式getMerits/getSpellName注入adapter。meritSource/meritIndex按表引用缓存技能ID+字符计数索引，实时数组含空表完全替换兜底，晚到/重载由原200ms启用期轮询拾取；配置缺失用旧79+新20并集99条，仍按实际棋盘过滤。无新请求/解密/技能或协议写入，初始化/清理沿旧功能。发布与宿主实际执行、56项原生/Chrome、8项装配及7项版本检查通过；修前109空候选已复现，未实战。完整62条fixture为tests/fixtures/xushao-merits-20261205.json，部署以架构表最新记录为准。",
       "2026-12-16 X01～X05：setProto/addFrame -> builtinPlugins.start/mount -> xcPlugin-xushao-assistToggle，Exit -> builtinPlugins.dispose。移除常用设置 xcXuShaoToggle。makeDefinition 延迟读取工厂，内置与同 ID 外部包逐实例注入 createXuShaoClient，无新增混淆索引。",

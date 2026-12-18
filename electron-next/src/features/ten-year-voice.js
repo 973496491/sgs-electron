@@ -1,5 +1,5 @@
 // The picker only previews audio. Explicit binding edits go to the account's voice controller.
-module.exports = function createTenYearVoice({ window, document, library, getContext, manager, getSkinManager, log, bindings }) {
+module.exports = function createTenYearVoice({ window, document, library, getContext, manager, getSkinManager, log, bindings, mobile }) {
   const base = 'https://web.sanguosha.com/10/pc/res/assets/runtime/voice/skin/';
   let panel = null;
   const styles = `
@@ -99,13 +99,18 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
     const dialog = add(root, 'main');
     dialog.setAttribute('role', 'dialog');
     dialog.setAttribute('aria-modal', 'true');
-    dialog.setAttribute('aria-label', label + ' · 十周年台词');
+    const mixed = entries.some(entry=>entry.__xcMobileEntry);
+    const heading = label + (mixed ? ' · 皮肤配音' : ' · 十周年台词');
+    dialog.setAttribute('aria-label',heading);
     const header = add(dialog, 'header');
-    add(header, 'strong', label + ' · 十周年台词');
+    add(header, 'strong', heading);
     const dismiss = add(header, 'button', '关闭');
     const select = add(dialog, 'select');
-    select.setAttribute('aria-label','十周年皮肤');
-    for (const entry of entries) add(select, 'option', entry.skinname).value = entry.__xcTenYearEntry;
+    select.setAttribute('aria-label',mixed?'皮肤来源':'十周年皮肤');
+    for (const entry of entries) {
+      const prefix = mixed ? (entry.__xcMobileEntry ? '手杀 · ' : '十周年 · ') : '';
+      add(select,'option',prefix+entry.skinname).value=entry.__xcMobileEntry || entry.__xcTenYearEntry;
+    }
     const controls = add(dialog,'div',null,'bindings');
     const body = add(dialog, 'section');
     const footer = add(dialog, 'footer');
@@ -167,7 +172,7 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
       const audio = document.createElement('audio');
       const active = current = {audio,button,caption:button.textContent};
       const title = line.title + ' · 第 ' + line.slot + ' 句';
-      const url = base + file[0];
+      const url = file[0].startsWith('mobile/') ? mobile.audioUrl(file[0]) : base + file[0];
       function failed(reason) {
         if (current !== active || !live()) return;
         stop(reason + '，可点击重试');

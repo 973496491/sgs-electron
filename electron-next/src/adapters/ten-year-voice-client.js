@@ -1,16 +1,23 @@
 // Keep the seat's original selection, overlap/delay queue, volume and completion handler.
 // Only substitute the URL of a positively identified native playback.
-module.exports = function createTenYearVoiceClient({ window, log }) {
+module.exports = function createTenYearVoiceClient({ window, log, mobile }) {
   const root = 'https://web.sanguosha.com/10/pc/res/assets/runtime/voice/skin/';
   const engine = () => window.Laya || window.laya;
   const read = fn => { try { return fn(); } catch (_) { return undefined; } };
   async function load(file, signal) {
     const audio = engine()?.SoundManager?._soundClass;
-    if (!audio?.ctx?.decodeAudioData || !/^[\w-]+\/[\w-]+\.(mp3|wav|ogg)$/.test(file)) throw Error('声音引擎或路径不可用');
-    const url = root + file;
-    const response = await window.fetch(url, { credentials:'omit', redirect:'error', signal });
-    if (!response.ok || Number(response.headers.get('content-length')) > 4194304) throw Error('HTTP ' + response.status);
-    const bytes = await response.arrayBuffer();
+    if (!audio?.ctx?.decodeAudioData) throw Error('声音引擎不可用');
+    let url,bytes;
+    if (mobile && file.startsWith('mobile/')) {
+      url=mobile.audioUrl(file);
+      bytes=await mobile.audioBytes(file,signal);
+    } else {
+      if (!/^[\w-]+\/[\w-]+\.(mp3|wav|ogg)$/.test(file)) throw Error('声音路径不可用');
+      url = root + file;
+      const response = await window.fetch(url, { credentials:'omit', redirect:'error', signal });
+      if (!response.ok || Number(response.headers.get('content-length')) > 4194304) throw Error('HTTP ' + response.status);
+      bytes = await response.arrayBuffer();
+    }
     if (signal.aborted || !bytes.byteLength || bytes.byteLength > 4194304) throw Error('音频不可用');
     const buffer = await audio.ctx.decodeAudioData(bytes);
     if (signal.aborted || !buffer?.duration) throw Error('解码未完成');
@@ -59,7 +66,29 @@ module.exports = function createTenYearVoiceClient({ window, log }) {
     return {owner, gid, target:kind + ':' + id, key:(seat.Index ?? seat.index) + '-' + keyId};
   }
 
-  function attach(seat, resolve) {
+  // Share a single native sound wrapper between bindings and optional skin actions.
+  const sessions=new WeakMap();
+  function subscribe(seat,kind,listener) {
+    let state=sessions.get(seat);
+    if (!state) {
+      state={voices:new Set(),skills:new Set()};
+      state.release=install(seat,(action)=>{
+        for(const readSound of state.voices) {
+          const sound=readSound(action);
+          if (sound) return sound;
+        }
+      },action=>{for (const onSkill of state.skills) read(()=>onSkill(action));});
+      if (!state.release) return null;
+      sessions.set(seat,state);
+    }
+    const set=state[kind];
+    set.add(listener);
+    return ()=>{
+      if (!set.delete(listener) || state.voices.size || state.skills.size) return;
+      sessions.delete(seat); state.release();
+    };
+  }
+  function install(seat, resolve, notify) {
     const laya = engine(), mixer = laya?.SoundManager, loader = laya?.Loader;
     if (!mixer?.playSound || !loader?.cacheRes || !loader?.getRes || !loader?.clearRes) return null;
     const undos = [], queued = new WeakMap();
@@ -81,6 +110,7 @@ module.exports = function createTenYearVoiceClient({ window, log }) {
       try { return play(); }
       finally {
         direct = previous;
+        if (action && kind==='skill') notify(action);
         if (key) read(() => {
           const group = queue(key);
           if (!Array.isArray(group) || group.length < 2 || (group === before && group.length !== size + 1)) return;
@@ -137,5 +167,6 @@ module.exports = function createTenYearVoiceClient({ window, log }) {
     detach();
     return null;
   }
-  return {load,attach};
+  return {load,attach:(seat,resolve)=>subscribe(seat,'voices',resolve),
+    watchSkills:(seat,notify)=>subscribe(seat,'skills',notify)};
 };

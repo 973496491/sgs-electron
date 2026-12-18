@@ -13,7 +13,7 @@ const between = (a,b) => {
 const modules = between('  // BEGIN GENERATED MODULE: ten-year-voice-catalog','  // END GENERATED MODULE: native-skin-tabs');
 const inject = between('  const tenYearVoiceLibrary = createTenYearVoiceLibrary(', '  window.__xcNativeSkinTabs = nativeSkinTabs;');
 const boot = new Function('window','document','tenYearNative','nativeSkinLink','getNativeSkinGroups','getNativeSkinLabels',
-  'appendLocalSkinDebugLine','appendLocalSkinTabDebugLine',modules + inject + '\n return nativeSkinTabs;');
+  'appendLocalSkinDebugLine','appendLocalSkinTabDebugLine','mobileSkins',modules + inject + '\n return nativeSkinTabs;');
 const wait = () => new Promise(r=>setTimeout(r,5));
 async function until(predicate) {
   for (let i=0;i<300;i++) { if (predicate()) return; await wait(); }

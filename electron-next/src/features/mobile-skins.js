@@ -1,0 +1,130 @@
+// The native picker owns account selection, close/submit and avatar hooks.
+// Mobile rows keep the native extension tuple at [0..9] and typed metadata at [10].
+module.exports = function createMobileSkins({window,catalog,assets,motion,log,offline}) {
+  const rows=[], byId=new Map(), pages=new Map();
+  for (const [id,title,owners,seat,art,motion,form,layout,voices,root,transitions,head] of catalog.entries) {
+    const meta={seat,art,motion,form,layout,voices,root,transitions,head};
+    const row=[id,catalog.assets[seat][0],title,1,'',0,'','',owners,null,meta];
+    rows.push(row); byId.set(id,row);
+    for (const [family,label] of owners) {
+      if (!pages.has(family)) pages.set(family,new Map());
+      const group=pages.get(family);
+      if (!group.has(label)) group.set(label,[]);
+      group.get(label).push(row);
+    }
+  }
+  const ready=row=>!offline || (offline.has(row[10].seat) && offline.has(row[10].art));
+  function urls(row) {
+    const {seat,art}=row[10];
+    return {seat:assets.url(seat),big:assets.url(seat),preview:assets.url(art)};
+  }
+  async function validate(row,signal) {
+    const {seat,art}=row[10];
+    const [info]=await Promise.all([...new Set([seat,art])].map(id=>assets.image(id,signal)));
+    if (!(info.width>0 && info.height>0)) throw Error('立绘分辨率不足');
+    return info;
+  }
+  // Voice profiles persist the full source and digest, independent of catalogue ordering.
+  const audio = new Map();
+  function query(id,label) {
+    const row=byId.get(id);
+    const lines=[];
+    if (!row || !row[8].some(p=>p[1]===label)) return {lines,unresolved:true,version:catalog.version};
+    for (const [skill,title,files] of row[10].voices) {
+      files.forEach((index,i)=>{
+        if (offline && !offline.has(index)) return;
+        const file='mobile/'+catalog.assets[index][0];
+        audio.set(file,index);
+        lines.push({source:id,conf:skill,skill,title,form:0,slot:i+1,text:'',
+          clips:[[file,true]],refs:[[row[0],skill]],fallback:false});
+      });
+    }
+    return {lines,unresolved:false,version:catalog.version};
+  }
+  function audioUrl(file) {
+    if (!audio.has(file)) throw Error('配音来源无效');
+    return assets.url(audio.get(file));
+  }
+  function audioBytes(file,signal) {
+    if (!audio.has(file)) throw Error('配音来源无效');
+    return assets.read(audio.get(file),signal);
+  }
+  const key='xcMobileSkinActions.v1';
+  let config={};
+  try {
+    const data=JSON.parse(window.localStorage?.getItem(key)||'{}');
+    if (data && typeof data==='object' && !Array.isArray(data)) config=data;
+  } catch (_) { log('手杀形态偏好读取失败'); }
+  const profileKey=t=>JSON.stringify([t.owner,t.gid,t.row[0]]);
+  const profile=t=>config[profileKey(t)]||{};
+  let skillClient, listener;
+  function connect(client) { skillClient=client; }
+  function unwatch() { listener?.release(); listener=null; }
+  function watch(seat,getTargets,change) {
+    const current=()=>getTargets().filter(t=>t?.row[10] && t.seat===seat && profile(t).skill);
+    if (!skillClient || !seat || !current().length) return unwatch();
+    if (listener?.seat===seat) return;
+    unwatch();
+    const release=skillClient.watchSkills(seat,action=>{
+      const targets=current().filter(t=>action.gid===t.gid);
+      if(targets.length!==1 || seat.IsDead) return;
+      const target=targets[0], p=profile(target);
+      if ('skill:'+p.skill!==action.target) return;
+      if (p.action==='special') motion.play(target.avatar,'special');
+      else if (target.row[10].transitions.includes(p.action)) change(target,p.action);
+    });
+    if (release) listener={seat,release};
+  }
+  function settings(dialog,target,live,change,update) {
+    const doc=window.document, meta=target.row[10], id=profileKey(target);
+    const group=rows.filter(r=>r[10].root===meta.root && ready(r));
+    const section=doc.createElement('section');
+    section.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px';
+    const info=doc.createElement('small');
+    function save(patch) {
+      if (!live()) return;
+      const next={...config,[id]:{...profile(target),...patch}};
+      try { window.localStorage.setItem(key,JSON.stringify(next)); }
+      catch (_) { info.textContent='保存失败，保留原设置'; return; }
+      config=next; update(); info.textContent='设置已保存';
+    }
+    function select(label,items,value,handler) {
+      const el=doc.createElement('select');
+      el.setAttribute('aria-label',label);
+      el.style.cssText='max-width:100%;padding:4px;color:#fff;background:#473929';
+      for (const [code,title] of items) {
+        const option=doc.createElement('option');
+        option.value=code; option.textContent=title; el.appendChild(option);
+      }
+      el.value=String(value);
+      el.onchange=()=>{if(live()) handler(el.value);};
+      section.appendChild(el);
+    }
+    if(group.length>1) select('手杀形态',group.map(r=>[r[0],r[2]]),target.row[0],next=>{
+      info.textContent='正在验证形态';
+      change(target,next,true).then(ok=>{ if(live()) info.textContent=ok?'已切换':'形态不可用'; });
+    });
+    const p=profile(target);
+    if(meta.motion>=0) {
+      select('手杀动态',[['idle','动态待机'],['enter','入场后待机'],['off','只用静态']],p.mode||'idle',mode=>save({mode}));
+      for(const [kind,title] of [['enter','入场'],['special','特殊演出']]) {
+        const button=doc.createElement('button');
+        button.textContent=title;
+        button.onclick=()=>{ if(live()) info.textContent=motion.play(target.avatar,kind)?'播放中':'当前动作不可用'; };
+        section.appendChild(button);
+      }
+    }
+    const choices=meta.transitions.filter(to=>byId.has(to) && ready(byId.get(to))).map(to=>[to,'变为 '+byId.get(to)[2]]);
+    if (meta.motion>=0) choices.push(['special','特殊演出']);
+    const skills=window.XC?.initMap?.voiceTargets?.[target.gid]||[];
+    if (choices.length && skills.length) {
+      const action=p.action||choices[0][0];
+      select('本人技能触发',[['','不自动触发'],...skills.map(s=>[s.id,'发动 '+s.name])],p.skill||'',skill=>save({skill,action:profile(target).action||action}));
+      select('触发动作',choices,action,value=>save({action:value}));
+    }
+    section.appendChild(info);
+    if(section.children.length>1) dialog.appendChild(section);
+  }
+  function clear() { unwatch(); audio.clear(); assets.clear(); offline?.clear(); }
+  return {rows,byId,pages,urls,validate,motion,query,ready,offline,audioUrl,audioBytes,clear,settings,profile,connect,watch};
+};

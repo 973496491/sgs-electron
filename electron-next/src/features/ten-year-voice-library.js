@@ -1,5 +1,5 @@
 // The generated payload is never loaded when the player only changes skins.
-module.exports = function createTenYearVoiceLibrary({ window, getData }) {
+module.exports = function createTenYearVoiceLibrary({ window, getData, mobile }) {
   let pending;
   async function unpack() {
     const bytes = Uint8Array.from(window.atob(getData()), c => c.charCodeAt(0));
@@ -15,6 +15,7 @@ module.exports = function createTenYearVoiceLibrary({ window, getData }) {
   }
 
   async function query(key, label) {
+    if (mobile && String(key).startsWith('cloud-')) return mobile.query(key,label);
     const match = /^(dynamic:)?([1-9]\d*)$/.exec(key);
     if (!match || !label) throw Error('皮肤来源或版本缺失');
     const data = await load();

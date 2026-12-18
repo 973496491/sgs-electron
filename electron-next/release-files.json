@@ -468,6 +468,36 @@
     },
     {
       "sourceRoot": "repo",
+      "source": "electron-next/src/features/mobile-skin-catalog.js",
+      "target": "modules/features/mobile-skin-catalog.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/features/mobile-player.js",
+      "target": "modules/features/mobile-player.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/adapters/mobile-local-media.js",
+      "target": "modules/adapters/mobile-local-media.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/adapters/mobile-skin-assets.js",
+      "target": "modules/adapters/mobile-skin-assets.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/features/mobile-motion.js",
+      "target": "modules/features/mobile-motion.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/features/mobile-skins.js",
+      "target": "modules/features/mobile-skins.js"
+    },
+    {
+      "sourceRoot": "repo",
       "source": "electron-next/src/features/ten-year-native.js",
       "target": "modules/features/ten-year-native.js"
     },
