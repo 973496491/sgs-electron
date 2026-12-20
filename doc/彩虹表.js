@@ -34840,6 +34840,18 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "真实官方InitBaseData/getters/itemClick摘录固化tests/fixtures/local-skin-native-20261110.json，修前失败、修后17项行为检查通过；后续响应/发送隔离见localSkinSelectionOrder。未游戏内实测。"
     ]
   },
+  localSkinPluginAssessment: {
+    title: "本地皮肤插件化评估 / 停用后重开窗口（仅调查，暂不迁移）",
+    verifiedAt: "2026-12-20",
+    sourceFile: "electron-next/resources/daxiaochao.user.js",
+    docFile: "doc/小抄插件化评估与迁移任务列表.md",
+    searchKeywords: ["本地皮肤插件化", "local-skin-plugin", "停用残留", "state.stop", "nativeSkinTabs.detach", "installSender", "respHook", "P08"],
+    decodedIndexes: {},
+    chain: [
+      "本地皮肤开启后本页锁定。隔离模拟直接调用内部 state.stop()，分页卸载但互通与原型包装仍在。重开同类窗口经 Show → patchChangeSkinWindow → hookSelectView → installSender 再次挂接发送方法。",
+      "openDebugFromButton 和 installSgsModuleHook 共用 installLocalSkinDebugResponseHook。state.stop() 同时移除 SGSMODULE 中的 respHook。复验与目录体积见 docFile 的 #local-skin-plugin，未实施插件迁移。"
+    ]
+  },
   localSkinSelectionOrder: {
     title: "本地皮肤后到覆盖与回传默认ID隔离",
     verifiedAt: "2026-11-29",
