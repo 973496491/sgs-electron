@@ -96,9 +96,12 @@ async function integration(){
   await until(()=>clips(e).length===3);
   assert.equal(e.sounds.length,0);
   assert.ok(e.body.textContent.includes('武圣')&&!e.body.textContent.includes('义绝'));
+  assert.match(e.body.textContent,/武圣 同名 ×2/);
+  assert.equal(prefs.size,0);
   assert.deepEqual(before,state(view));
   const action=name=>e.body.all('button').find(el=>el.textContent===name).onclick();
   const profile=()=>Object.values(JSON.parse(prefs.get('xcTenYearVoiceBindings.v2')))[0];
+  action('取消同名与阵亡');
   action('绑定同名与阵亡');
   assert.equal(profile().auto.sameName,true);
   assert.match(e.body.textContent,/武圣 同名 ×2/);
@@ -107,7 +110,8 @@ async function integration(){
   dest.value='skill:33';dest.onchange();action('绑定');
   const beforeAuto=profile().manual;
   assert.equal(beforeAuto['skill:33'].clips.length,1);
-  action('指定随机');action('未匹配随机');action('取消同名与阵亡');
+  action('指定随机');action('未匹配随机');assert.equal(profile().auto.randomUnmatched,false);
+  action('未匹配随机');action('取消同名与阵亡');
   assert.deepEqual(profile().manual,beforeAuto);
   assert.deepEqual(profile().auto,{sameName:false,randomUnmatched:true,randomTargets:['skill:33']});
   assert.match(e.body.textContent,/手动 ×1（覆盖指定随机）/);
@@ -123,7 +127,10 @@ async function integration(){
   action('解绑');assert.ok(!profile().manual['hurt:33']);
   action('停用配音');assert.equal(profile().enabled,false);
   action('启用配音');assert.equal(profile().enabled,true);
-  action('恢复原声');assert.equal(profile(),undefined);
+  action('恢复原声');assert.equal(profile().enabled,false);
+  assert.deepEqual(profile().manual,{});
+  assert.equal(profile().auto.randomTargets.length,0);
+  action('启用配音');assert.equal(profile().enabled,true);
   assert.equal(prefs.size,1);
   assert.deepEqual(before,state(view));
   assert.equal(e.sounds.length,0);
@@ -157,12 +164,14 @@ async function integration(){
   values.mobileOtherClose='1';e.tick();assert.ok(!e.sounds.at(-1).playing);
   e.game.IsLayaMobile=false;
   h.window.Laya.LocalStorage={getItem(){throw Error('unavailable');}};
+  const bindingStorage=h.window.localStorage;
   h.window.localStorage={getItem:key=>({mainVol:'60',generalVol:'9'})[key]??null};
   play();assert.equal(e.sounds.at(-1).volume,0.09);
   delete h.window.localStorage;
   e.tick();assert.ok(!e.sounds.at(-1).playing);
   play();assert.match(e.body.textContent,/声音设置暂不可用/);
   assert.match(logs.pop()[0],/未读到有效音量/);
+  h.window.localStorage=bindingStorage;
   h.window.__xcLayaFacade=facade;
   h.window.Laya.SoundManager={soundMuted:true};
   play();assert.match(e.body.textContent,/静音/);
@@ -204,6 +213,11 @@ async function integration(){
   button.click();currentSelect(e,'dynamic:700201');
   await until(()=>e.body.textContent.includes('义绝'));
   assert.match(e.body.textContent,/界关羽/);
+  dest=e.body.all('select')[1];dest.value='skill:33';dest.onchange();
+  const automatic=e.body.all('button').filter(el=>/同名与阵亡|未匹配随机|指定随机/.test(el.textContent));
+  assert.equal(automatic.length,3);assert.ok(automatic.every(el=>!el.disabled),'cross-page automatic controls');
+  action('指定随机');assert.match(e.body.textContent,/武圣 指定随机 ×4/);
+  action('指定随机');assert.match(e.body.textContent,/武圣 同名 ×2/);
   view.RefreshShareSkin();
   assert.equal(e.body.children.length,0);
   assert.equal(writes.length,0);
@@ -355,6 +369,8 @@ async function handMobile() {
   assert.ok(c.e.body.textContent.includes('覆巢之下，岂有完卵'));
   assert.equal(c.e.body.all('button').filter(x=>x.textContent==='试听').length,0);
   assert.equal(c.e.body.all('button').filter(x=>x.textContent==='绑定').length,0);
+  assert.ok(c.e.body.all('button').some(x=>x.textContent==='恢复原声'));
+  assert.match(c.e.body.textContent,/没有可用的技能配音/);
   c.panel.close();
   // 4) Unregistered source after clear() throws inside guarded preview path, not out of the click.
   const d=setup();

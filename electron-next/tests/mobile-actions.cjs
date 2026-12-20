@@ -38,13 +38,18 @@ async function run(){
   assert(item);
   await item.click();
   assert.equal(env.extension.choice(27)[0],'cloud-83502');
+  assert.equal(env.extension.voiceSource(27).label,'势魏延');
   const action={ID:11,IsGeneral:true,Seat:seat};
   const ignore=client.attach(seat,()=>null);
   assert.equal(seat.PlaySkillSound(action),7);
   await flush();
   assert.equal(env.extension.choice(27)[0],'cloud-83502#1');
+  assert.equal(env.extension.voiceSource(27).key,'cloud-83502#1');
+  assert.equal(env.extension.voiceSource(27).label,'势魏延');
   assert.equal(JSON.parse(env.data.get('xcTenYearMergedSkins.v1'))[123][27],'cloud-83502');
   ignore();
+  env.seat.GeneralId=5;env.extension.sync();
+  assert.equal(env.extension.voiceSource(27).key,'cloud-83502');
   env.extension.detach();
   assert.equal(seat.PlaySkillSound,original);
   assert.equal(played[0],'original');
@@ -56,7 +61,7 @@ async function run(){
   voice.attach();
   try {
     const editor=voice.editor(5,'cloud-505','赵云',zhao);
-    assert(editor.bindMatching()>0); await flush();
+    assert(editor.current().auto.sameName); await flush();
     assert.equal(seat.PlaySkillSound(action),7);
     assert(played.at(-1).startsWith('audio/skill/'));
     mixer.muted=true;seat.PlaySkillSound(action);assert.equal(played.at(-1),'original');
@@ -68,6 +73,27 @@ async function run(){
   } finally {voice.detach();}
   assert.equal(seat.PlaySkillSound,original);
   const avatar={seat,addChild(){throw Error('stale actor');}};
+  // Imported portrait present first, audio added later with the same skin key and label.
+  let imported=false,delayed;
+  const offline={has:i=>imported || !catalog.assets[i][0].endsWith('.mp3'),attach:async()=>{},
+    choose:done=>{delayed=done;},clear(){}};
+  const local=make({window:win,catalog,assets,offline,log});
+  const game=setup({mobile:local});
+  game.seat.General={CardId:5};
+  await game.open(5).view.itemList.find(i=>i.skinData?.__xcMobileEntry==='cloud-505').click();
+  assert.equal(game.extension.voiceSource(5).label,'赵云');
+  let take,installed=0,released=0;
+  const offlineVoice=createBindings({window:win,library:createLibrary({window:win,mobile:local}),
+    skins:game.extension,manager:()=>({SelfSeat:game.seat}),getContext:()=>game.ctx,getSkills:()=>skills,log,
+    client:{attach(seat,fn){installed++;take=()=>fn({gid:5,owner:seat.General,target:'skill:11'});return ()=>released++;},
+      load:async file=>file}});
+  offlineVoice.attach();await flush();
+  assert.equal(take(),undefined);game.extension.importMedia(()=>{});imported=true;delayed();await flush();
+  assert.match(take(),/^mobile\/audio\/skill\//);
+  game.extension.sync();assert.equal(installed,2);assert.equal(released,1);
+  game.extension.importMedia(()=>assert.fail('late import'));
+  offlineVoice.detach();game.extension.detach();delayed();
+  assert.equal(released,2);
   let resolve;
   const controller=createMotion({window:win,assets:{read:()=>new Promise(r=>resolve=r)},player:{openMobileZip:()=>assert.fail('cancelled')},log});
   controller.show(avatar,mobile.byId.get('cloud-505'),()=>true,()=>({scale:100}));

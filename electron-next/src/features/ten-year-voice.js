@@ -207,48 +207,58 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
       for (const option of editor.options) add(target,'option','绑定到 ' + editor.name + ' · ' + option.text).value = option.id;
       const match = add(controls,'button','绑定同名与阵亡');
       const fill = add(controls,'button','未匹配随机');
-      fill.title = '没有同名配音时，从未被同名技能预留的台词中抽取';
+      fill.title = '没有同名配音时优先抽取剩余台词，剩余为空时从全部技能台词中抽取';
       const random = add(controls,'button','指定随机');
-      random.title = '先选普通技能，再从当前版本全部基础技能配音中随机取句';
       const clear = add(controls,'button','解除手动');
       const toggle = add(controls,'button');
       const reset = add(controls,'button','恢复原声');
-      reset.title = '清除此武将当前皮肤的全部手动绑定和自动设置';
+      reset.title = '清除此武将这款皮肤的绑定并保持原声，再次启用后恢复自动配音';
       const summary = add(controls,'small');
       const buttons = [];
       const option = () => editor.options.find(o=>o.id === target.value);
       function update() {
         const {manual,auto,enabled} = editor.current();
         const plans = editor.plans(), selected = option();
-        const samePage = label === editor.name;
+        const worn=editor.worn(), page=editor.wornPage?.(), writable=editor.writable?.()!==false;
+        const entries=[...plans.values()], chosen=plans.get(target.value);
+        const hasSkills=entries.some(p=>p.canRandom);
+        const randomOn=auto.randomTargets.includes(target.value);
+        const reason=!selected ? '先选择要指定随机的技能' : !chosen?.eligible ? '仅普通技能和派生技能可指定随机' :
+          !chosen.canRandom ? '本页没有可用的基础技能配音' : '';
         const describe = o => {
           const {binding,mode,files,invalid} = plans.get(o.id);
           if (binding) return o.text + ' 手动 ×' + binding.clips.length +
             (invalid ? '（失效 ' + invalid + '）' : '') + (mode ? '（覆盖' + mode + '）' : '');
-          if (!samePage) return o.text + ' · 自动设置请到' + editor.name + '页查看';
           return o.text + (files.length ? (o.id === 'dead' ? '' : ' ' + mode) + ' ×' + files.length : ' 原声');
         };
-        toggle.disabled = reset.disabled = !editor.configured();
+        toggle.disabled = reset.disabled = !writable;
         toggle.textContent = enabled ? '停用配音' : '启用配音';
-        match.disabled = fill.disabled = !samePage;
+        match.disabled = !writable || (!auto.sameName && !entries.some(p=>p.canMatch));
+        match.title = match.disabled ? '没有可匹配的同名或阵亡配音' : '同名技能共用候选，手动绑定优先';
+        fill.disabled = !writable || (!auto.randomUnmatched && !hasSkills);
         match.textContent = auto.sameName ? '取消同名与阵亡' : '绑定同名与阵亡';
         match.setAttribute('aria-pressed',String(auto.sameName));
         fill.setAttribute('aria-pressed',String(auto.randomUnmatched));
-        random.disabled = !samePage || !plans.get(target.value)?.eligible;
-        random.setAttribute('aria-pressed',String(auto.randomTargets.includes(target.value)));
-        clear.disabled = !manual[target.value];
+        random.disabled = !writable || (!randomOn && !!reason);
+        random.title = randomOn ? '关闭该技能的指定随机' : reason || '从本页全部基础技能配音中随机取句';
+        random.setAttribute('aria-pressed',String(randomOn));
+        clear.disabled = !writable || !manual[target.value];
         const names = selected ? [describe(selected)] : editor.options.filter(o=>{
           const p = plans.get(o.id);
-          return p.binding || (samePage && p.mode);
+          return p.binding || p.files.length;
         }).map(describe);
-        summary.textContent = (editor.worn() ? '当前皮肤' : '穿戴此皮肤后生效') + ' · ' +
-          (editor.configured() ? (enabled ? '已启用' : '已停用') : '未绑定') + ' · ' +
-          (names.join('、') || (samePage ? '选择普通技能可指定随机，逐句手动绑定优先' : '自动设置请到' + editor.name + '页查看'));
+        const source=!worn ? '预览 · 穿戴此皮肤后生效' : !page ? '穿戴页不明，请重新选择皮肤' :
+          page===label ? '当前皮肤 · '+page : '预览'+label+'页 · 当前穿戴'+page+'页';
+        const status=!writable ? '配置损坏，保留原声' : !enabled ? '已停用，保留原声' :
+          editor.configured() ? '已启用' : '默认自动';
+        summary.textContent=[source,status,'同一皮肤跨页共享设置',
+          !hasSkills ? '本页没有可用的技能配音' : !randomOn && reason,
+          names.join('、')].filter(Boolean).join(' · ');
         for (const entry of buttons) {
           const {line,file,button} = entry;
           const selected = target.value ? editor.options.find(o=>o.id===target.value) : editor.match(line);
           entry.selected = selected;
-          button.disabled = !editor.allowed(line,selected);
+          button.disabled = !writable || !editor.allowed(line,selected);
           const bound = editor.bound(line,file,selected);
           button.textContent = bound ? '解绑' : '绑定';
           button.title = button.disabled ? '请选择对应的 OL 技能或阵亡' : button.textContent + ' · ' + selected.text;
@@ -328,8 +338,7 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
         const lines = rawLines.some(line => line.kind) ?
           rawLines.slice().sort((a,b) => kindRank(a.kind) - kindRank(b.kind)) : rawLines;
         const editor = bindings?.editor(Number(view.realGeneralID),key,label,result);
-        const bindable = lines.some(line => line.kind !== 'unidentified' && line.clips.length);
-        const actions = bindable ? bindingControls(editor,token) : null;
+        const actions = bindingControls(editor,token);
         let group = '';
         const groups = new Set(lines.map(line => line.refs.map(ref => ref[0]).join('/')));
         const forms = new Set(lines.map(line => line.form));

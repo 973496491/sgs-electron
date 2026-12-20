@@ -79,9 +79,11 @@ assert.equal(caoEditor.allowed(skillLine,killTarget),false);
 assert.equal(caoEditor.allowed(victoryLine,killTarget),false);
 assert.equal(caoEditor.allowed(skillLine,caoEditor.options[0]),true);
 assert.equal(caoEditor.allowed(cardKill,caoEditor.options.find(o=>o.id==='dead')),false);
-// Fresh editor bindMatching counts only skill/death lines, not card/victory lines.
+// Re-enabling matching counts only skill/death lines, not card/victory lines.
 const freshB=config(3000408);freshB.attach();
 const fresh=freshB.editor(3000408,'cloud-3000408','曹纯',{lines:cao,version:catalog.version});
+assert.equal(fresh.current().auto.sameName,true);
+fresh.setAuto({sameName:false});
 const matched=fresh.bindMatching();
 freshB.detach();
 prefs.delete('xcTenYearVoiceBindings.v2');
@@ -125,10 +127,12 @@ reloadedEditor.clearManual('card:杀');
 assert.equal(stored().manual['card:杀'],undefined);
 reloadedEditor.toggle(cardKill,cardKill.clips[0],killTarget);
 reloadedEditor.clear();
-assert.equal(JSON.parse(prefs.get('xcTenYearVoiceBindings.v2'))[profileKey],undefined);
+assert.equal(stored().enabled,false);
+assert.deepEqual(stored().manual,{});
 // Cross account/gid/skin isolation.
 reloadedEditor.toggle(cardKill,cardKill.clips[0],killTarget);
 assert.ok(stored().manual['card:杀']);
+assert.equal(stored().enabled,false);
 context.account='u2';
 const otherUser=config(3000408).editor(3000408,'cloud-3000408','曹纯',{lines:cao,version:catalog.version});
 assert.equal(otherUser.current().manual['card:杀'],undefined);

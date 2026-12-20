@@ -40,7 +40,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   const fitMasks = new Map();
   const requests = new WeakMap();
   let active = false, saved = {}, avatarScene, avatarAccount;
-  let voiceObserver = null;
+  let voiceObserver = null, mediaRevision = 0, lifecycle = 0;
   function observeVoice(listener) {
     voiceObserver = listener;
     return () => { if (voiceObserver === listener) voiceObserver = null; };
@@ -62,8 +62,9 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     try {
       await mobile.validate(row,job.signal);
       if (job.signal.aborted || !sameTarget(target,targetFor(target.avatar))) return false;
-      if (manual) setChoice(gid,row);
-      else formChoices.set(gid,{row,scene:target.scene,seat:target.seat,owner:target.owner});
+      const label = sourceLabel(gid,row,voiceSource(gid)?.label);
+      if (manual) setChoice(gid,row,label);
+      else formChoices.set(gid,{row,label,scene:target.scene,seat:target.seat,owner:target.owner});
       refresh(gid); onSeatReady();
       return true;
     } catch(error) { if(!job.signal.aborted) log('手杀形态切换失败 '+error.message); return false; }
@@ -76,13 +77,36 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     if (failed.size && failed.has(JSON.stringify([account(c),gid,id]))) return null;
     return active && id != null ? rowFor(id) || null : null;
   }
-  function setChoice(gid, row) {
+  function sourceLabel(gid,row,preferred) {
+    const general = generals.get(Number(gid));
+    if (!general || !row) return '';
+    const pages = new Set(row[8].filter(p=>p[0]===general.family).map(p=>p[1]));
+    if (pages.has(preferred)) return preferred;
+    if (pages.has(general.label)) return general.label;
+    return pages.size === 1 ? pages.values().next().value : '';
+  }
+  function voiceSource(gid) {
+    const c=context(), row=choice(gid,c);
+    if (!row) return null;
+    const key=String(row[0]), page=saved[account(c)]?.__voicePages?.[gid], form=formChoices.get(gid);
+    const preferred=form?.row===row && form.scene===c.scene && form.seat===c.selfSeat && form.owner===account(c)
+      ? form.label : page?.key===key ? page.label : '';
+    return {key,label:sourceLabel(gid,row,preferred),revision:row[10] ? mediaRevision : 0};
+  }
+  // Keep legacy [account][gid] strings readable. Commit the associated page in the same write.
+  function setChoice(gid, row, label, restoreForm) {
     const owner = account();
     if (!owner) throw Error('当前账号身份未就绪');
     const next = { ...saved, [owner]: { ...saved[owner] } };
+    const pages = {...next[owner].__voicePages};
     if (row) next[owner][gid] = String(row[0]); else delete next[owner][gid];
+    if (row && label) pages[gid]={key:String(row[0]),label};
+    else delete pages[gid];
+    if (Object.keys(pages).length) next[owner].__voicePages=pages;
+    else delete next[owner].__voicePages;
     storage.setItem(STORAGE, JSON.stringify(next)); saved = next;
-    formChoices.delete(gid);
+    if (restoreForm) formChoices.set(gid,restoreForm);
+    else formChoices.delete(gid);
     formJobs.get(gid)?.abort();
     if(row?.[10]) failed.delete(JSON.stringify([owner,gid,row[0]]));
     refreshGear();
@@ -163,7 +187,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       // while the separate entry key distinguishes every source row and its using marker.
       const identity = row[10] ? { __xcMobileEntry: row[0], __xcSkinKey:'mobile:'+row[0] } :
         { __xcTenYearEntry:String(row[0]), __xcSkinKey:'ten:'+row[0] };
-      return { skinID:0, generalID:Number(gid), skinname:row[2], ...identity,
+      return { skinID:0, generalID:Number(gid), skinname:row[2], ...identity, __xcVoicePage:label,
         SkinSeatUrl:pair.seat, SkinUrlInWindow:pair.seat,
         SkinUrlInTip:pair.seat, SkinBigUrl:()=>pair.preview || pair.big, SkinMaxUrl:()=>pair.preview || pair.big,
         BaseInfo: null, CanUpdate: false, CanCompose: false, IsManyStateDyskin: false, IsSkillEffect: false,
@@ -248,8 +272,15 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       if (state.scene !== c.scene || state.account !== account(c)) { log('跳过旧场景选肤窗口'); return; }
       state.loading?.abort();
       state.loading = null;
+      const oldForm=formChoices.get(gid), previous=choice(gid,c);
+      const previousKey=saved[account(c)]?.[gid], previousPage=saved[account(c)]?.__voicePages?.[gid];
+      const rollback=()=>{
+        const oldRow=rows.get(String(previousKey)) || mobile?.byId.get(String(previousKey));
+        setChoice(gid,oldRow,previousPage && previousPage.key===previousKey ? previousPage.label : '',oldForm);
+        refresh(gid);
+      };
       if (!source) {
-        const previous = choice(gid), server = canSendNative(gid, item.SkinID, item.DynamicState, this.clientID);
+        const server = canSendNative(gid, item.SkinID, item.DynamicState, this.clientID);
         if (previous || String(saved[account(c)]?.[gid] || '').startsWith('cloud-')) {
           try { setChoice(gid, null); } catch (error) { log('切回OL失败：' + error.message); return; }
           item.isUsing = false;
@@ -266,14 +297,16 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
         } catch (error) {
           if (active && server && previous && !choice(gid) && (state.token === token || state.disposed && state.token === token + 1) &&
               state.scene === context().scene && state.account === account()) {
-            try { setChoice(gid, previous); refresh(gid); } catch (restoreError) { log('恢复十周年选择失败：' + restoreError.message); }
+            try { rollback(); } catch (restoreError) { log('恢复十周年选择失败：' + restoreError.message); }
           }
           throw error;
         }
       }
       const row = rowFor(source);
       if (!row) return;
-      const seat = c.selfSeat, previous = choice(gid);
+      const seat = c.selfSeat, page=item.skinData.__xcVoicePage;
+      const label=sourceLabel(gid,row,page);
+      if (!label || (page && page!==label)) { log('皮肤来源页无法确认，请重新选择'); return; }
       const canApply=()=>c.scene && !c.scene.destroyed && !c.scene.IsViewer && !c.scene.IsReplay &&
         !c.scene.replayBar && !c.scene.SelfSeatUi?.viewer && seat && !seat.destroyed &&
         seat.IsSelf!==false && (!this.clientID || !c.selfClientID || Number(this.clientID)===Number(c.selfClientID));
@@ -284,9 +317,10 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       return validate(row,loading?.signal).then(() => {
         const now = context();
         if (!active || state.disposed || state.token !== token || now.scene !== c.scene || account(now) !== account(c)) return;
-        if (row[10] && (Number(this.realGeneralID)!==gid || now.selfSeat!==seat || !canApply() || !seated() ||
-            entryId(item.skinData)!==source || !this.itemList?.includes(item))) return;
-        setChoice(gid, row);
+        if (Number(this.realGeneralID)!==gid || entryId(item.skinData)!==source ||
+            item.skinData.__xcVoicePage!==page || !this.itemList?.includes(item)) return;
+        if (row[10] && (now.selfSeat!==seat || !canApply() || !seated())) return;
+        setChoice(gid, row, label);
         // The native close/destroy/send chain receives only the OL default ID and static state.
         this.closeSelectSkinId = 0; this.closeSelectDynamicState = 0;
         item.isUsing = false; item.dynamicState = 0;
@@ -299,7 +333,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
           const result = original.apply(this, args); refresh(gid); return result;
         } catch (error) {
           if (active && context().scene===c.scene && account()===account(c) && choice(gid)===row) {
-            setChoice(gid,previous); refresh(gid);
+            rollback();
           }
           throw error;
         }
@@ -418,7 +452,9 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   function sync() {
     if (!active) return;
     const current = context();
-    if (avatarScene!==current.scene || avatarAccount!==account(current)) clearForms();
+    if (avatarScene!==current.scene || avatarAccount!==account(current)) {
+      clearForms(); failed.clear();
+    }
     for (const [gid,form] of formChoices) {
       if (form.seat!==current.selfSeat || ![Number(form.seat.GeneralId),Number(form.seat.General2Id)].includes(gid)) formChoices.delete(gid);
     }
@@ -433,7 +469,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       renderedAvatars.delete(avatar); requests.delete(avatar);
     }
     if (avatarScene !== current.scene || avatarAccount !== account(current)) {
-      failed.clear(); dynamic?.reset(); mobile?.motion?.reset();
+      dynamic?.reset(); mobile?.motion?.reset();
       for (const records of avatarHooks.values()) for (const release of [...records.values()].reverse()) release();
       avatarHooks.clear(); avatarScene = current.scene; avatarAccount = account(current);
     }
@@ -528,8 +564,12 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     }
   }
   function attach() {
+    if (active) return;
+    const token=++lifecycle;
     active = true; dynamic?.attach(); onSeatReady();
-    mobile?.offline?.attach().then(()=>{ if(active) onSeatReady(); });
+    mobile?.offline?.attach().then(()=>{
+      if (active && token===lifecycle) { mediaRevision++; onSeatReady(); }
+    });
     log('已启用全表同名合页：' + catalog.skins.length + '条静态/' + dynamicCatalog.length + '条SK动态候选，选择时验证');
   }
   function onSeatReady() {
@@ -761,15 +801,18 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     dialog.appendChild(reset); document.body.appendChild(dialog);
     renderSettings(); dialog.querySelector('input')?.focus({ preventScroll: true });
   }
-  const importMedia=mobile?.offline ? done=>mobile.offline.choose(()=>{
-    if (active) { onSeatReady(); done(); }
-  }) : null;
+  const importMedia=mobile?.offline ? done=>{
+    const token=lifecycle;
+    mobile.offline.choose(()=>{
+      if (active && token===lifecycle) { mediaRevision++; onSeatReady(); done(); }
+    });
+  } : null;
   return { attach, detach, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
     unmountSettings, setScales, getScales: () => {
       const { static, dynamic } = displayFor(targetFor()); return { static, dynamic };
     },
     setDisplaySettings, getDisplaySettings: () => displayFor(targetFor()), resetDisplaySettings: () => commitDisplay(targetFor(), null),
     label: gid => generals.get(Number(gid))?.label,
-    choice: gid => choice(gid), status: () => ({ active, staticRecords: catalog.skins.length,
+    voiceSource, choice: gid => choice(gid), status: () => ({ active, staticRecords: catalog.skins.length,
       dynamicRecords: dynamicCatalog.length, dynamic: dynamic?.status(), avatarOwners: avatarHooks.size }) };
 };

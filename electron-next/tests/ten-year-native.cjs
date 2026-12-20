@@ -125,6 +125,28 @@ function setup(options = {}) {
 
 module.exports = {setup};
 if (require.main === module) (async () => {
+  const wornKey='xcTenYearMergedSkins.v1';
+  const legacyPages=setup({catalog:{...catalog,skins:catalog.skins.map(row=>row[0]===500201?
+    [...row.slice(0,8),[['关羽','关羽'],['关羽','武关羽']]]:row)},
+    data:new Map([[wornKey,JSON.stringify({123:{300:'500201',8:'522401'}})]])});
+  assert.equal(legacyPages.extension.voiceSource(300).label,'','ambiguous legacy page');
+  assert.equal(legacyPages.extension.voiceSource(8).label,'神孙权','only eligible legacy page');
+  legacyPages.extension.detach();
+  const shared=new Map([[wornKey,JSON.stringify({123:{300:'500201'}})]]);
+  const wear=setup({data:shared});
+  assert.equal(wear.extension.voiceSource(300).label,'界关羽');
+  for (const label of ['关羽','界关羽','关羽']) {
+    const {view}=wear.open(300);
+    wear.h.tabs.selectTab(wear.h.tabs.status().tabs.find(t=>t.label===label).key);
+    const item=view.itemList.find(i=>i.skinData?.__xcTenYearEntry==='500201');
+    assert.ok(item);await item.click();
+    assert.equal(wear.extension.voiceSource(300).label,label);
+  }
+  wear.extension.detach();
+  const again=setup({data:shared});
+  assert.equal(again.extension.voiceSource(300).label,'关羽');
+  assert.equal(JSON.parse(shared.get(wornKey))[123][300],'500201');
+  again.extension.detach();
   const bridgeStart=source.indexOf('  window.__xcGetLocalSkinScene = () => {');
   const bridgeEnd=source.indexOf('  window.__xcGetServerSkinDefault',bridgeStart);
   const fallbackSeat={Index:2,PlayerInfo:{ClientId:42}};
@@ -313,6 +335,7 @@ if (require.main === module) (async () => {
   await item.click(); await flush();
   check(win.closes===1 && view.sent.length===1 && view.sent[0]===88, 'native close/destroy/send uses authoritative OL default once '+JSON.stringify({closes:win.closes,sent:view.sent,logs:env.logs.slice(-7)}));
   check(env.extension.choice(8)?.[0]===522401 && env.seat.skin===0, 'source choice separate from OL default carrier');
+  assert.equal(env.extension.voiceSource?.(8)?.label,'神孙权','wear must capture the clicked version page');
   check(env.requests.at(-1).url.includes('/big/static/522401.png'), 'real native loadSkin receives full-body source');
   env.requests.at(-1).resolve();
   check(env.avatar.skinTex.texture.url.includes('522401') && Math.abs(env.avatar.skinTex.width-876*172/632)<0.001 &&

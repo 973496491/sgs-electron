@@ -47890,7 +47890,7 @@
     const fitMasks = new Map();
     const requests = new WeakMap();
     let active = false, saved = {}, avatarScene, avatarAccount;
-    let voiceObserver = null;
+    let voiceObserver = null, mediaRevision = 0, lifecycle = 0;
     function observeVoice(listener) {
       voiceObserver = listener;
       return () => { if (voiceObserver === listener) voiceObserver = null; };
@@ -47912,8 +47912,9 @@
       try {
         await mobile.validate(row,job.signal);
         if (job.signal.aborted || !sameTarget(target,targetFor(target.avatar))) return false;
-        if (manual) setChoice(gid,row);
-        else formChoices.set(gid,{row,scene:target.scene,seat:target.seat,owner:target.owner});
+        const label = sourceLabel(gid,row,voiceSource(gid)?.label);
+        if (manual) setChoice(gid,row,label);
+        else formChoices.set(gid,{row,label,scene:target.scene,seat:target.seat,owner:target.owner});
         refresh(gid); onSeatReady();
         return true;
       } catch(error) { if(!job.signal.aborted) log('手杀形态切换失败 '+error.message); return false; }
@@ -47926,13 +47927,36 @@
       if (failed.size && failed.has(JSON.stringify([account(c),gid,id]))) return null;
       return active && id != null ? rowFor(id) || null : null;
     }
-    function setChoice(gid, row) {
+    function sourceLabel(gid,row,preferred) {
+      const general = generals.get(Number(gid));
+      if (!general || !row) return '';
+      const pages = new Set(row[8].filter(p=>p[0]===general.family).map(p=>p[1]));
+      if (pages.has(preferred)) return preferred;
+      if (pages.has(general.label)) return general.label;
+      return pages.size === 1 ? pages.values().next().value : '';
+    }
+    function voiceSource(gid) {
+      const c=context(), row=choice(gid,c);
+      if (!row) return null;
+      const key=String(row[0]), page=saved[account(c)]?.__voicePages?.[gid], form=formChoices.get(gid);
+      const preferred=form?.row===row && form.scene===c.scene && form.seat===c.selfSeat && form.owner===account(c)
+        ? form.label : page?.key===key ? page.label : '';
+      return {key,label:sourceLabel(gid,row,preferred),revision:row[10] ? mediaRevision : 0};
+    }
+    // Keep legacy [account][gid] strings readable. Commit the associated page in the same write.
+    function setChoice(gid, row, label, restoreForm) {
       const owner = account();
       if (!owner) throw Error('当前账号身份未就绪');
       const next = { ...saved, [owner]: { ...saved[owner] } };
+      const pages = {...next[owner].__voicePages};
       if (row) next[owner][gid] = String(row[0]); else delete next[owner][gid];
+      if (row && label) pages[gid]={key:String(row[0]),label};
+      else delete pages[gid];
+      if (Object.keys(pages).length) next[owner].__voicePages=pages;
+      else delete next[owner].__voicePages;
       storage.setItem(STORAGE, JSON.stringify(next)); saved = next;
-      formChoices.delete(gid);
+      if (restoreForm) formChoices.set(gid,restoreForm);
+      else formChoices.delete(gid);
       formJobs.get(gid)?.abort();
       if(row?.[10]) failed.delete(JSON.stringify([owner,gid,row[0]]));
       refreshGear();
@@ -48013,7 +48037,7 @@
         // while the separate entry key distinguishes every source row and its using marker.
         const identity = row[10] ? { __xcMobileEntry: row[0], __xcSkinKey:'mobile:'+row[0] } :
           { __xcTenYearEntry:String(row[0]), __xcSkinKey:'ten:'+row[0] };
-        return { skinID:0, generalID:Number(gid), skinname:row[2], ...identity,
+        return { skinID:0, generalID:Number(gid), skinname:row[2], ...identity, __xcVoicePage:label,
           SkinSeatUrl:pair.seat, SkinUrlInWindow:pair.seat,
           SkinUrlInTip:pair.seat, SkinBigUrl:()=>pair.preview || pair.big, SkinMaxUrl:()=>pair.preview || pair.big,
           BaseInfo: null, CanUpdate: false, CanCompose: false, IsManyStateDyskin: false, IsSkillEffect: false,
@@ -48098,8 +48122,15 @@
         if (state.scene !== c.scene || state.account !== account(c)) { log('跳过旧场景选肤窗口'); return; }
         state.loading?.abort();
         state.loading = null;
+        const oldForm=formChoices.get(gid), previous=choice(gid,c);
+        const previousKey=saved[account(c)]?.[gid], previousPage=saved[account(c)]?.__voicePages?.[gid];
+        const rollback=()=>{
+          const oldRow=rows.get(String(previousKey)) || mobile?.byId.get(String(previousKey));
+          setChoice(gid,oldRow,previousPage && previousPage.key===previousKey ? previousPage.label : '',oldForm);
+          refresh(gid);
+        };
         if (!source) {
-          const previous = choice(gid), server = canSendNative(gid, item.SkinID, item.DynamicState, this.clientID);
+          const server = canSendNative(gid, item.SkinID, item.DynamicState, this.clientID);
           if (previous || String(saved[account(c)]?.[gid] || '').startsWith('cloud-')) {
             try { setChoice(gid, null); } catch (error) { log('切回OL失败：' + error.message); return; }
             item.isUsing = false;
@@ -48116,14 +48147,16 @@
           } catch (error) {
             if (active && server && previous && !choice(gid) && (state.token === token || state.disposed && state.token === token + 1) &&
                 state.scene === context().scene && state.account === account()) {
-              try { setChoice(gid, previous); refresh(gid); } catch (restoreError) { log('恢复十周年选择失败：' + restoreError.message); }
+              try { rollback(); } catch (restoreError) { log('恢复十周年选择失败：' + restoreError.message); }
             }
             throw error;
           }
         }
         const row = rowFor(source);
         if (!row) return;
-        const seat = c.selfSeat, previous = choice(gid);
+        const seat = c.selfSeat, page=item.skinData.__xcVoicePage;
+        const label=sourceLabel(gid,row,page);
+        if (!label || (page && page!==label)) { log('皮肤来源页无法确认，请重新选择'); return; }
         const canApply=()=>c.scene && !c.scene.destroyed && !c.scene.IsViewer && !c.scene.IsReplay &&
           !c.scene.replayBar && !c.scene.SelfSeatUi?.viewer && seat && !seat.destroyed &&
           seat.IsSelf!==false && (!this.clientID || !c.selfClientID || Number(this.clientID)===Number(c.selfClientID));
@@ -48134,9 +48167,10 @@
         return validate(row,loading?.signal).then(() => {
           const now = context();
           if (!active || state.disposed || state.token !== token || now.scene !== c.scene || account(now) !== account(c)) return;
-          if (row[10] && (Number(this.realGeneralID)!==gid || now.selfSeat!==seat || !canApply() || !seated() ||
-              entryId(item.skinData)!==source || !this.itemList?.includes(item))) return;
-          setChoice(gid, row);
+          if (Number(this.realGeneralID)!==gid || entryId(item.skinData)!==source ||
+              item.skinData.__xcVoicePage!==page || !this.itemList?.includes(item)) return;
+          if (row[10] && (now.selfSeat!==seat || !canApply() || !seated())) return;
+          setChoice(gid, row, label);
           // The native close/destroy/send chain receives only the OL default ID and static state.
           this.closeSelectSkinId = 0; this.closeSelectDynamicState = 0;
           item.isUsing = false; item.dynamicState = 0;
@@ -48149,7 +48183,7 @@
             const result = original.apply(this, args); refresh(gid); return result;
           } catch (error) {
             if (active && context().scene===c.scene && account()===account(c) && choice(gid)===row) {
-              setChoice(gid,previous); refresh(gid);
+              rollback();
             }
             throw error;
           }
@@ -48268,7 +48302,9 @@
     function sync() {
       if (!active) return;
       const current = context();
-      if (avatarScene!==current.scene || avatarAccount!==account(current)) clearForms();
+      if (avatarScene!==current.scene || avatarAccount!==account(current)) {
+        clearForms(); failed.clear();
+      }
       for (const [gid,form] of formChoices) {
         if (form.seat!==current.selfSeat || ![Number(form.seat.GeneralId),Number(form.seat.General2Id)].includes(gid)) formChoices.delete(gid);
       }
@@ -48283,7 +48319,7 @@
         renderedAvatars.delete(avatar); requests.delete(avatar);
       }
       if (avatarScene !== current.scene || avatarAccount !== account(current)) {
-        failed.clear(); dynamic?.reset(); mobile?.motion?.reset();
+        dynamic?.reset(); mobile?.motion?.reset();
         for (const records of avatarHooks.values()) for (const release of [...records.values()].reverse()) release();
         avatarHooks.clear(); avatarScene = current.scene; avatarAccount = account(current);
       }
@@ -48378,8 +48414,12 @@
       }
     }
     function attach() {
+      if (active) return;
+      const token=++lifecycle;
       active = true; dynamic?.attach(); onSeatReady();
-      mobile?.offline?.attach().then(()=>{ if(active) onSeatReady(); });
+      mobile?.offline?.attach().then(()=>{
+        if (active && token===lifecycle) { mediaRevision++; onSeatReady(); }
+      });
       log('已启用全表同名合页：' + catalog.skins.length + '条静态/' + dynamicCatalog.length + '条SK动态候选，选择时验证');
     }
     function onSeatReady() {
@@ -48611,16 +48651,19 @@
       dialog.appendChild(reset); document.body.appendChild(dialog);
       renderSettings(); dialog.querySelector('input')?.focus({ preventScroll: true });
     }
-    const importMedia=mobile?.offline ? done=>mobile.offline.choose(()=>{
-      if (active) { onSeatReady(); done(); }
-    }) : null;
+    const importMedia=mobile?.offline ? done=>{
+      const token=lifecycle;
+      mobile.offline.choose(()=>{
+        if (active && token===lifecycle) { mediaRevision++; onSeatReady(); done(); }
+      });
+    } : null;
     return { attach, detach, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
       unmountSettings, setScales, getScales: () => {
         const { static, dynamic } = displayFor(targetFor()); return { static, dynamic };
       },
       setDisplaySettings, getDisplaySettings: () => displayFor(targetFor()), resetDisplaySettings: () => commitDisplay(targetFor(), null),
       label: gid => generals.get(Number(gid))?.label,
-      choice: gid => choice(gid), status: () => ({ active, staticRecords: catalog.skins.length,
+      voiceSource, choice: gid => choice(gid), status: () => ({ active, staticRecords: catalog.skins.length,
         dynamicRecords: dynamicCatalog.length, dynamic: dynamic?.status(), avatarOwners: avatarHooks.size }) };
   };
   // END GENERATED MODULE: ten-year-native
@@ -49029,9 +49072,9 @@
     const clipId = (line, file) => JSON.stringify([line.source,line.conf,line.skill,line.form,line.slot,file[0]]);
     const safe = fn => { try { return fn(); } catch (_) { return null; } };
     const labelFor = gid => skins.label(gid) || '武将 ' + gid;
-    const emptyAuto = () => ({sameName:false, randomUnmatched:false, randomTargets:[]});
-    const configured = ({manual,auto}) => Object.keys(manual).length > 0 ||
-      auto.sameName || auto.randomUnmatched || auto.randomTargets.length > 0;
+    // No persisted record means automatic. An explicit stop must survive an empty manual list.
+    const defaultAuto = () => ({sameName:true, randomUnmatched:true, randomTargets:[]});
+    const defaults = {enabled:true,manual:{},auto:defaultAuto()};
     const nameKey = value => String(value || '').normalize('NFKC').trim();
     const lineKind = line => line.kind || (line.skill === -1 ? 'death' : 'skill');
     const cardTarget = title => 'card:' + nameKey(title);
@@ -49070,13 +49113,16 @@
       if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('配音配置损坏');
       const entries = Object.entries(data).map(([key,profile]) => {
         const manual = legacy ? profile.slots : profile.manual;
-        const auto = legacy ? emptyAuto() : profile.auto;
+        const auto = legacy ? defaultAuto() : profile.auto;
         if (typeof profile.enabled !== 'boolean' || !manual || typeof manual !== 'object' || Array.isArray(manual) ||
             !Object.values(manual).every(slot => typeof slot?.name === 'string' && Array.isArray(slot.clips) &&
               slot.clips.every(ref => typeof ref?.clip === 'string' && typeof ref.label === 'string')) ||
             typeof auto?.sameName !== 'boolean' || typeof auto.randomUnmatched !== 'boolean' ||
-            !Array.isArray(auto.randomTargets)) throw Error('配音配置损坏');
-        return [key,{enabled:profile.enabled,manual,auto}];
+            !Array.isArray(auto.randomTargets) || !auto.randomTargets.every(id=>typeof id === 'string') ||
+            (profile.autoPolicy != null && profile.autoPolicy !== 1)) throw Error('配音配置损坏');
+        // Old false values were also the implicit defaults. Only new writes record explicit opt-outs.
+        const effective = profile.autoPolicy === 1 ? auto : {...defaultAuto(),randomTargets:auto.randomTargets};
+        return [key,{enabled:profile.enabled,manual,auto:effective,autoPolicy:1}];
       });
       return Object.fromEntries(entries);
     }
@@ -49087,7 +49133,8 @@
       const list = [];
       const skills = safe(() => getSkills(gid)) || [];
       for (const { id, name, derived } of skills) {
-        const suffix = derived ? '（派生）' : '';
+        const duplicate = skills.some(other=>other.id!==id && nameKey(other.name)===nameKey(name));
+        const suffix = (derived ? '（派生）' : '') + (duplicate ? ' #'+id : '');
         list.push({id:'skill:'+id, kind:'skill', name, text:name+suffix, derived},
           {id:'hurt:'+id, kind:'skill', name, text:name+' · 伤害'+suffix, derived});
       }
@@ -49095,21 +49142,14 @@
     }
 
     function automaticTargets(options) {
-      const counts = new Map();
-      for (const o of options) {
-        if ((o.kind || 'skill') !== 'skill' || !o.id.startsWith('skill:')) continue;
-        const name = nameKey(o.name);
-        counts.set(name,(counts.get(name) || 0) + 1);
-      }
-      return options.filter(o => (o.kind || 'skill') === 'skill' && o.id.startsWith('skill:') && !o.derived &&
-        nameKey(o.name) && counts.get(nameKey(o.name)) === 1);
+      return options.filter(o => o.kind === 'skill' && o.id.startsWith('skill:'));
     }
 
     // Reserve same-name audio before any manual overrides, including shared file aliases.
     function plans(options, profile, result) {
       const {manual,auto} = profile;
       const eligible = new Set(automaticTargets(options));
-      const names = new Set(options.filter(o=>o.id.startsWith('skill:')).map(o=>nameKey(o.name)));
+      const names = new Set([...eligible].map(o=>nameKey(o.name)));
       const all = new Set(), reserved = new Set(), death = new Set(), byName = new Map();
       for (const line of result.lines) {
         if (line.form) continue;
@@ -49131,21 +49171,24 @@
       for (const option of options) {
         const {id,name} = option;
         const kind = option.kind || targetKind(id);
+        const same = eligible.has(option) ? byName.get(nameKey(name)) : null;
         let mode = '', pool = [];
         if (kind === 'death' && auto.sameName) {
           mode = '阵亡'; pool = death;
         } else if (kind === 'skill' && eligible.has(option)) {
-          const same = byName.get(nameKey(name));
           if (auto.randomTargets.includes(id)) {
             mode = '指定随机'; pool = all;
           } else if (auto.sameName && same?.size) {
             mode = '同名'; pool = same;
           } else if (auto.randomUnmatched && !same?.size) {
-            mode = '随机补位'; pool = remaining;
+            mode = remaining.length ? '随机补位' : '全池随机';
+            pool = remaining.length ? remaining : all;
           }
         }
         const binding = manual[id];
-        entries.set(id,{mode, files:binding ? [] : [...pool], binding, eligible:eligible.has(option)});
+        entries.set(id,{mode, files:binding ? [] : [...pool], binding, eligible:eligible.has(option),
+          canRandom:eligible.has(option) && all.size>0,
+          canMatch:kind==='death' ? death.size>0 : !!same?.size});
       }
       return entries;
     }
@@ -49161,30 +49204,46 @@
       const user = account(getContext()), key = keyOf(user,gid,skin);
       if (!user || !(Number(gid)>0)) return null;
       const options = [...targets(gid), ...kindTargets(result, saved?.[key]?.manual)];
+      for (const [id,binding] of Object.entries(saved?.[key]?.manual || {})) {
+        if (!options.some(o=>o.id===id)) options.push({id,name:binding.name,text:binding.name+'（目标失效）',kind:'missing'});
+      }
       const ref = (line,file) => ({ label, clip:clipId(line,file), version:result.version });
       function current() {
-        return saved?.[key] || {enabled:false,manual:{},auto:emptyAuto()};
+        return saved ? saved[key] || defaults : {...defaults,enabled:false};
       }
       function save(profile) {
         if (!active || account(getContext()) !== user) throw Error('当前账号已变化');
+        if (!saved) throw Error('配音配置损坏');
         const latest = readProfiles();
         if (JSON.stringify(latest[key]) !== JSON.stringify(saved?.[key])) throw Error('配音设置已变更，请重新加载');
-        if (configured(profile)) latest[key] = profile;
-        else delete latest[key];
+        // An edit in the preview must not throw away a different skin's in-flight preload.
+        for (const other of Object.keys(latest)) {
+          if (other!==key && JSON.stringify(latest[other])===JSON.stringify(saved[other])) latest[other]=saved[other];
+        }
+        latest[key] = {enabled:profile.enabled,manual:profile.manual,auto:profile.auto,autoPolicy:1};
         window.localStorage.setItem(storageKey, JSON.stringify(latest));
         saved = latest;
-        if (profile.enabled && profile.manual?.victory?.clips?.length) preloadVictory(user,gid,skin,profile);
+        if (profile.enabled && profile.manual?.victory?.clips?.length) {
+          const source=sourceFor(gid);
+          preloadVictory(user,gid,skin,profile,source?.key===skin ? source.revision : 0);
+        } else if (victoryCache.has(key)) {
+          resetVictoryEntry(victoryCache.get(key));
+          victoryCache.delete(key);
+        }
         sync();
       }
       function match(line) {
         const kind = lineKind(line);
         if (kind === 'death') return options.find(o => o.id === 'dead');
-        if (kind === 'skill') return automaticTargets(options).find(o => nameKey(o.name) === nameKey(line.title));
+        if (kind === 'skill') {
+          const matches=automaticTargets(options).filter(o=>nameKey(o.name)===nameKey(line.title));
+          return matches.length===1 ? matches[0] : undefined;
+        }
         if (kind === 'card') return options.find(o => o.id === cardTarget(line.title));
         if (kind === 'victory') return options.find(o => o.id === 'victory');
       }
       function allowed(line, target) {
-        if (!target) return false;
+        if (!target || target.kind==='missing') return false;
         const kind = lineKind(line), targetType = targetKind(target.id);
         if (kind === 'death') return targetType === 'death';
         if (kind === 'skill') return targetType === 'skill';
@@ -49205,7 +49264,7 @@
           : [...old, ref(line,file)];
         if (clips.length) manual[target.id] = { name:target.name, clips };
         else delete manual[target.id];
-        save({...state,manual,enabled:remove ? state.enabled : true});
+        save({...state,manual});
       }
       function clearManual(id) {
         const state = current(), manual = {...state.manual};
@@ -49214,34 +49273,35 @@
       }
       function setAuto(change) {
         const state = current();
-        const auto = {...state.auto, ...(!configured(state) && {sameName:true}), ...change};
-        save({...state,auto,enabled:configured(state) ? state.enabled : true});
+        save({...state,auto:{...state.auto,...change}});
       }
       function bindMatching() {
-        if (label !== labelFor(gid) || current().auto.sameName) return 0;
+        if (current().auto.sameName) return 0;
+        const names=new Set(automaticTargets(options).map(o=>nameKey(o.name)));
         const count = result.lines.filter(l => {
           if (l.form || !l.clips.length) return false;
-          const kind = lineKind(l), target = match(l);
-          return (kind === 'skill' || kind === 'death') && target && allowed(l,target);
+          const kind = lineKind(l);
+          return kind==='death' || (kind==='skill' && l.skill>0 && names.has(nameKey(l.title)));
         }).length;
         if (count) setAuto({sameName:true});
         return count;
       }
       return { options, name:labelFor(gid), current, match, allowed, bound, toggle, bindMatching,
-        clearManual, setAuto, configured:()=>configured(current()),
+        clearManual, setAuto, configured:()=>!!saved?.[key], writable:()=>!!saved,
         plans() {
-          const entries = plans(options,current(),label === labelFor(gid) ? result : {lines:[]});
-          for (const {id,name} of options) {
+          const entries = plans(options,current(),result);
+          for (const {id,name,kind} of options) {
             const entry = entries.get(id);
             if (entry.binding) entry.invalid = entry.binding.clips.filter(ref =>
-              entry.binding.name !== name || ref.version !== result.version ||
+              kind==='missing' || entry.binding.name !== name || ref.version !== result.version ||
               (ref.label === label && !referencedFile(result,ref,id))).length;
           }
           return entries;
         },
-        worn: () => String(skins.choice(gid)?.[0]) === skin,
+        worn: () => sourceFor(gid)?.key === skin,
+        wornPage: () => sourceFor(gid)?.label,
         setEnabled: enabled => save({...current(),enabled}),
-        clear: () => save({manual:{},auto:emptyAuto(),enabled:false}) };
+        clear: () => save({manual:{},auto:defaultAuto(),enabled:false}) };
     }
 
     function live() {
@@ -49255,22 +49315,35 @@
       if (!game && scene.Manager?.SelfSeat !== seat && scene.SelfSeatUi?.seat !== seat) return;
       return { user:account(ctx), scene, seat };
     }
-    function selected(user,gid) {
-      const row = skins.choice(gid);
-      if (!row) return;
-      const key = String(row[0]), config = saved?.[keyOf(user,gid,key)];
-      return config?.enabled ? {key,config} : null;
+    function sourceFor(gid) {
+      if (skins.voiceSource) return skins.voiceSource(gid);
+      const row=skins.choice?.(gid);
+      return row && {key:String(row[0]),label:skins.label(gid)};
     }
-    function stillCurrent(s) {
+    function selected(user,gid) {
+      const source=sourceFor(gid);
+      if (!source || !saved) return;
+      const config=saved[keyOf(user,gid,source.key)] || defaults;
+      return config.enabled ? {...source,config} : null;
+    }
+    function sameChoice(item,choice) {
+      return !!choice && choice.key===item.key && choice.label===item.label &&
+        choice.revision===item.revision && choice.config===item.config;
+    }
+    function stillCurrent(s,item) {
       if (session !== s) return false;
       const ctx = live();
-      return ctx && ctx.scene === s.scene && ctx.seat === s.seat && ctx.user === s.user;
+      if (!ctx || ctx.scene !== s.scene || ctx.seat !== s.seat || ctx.user !== s.user) return false;
+      if (!item) return true;
+      return (item.owner===(s.seat.General || s.seat.general) || item.owner===(s.seat.General2 || s.seat.general2)) &&
+        Number(item.owner.CardId)===item.gid && sameChoice(item,selected(s.user,item.gid));
     }
     function resolve(s, action) {
       if (!stillCurrent(s)) return;
       const seatOwners = [s.seat.General || s.seat.general, s.seat.General2 || s.seat.general2];
       const card = String(action.target).startsWith('card:');
-      const candidates = s.items.filter(i => seatOwners.includes(i.owner) && selected(s.user,i.gid)?.config === i.config);
+      const candidates = s.items.filter(i => seatOwners.includes(i.owner) && Number(i.owner.CardId)===i.gid &&
+        sameChoice(i,selected(s.user,i.gid)));
       const item = card ? [candidates.find(i => i.owner === action.owner), ...candidates]
         .find(i => i && i.ready.get(action.target)?.sounds.length)
         : candidates.find(i => i.owner === action.owner && i.gid === action.gid);
@@ -49296,7 +49369,7 @@
 
     async function prepare(s,item) {
       const {auto} = item.config;
-      const label = skins.label(item.gid);
+      const label = item.label;
       const useAuto = auto.sameName || auto.randomUnmatched || auto.randomTargets.length;
       const extraManual = Object.keys(item.config.manual).some(id => {
         const kind = targetKind(id);
@@ -49304,11 +49377,15 @@
       });
       const queries = new Map();
       function query(label) {
-        if (!queries.has(label)) queries.set(label,library.query(item.key,label));
+        if (!queries.has(label)) queries.set(label,Promise.resolve().then(()=>library.query(item.key,label)).catch(error=>{
+          if (stillCurrent(s)) log('配音查询失败 '+item.key+' '+label+' '+error.message);
+          return {lines:[]};
+        }));
         return queries.get(label);
       }
+      if (!label && useAuto) log('穿戴来源页不明确，请重新选择皮肤 '+item.key);
       const result = label && (useAuto || extraManual) ? await query(label) : {lines:[]};
-      if (!stillCurrent(s)) return;
+      if (!stillCurrent(s,item)) return;
       const options = [...targets(item.gid), ...kindTargets(result, item.config.manual)];
       const entries = plans(options,item.config,result);
       const jobs = [];
@@ -49320,7 +49397,7 @@
           if (binding.name !== name) continue;
           for (const ref of binding.clips) {
             const file = referencedFile(await query(ref.label),ref,id);
-            if (!stillCurrent(s)) return;
+            if (!stillCurrent(s,item)) return;
             if (file && !files.includes(file)) files.push(file);
           }
         }
@@ -49331,14 +49408,14 @@
         files.forEach((file,index) => {
           if (!s.files.has(file)) s.files.set(file,load(s,file));
           jobs.push(s.files.get(file).then(sound => {
-            if (!sound || !stillCurrent(s)) return;
+            if (!sound || !stillCurrent(s,item)) return;
             loaded[index] = sound;
             slot.sounds = loaded.filter(Boolean);
           }));
         });
       }
       await Promise.all(jobs);
-      if (stillCurrent(s)) log('配音就绪 ' + item.gid + ' ' + [...item.ready.values()].filter(x=>x.sounds.length).length + ' 项');
+      if (stillCurrent(s,item)) log('配音就绪 ' + item.gid + ' ' + [...item.ready.values()].filter(x=>x.sounds.length).length + ' 项');
     }
     async function load(s,file) {
       const controller = new window.AbortController();
@@ -49362,10 +49439,10 @@
     // cannot discard a pending result-window sound. Only detach/disable releases them.
     const victoryCache = new Map();
     const victoryKey = (user,gid,skin) => JSON.stringify([user,Number(gid),skin]);
-    const victorySignature = config => {
+    const victorySignature = (config,revision=0) => {
       const clips = config?.manual?.victory?.clips;
       return Array.isArray(clips) && clips.length ?
-        JSON.stringify(clips.map(c => [c.label,c.clip,c.version])) : '';
+        JSON.stringify([revision,clips.map(c => [c.label,c.clip,c.version])]) : '';
     };
     function victoryEntry(user,gid,skin) {
       const key = victoryKey(user,gid,skin);
@@ -49377,6 +49454,7 @@
       return entry;
     }
     function resetVictoryEntry(entry) {
+      entry.signature='';
       for (const controller of entry.pending) controller.abort();
       entry.pending.clear();
       entry.jobs.clear();
@@ -49395,13 +49473,13 @@
       }).finally(() => {
         window.clearTimeout(timeout);
         entry.pending.delete(controller);
-        entry.jobs.delete(file);
+        if (entry.jobs.get(file)===job) entry.jobs.delete(file);
       });
       entry.jobs.set(file,job);
       return job;
     }
-    function preloadVictory(user,gid,skin,config) {
-      const signature = victorySignature(config);
+    function preloadVictory(user,gid,skin,config,revision) {
+      const signature = victorySignature(config,revision);
       if (!signature) return null;
       const entry = victoryEntry(user,gid,skin);
       if (entry.signature !== signature) {
@@ -49443,10 +49521,10 @@
       if (!owners.some(owner => Number(owner.CardId) === gid)) return null;
       const choice = selected(user,gid);
       if (!choice) return null;
-      const signature = victorySignature(choice.config);
+      const signature = victorySignature(choice.config,choice.revision);
       if (!signature) return null;
       const entry = victoryEntry(user,gid,choice.key);
-      if (entry.signature !== signature) preloadVictory(user,gid,choice.key,choice.config);
+      if (entry.signature !== signature) preloadVictory(user,gid,choice.key,choice.config,choice.revision);
       if (entry.signature !== signature || !entry.sounds.size) return null;
       const sounds = [...entry.sounds.values()].filter(sound => sound?.loaded && sound.audioBuffer);
       if (!sounds.length) return null;
@@ -49489,20 +49567,20 @@
         if (choice) items.push({gid,owner,...choice,skills:getSkills(gid),ready:new Map()});
       }
       if (!items.length) return reset();
-      for (const item of items) if (victorySignature(item.config)) preloadVictory(ctx.user,item.gid,item.key,item.config);
+      for (const item of items) if (item.config.manual.victory) preloadVictory(ctx.user,item.gid,item.key,item.config,item.revision);
       if (session && stillCurrent(session) && session.items.length === items.length &&
         items.every((item,i)=>session.items[i].owner === item.owner && session.items[i].gid === item.gid &&
-          session.items[i].config === item.config && session.items[i].skills === item.skills)) return;
+          sameChoice(session.items[i],item) && session.items[i].skills === item.skills)) return;
       reset();
       const s = session = {...ctx,items,files:new Map(),pending:new Set()};
       s.release = client.attach(seat,action=>resolve(s,action));
-      if (!s.release) { log('当前声音引擎不支持绑定，保留原声'); return; }
+      if (!s.release) { reset(); log('当前声音引擎不支持绑定，保留原声'); return; }
       for (const item of items) prepare(s,item).catch(e=>{ if (session === s) log('绑定读取失败 ' + e.message); });
     }
     function sync() {
-      const enabled = active && saved && Object.values(saved).some(row=>row.enabled);
+      const enabled = active && saved;
       try { if (enabled) update(); else reset(); }
-      catch (_) { reset(); }
+      catch (error) { reset(); log?.('配音同步失败，保留原声 '+error.message); }
       syncVictoryHook();
       if (!session) {
         if (timer != null) window.clearInterval(timer);
@@ -49514,6 +49592,7 @@
     }
     function attach() {
       if (active) return;
+      if (!saved) saved=safe(readProfiles);
       active = true;
       unwatch = skins.observeVoice?.(sync);
       sync();
@@ -49738,48 +49817,58 @@
         for (const option of editor.options) add(target,'option','绑定到 ' + editor.name + ' · ' + option.text).value = option.id;
         const match = add(controls,'button','绑定同名与阵亡');
         const fill = add(controls,'button','未匹配随机');
-        fill.title = '没有同名配音时，从未被同名技能预留的台词中抽取';
+        fill.title = '没有同名配音时优先抽取剩余台词，剩余为空时从全部技能台词中抽取';
         const random = add(controls,'button','指定随机');
-        random.title = '先选普通技能，再从当前版本全部基础技能配音中随机取句';
         const clear = add(controls,'button','解除手动');
         const toggle = add(controls,'button');
         const reset = add(controls,'button','恢复原声');
-        reset.title = '清除此武将当前皮肤的全部手动绑定和自动设置';
+        reset.title = '清除此武将这款皮肤的绑定并保持原声，再次启用后恢复自动配音';
         const summary = add(controls,'small');
         const buttons = [];
         const option = () => editor.options.find(o=>o.id === target.value);
         function update() {
           const {manual,auto,enabled} = editor.current();
           const plans = editor.plans(), selected = option();
-          const samePage = label === editor.name;
+          const worn=editor.worn(), page=editor.wornPage?.(), writable=editor.writable?.()!==false;
+          const entries=[...plans.values()], chosen=plans.get(target.value);
+          const hasSkills=entries.some(p=>p.canRandom);
+          const randomOn=auto.randomTargets.includes(target.value);
+          const reason=!selected ? '先选择要指定随机的技能' : !chosen?.eligible ? '仅普通技能和派生技能可指定随机' :
+            !chosen.canRandom ? '本页没有可用的基础技能配音' : '';
           const describe = o => {
             const {binding,mode,files,invalid} = plans.get(o.id);
             if (binding) return o.text + ' 手动 ×' + binding.clips.length +
               (invalid ? '（失效 ' + invalid + '）' : '') + (mode ? '（覆盖' + mode + '）' : '');
-            if (!samePage) return o.text + ' · 自动设置请到' + editor.name + '页查看';
             return o.text + (files.length ? (o.id === 'dead' ? '' : ' ' + mode) + ' ×' + files.length : ' 原声');
           };
-          toggle.disabled = reset.disabled = !editor.configured();
+          toggle.disabled = reset.disabled = !writable;
           toggle.textContent = enabled ? '停用配音' : '启用配音';
-          match.disabled = fill.disabled = !samePage;
+          match.disabled = !writable || (!auto.sameName && !entries.some(p=>p.canMatch));
+          match.title = match.disabled ? '没有可匹配的同名或阵亡配音' : '同名技能共用候选，手动绑定优先';
+          fill.disabled = !writable || (!auto.randomUnmatched && !hasSkills);
           match.textContent = auto.sameName ? '取消同名与阵亡' : '绑定同名与阵亡';
           match.setAttribute('aria-pressed',String(auto.sameName));
           fill.setAttribute('aria-pressed',String(auto.randomUnmatched));
-          random.disabled = !samePage || !plans.get(target.value)?.eligible;
-          random.setAttribute('aria-pressed',String(auto.randomTargets.includes(target.value)));
-          clear.disabled = !manual[target.value];
+          random.disabled = !writable || (!randomOn && !!reason);
+          random.title = randomOn ? '关闭该技能的指定随机' : reason || '从本页全部基础技能配音中随机取句';
+          random.setAttribute('aria-pressed',String(randomOn));
+          clear.disabled = !writable || !manual[target.value];
           const names = selected ? [describe(selected)] : editor.options.filter(o=>{
             const p = plans.get(o.id);
-            return p.binding || (samePage && p.mode);
+            return p.binding || p.files.length;
           }).map(describe);
-          summary.textContent = (editor.worn() ? '当前皮肤' : '穿戴此皮肤后生效') + ' · ' +
-            (editor.configured() ? (enabled ? '已启用' : '已停用') : '未绑定') + ' · ' +
-            (names.join('、') || (samePage ? '选择普通技能可指定随机，逐句手动绑定优先' : '自动设置请到' + editor.name + '页查看'));
+          const source=!worn ? '预览 · 穿戴此皮肤后生效' : !page ? '穿戴页不明，请重新选择皮肤' :
+            page===label ? '当前皮肤 · '+page : '预览'+label+'页 · 当前穿戴'+page+'页';
+          const status=!writable ? '配置损坏，保留原声' : !enabled ? '已停用，保留原声' :
+            editor.configured() ? '已启用' : '默认自动';
+          summary.textContent=[source,status,'同一皮肤跨页共享设置',
+            !hasSkills ? '本页没有可用的技能配音' : !randomOn && reason,
+            names.join('、')].filter(Boolean).join(' · ');
           for (const entry of buttons) {
             const {line,file,button} = entry;
             const selected = target.value ? editor.options.find(o=>o.id===target.value) : editor.match(line);
             entry.selected = selected;
-            button.disabled = !editor.allowed(line,selected);
+            button.disabled = !writable || !editor.allowed(line,selected);
             const bound = editor.bound(line,file,selected);
             button.textContent = bound ? '解绑' : '绑定';
             button.title = button.disabled ? '请选择对应的 OL 技能或阵亡' : button.textContent + ' · ' + selected.text;
@@ -49859,8 +49948,7 @@
           const lines = rawLines.some(line => line.kind) ?
             rawLines.slice().sort((a,b) => kindRank(a.kind) - kindRank(b.kind)) : rawLines;
           const editor = bindings?.editor(Number(view.realGeneralID),key,label,result);
-          const bindable = lines.some(line => line.kind !== 'unidentified' && line.clips.length);
-          const actions = bindable ? bindingControls(editor,token) : null;
+          const actions = bindingControls(editor,token);
           let group = '';
           const groups = new Set(lines.map(line => line.refs.map(ref => ref[0]).join('/')));
           const forms = new Set(lines.map(line => line.form));

@@ -32915,7 +32915,7 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     title: "十周年台词 / 一将成名皮肤配音（查词试听及局内绑定已接入）",
     verifiedAt: "2026-12-15",
     sourceFile: "../sgs-ol-toolbox/src/plugins/skins/yjcm-data.js",
-    searchKeywords: ["十周年台词", "sgs-ol-toolbox", "yjcm-skins", "DialogConf", "Dialog1", "Effect1", "SkillPath", "discoverYjcmVoices", "PlaySkillHurtSound", "PlayDeadSound", "playCustomQuickVoice", "GeneralSkillVol", "SoundSets", "随机设置", "同名绑定", "手动优先", "unmatchedSkillClips", "bindMatching"],
+    searchKeywords: ["十周年台词", "sgs-ol-toolbox", "yjcm-skins", "DialogConf", "Dialog1", "Effect1", "SkillPath", "discoverYjcmVoices", "PlaySkillHurtSound", "PlayDeadSound", "playCustomQuickVoice", "GeneralSkillVol", "SoundSets", "随机设置", "同名绑定", "手动优先", "unmatchedSkillClips", "bindMatching", "随机绑定置灰", "samePage", "automaticTargets", "穿戴来源页", "选肤后自动配音", "全池随机兜底"],
     decodedIndexes: {
       "B": { "180": "cha_spell.sgs", "443": "GameSpells", "345": "spell", "219": "character.sgs", "494": "GameCharacters", "265": "character" },
       "_0x527b": { "260": "mainVol", "262": "audioUrl", "263": "min", "278": "SettingManager", "283": "class", "289": "SoundSets", "304": "mainClose", "322": "otherVol", "325": "otherClose" },
@@ -32924,6 +32924,8 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     chain: [
       "绑定声音：第一 IIFE 的 B 对应 character.sgs / cha_spell.sgs。XC.initMap.voiceTargets → view.realGeneralID → xcTenYearVoiceBindings.v2。v2 缺失时保护 xcTenYearVoiceBindings.v1 的旧绑定。本人穿戴后，ten-year-voice-client 保留 GetSeatGeneralVoiceUrl 重选和 generalSkillSoundDelayDic 队列，最终 playSound 同步取预载音频，停用恢复原声。",
       "随机设置与同名绑定：工具箱 createCrossVoice 用 unmatchedSkillClips 补位。本地 xcTenYearVoiceBindings.v2 分开 manual 与 auto。bindingControls → setAuto / toggle / clearManual → plans → prepare → resolve。手动优先，失效保留原声。指定随机 randomTargets、同名 sameName、未匹配随机 randomUnmatched 仅在无手动记录时选音。详见专项第 15 节。",
+      "2026-12-20 A 组选肤后自动配音已接入。entries.__xcVoicePage → itemClick → setChoice → xcTenYearMergedSkins.v1 账号内 __voicePages → voiceSource。sync → selected → prepare → resolve 对本人当前穿戴默认启用。面板查浏览页，局内查穿戴页，手动保留 ref.label。sameChoice 核对键、页名、资源代次和配置对象。",
+      "随机绑定置灰修复已移除 samePage 限制。automaticTargets 纳入重名和派生，手动重名选 ID。plans 同名预留后剩余为空用全池随机兜底。autoPolicy:1 保留新版显式关闭，恢复原声持久停用。dynamic:700201 关羽与界关羽同键换页测试，见 doc/十周年台词获取与迁移分析.md#voice-a-results。实战待验。",
       "外部明文模块，无本仓库 decoder 索引。loadYjcmSkinData → buildVoices 合并 Effect1/2，未保留 Dialog1/2。原文按 ConfID 与句序关联，不能从文件路径唯一反查。",
       "外部 yjcmSkinVoices → playVoice 试听，或 createCrossVoice → bindSkinPresentation 按座位取音。本项目查词试听和绑定分开。native-skin-tabs.buildBar → xcTenYearVoiceButton → createTenYearVoice → ten-year-voice-library.query，当前页完整 label + __xcTenYearEntry 联合取词，避免普通与界版本串词。见 doc/十周年台词获取与迁移分析.md。",
       "playCustomQuickVoice 的局部 _0x3880e3 = _0x527b。快捷语音按 mainClose/otherClose 和 mainVol/otherVol 取值。桌面 OL 武将 GeneralSkillVol 使用 MainClose/GeneralClose 和 MainVol/GeneralVol。",
