@@ -6,7 +6,8 @@ const {signBundle,publicKey} = require('../scripts/build-plugin.cjs');
 const root = path.join(__dirname,'..');
 const native = process.argv.includes('--native'), real = process.argv.includes('--real');
 const xu = process.argv.includes('--xushao') ? require('./xushao-plugin-fixture.cjs') : null;
-assert(!(xu && real), 'Xu Shao tests use temporary keys only');
+const hand = process.argv.includes('--hand-cards') ? require('./hand-cards-plugin-fixture.cjs') : null;
+assert([xu,hand,real].filter(Boolean).length <= 1, 'Choose one fixture or the release package');
 const script = process.env.XC_PLUGIN_SCRIPT || path.join(root,'resources/daxiaochao.user.js');
 const source = fs.readFileSync(script,'utf8');
 const hash = () => crypto.createHash('sha256').update(fs.readFileSync(script)).digest('hex');
@@ -36,6 +37,7 @@ const packages = {
   wrong:signBundle(manifest,code,crypto.generateKeyPairSync('rsa',{modulusLength:2048}).privateKey)
 };
 let runtime = slice('  // BEGIN GENERATED MODULE: selection-ratings-client','  // BEGIN GENERATED MODULE: peixiu-client');
+runtime += slice('  // BEGIN GENERATED MODULE: hand-cards-client','  function _0x14cdaf(n) {');
 const keyMatch = runtime.match(/const publisherKey = "([^"]+)"/);
 assert(keyMatch);
 if (real) {
@@ -62,7 +64,7 @@ async function verify(pkgs,release) {
   const check=(name,ok)=>{if(!ok)throw Error(name+' '+notice());results.push(name)};
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const q=sel=>document.querySelector(sel), notice=()=>q('#xcPluginImport [role=status]')?.textContent;
-  const onlyBuiltins=()=>[...document.querySelectorAll('#xcPluginList article')].map(n=>n.dataset.plugin).sort().join()==='auto-claims,selection-ratings,xushao-assist';
+  const onlyBuiltins=()=>[...document.querySelectorAll('#xcPluginList article')].map(n=>n.dataset.plugin).sort().join()==='auto-claims,hand-cards,selection-ratings,xushao-assist';
   const label=()=>q('#xcGeneralRatingsControl small').textContent;
   const isExternal=()=>label().startsWith('外部');
   const toggle=()=>q('#xcGeneralRatingsToggle').click();
@@ -79,6 +81,7 @@ async function verify(pkgs,release) {
   function start() { builtinPlugins.start();builtinPlugins.mount(q('#xcPluginList')); }
   mountMainPanelTabs(q('#iframe-source'));
   if (typeof verifyXuShao === 'function') return verifyXuShao({pkgs,start,load,idle,check,q,notice,cache,results});
+  if (typeof verifyHandCards === 'function') return verifyHandCards({pkgs,start,load,idle,check,q,notice,cache,results});
   start();q('#xcPluginsTab').click();await idle();
   if (!results.length) {
     check('no cache uses built-in',!isExternal());
@@ -237,8 +240,8 @@ const laya={class:key=>managers[key]||fallback},Laya={Text:Sprite};
 window.XC={initMap:{generalGrades:[{id:716,Grade_4:7}]}};
 ${runtime}
 ${tabs}
-${xu ? xu.verifyXuShao.toString() : ""}
-(${verify.toString()})(${JSON.stringify(xu ? xu.packages(key,version) : packages).replace(/</g,'\\u003c')},${real}).catch(e=>finish({error:e.stack}));
+${xu ? xu.verifyXuShao.toString() : hand ? hand.verifyHandCards.toString() : ""}
+(${verify.toString()})(${JSON.stringify((xu || hand)?.packages(key,version) || packages).replace(/</g,'\\u003c')},${real}).catch(e=>finish({error:e.stack}));
 </script>`;
 function launch(url) {
   const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;

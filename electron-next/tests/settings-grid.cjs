@@ -9,7 +9,7 @@ const a='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/',b='AB
 const decode=t=>Buffer.from([...t].map(c=>a.includes(c)?b[a.indexOf(c)]:c).join(''),'base64').toString('utf8');
 const template=strings.filter(t=>t.length>3000).map(decode).find(t=>t.includes('id="wallpaperContainer"'));
 const factories=['hand-cards','top-marquee','deck-visibility','ten-year-native'].map((name,i)=>'const '+['createHand','createMarquee','createDeck','createTenYear'][i]+'='+require('../src/features/'+name+'.js').toString()+';').join('\n');
-const helpers=slice('  function findSwitchContainer(', '  function setLocalSkinSwitchState(')+slice('  function layoutClonedSwitchButton(', '  function setDebugSwitchState(')+slice('  function insertDebugButton(', '  // Hand-card main-panel host.');
+const helpers=slice('  function findSwitchContainer(', '  function setLocalSkinSwitchState(')+slice('  function layoutClonedSwitchButton(', '  function setDebugSwitchState(')+slice('  function insertDebugButton(', '  // 皮肤屏蔽按钮：');
 const layout=slice('  const settingsLayout = (() => {','  // 仅拥有秒杀区域')+slice('  const secKillPanel = (() => {','  function addFrame() {')+slice('  function _0x3f649d(', '  const _0x1b7acc =');
 const owners=slice('  const quanYuDisplay =','  function _0x43fd79({')+slice('  // 皮肤屏蔽按钮：','  window.__xcInstallSkinEffectButton =');
 const tooltips=slice('  let _0x5ee876 = !1,','  function _0x208a6c()');
@@ -65,14 +65,13 @@ async function browserChecks() {
   const openParent=()=>{setting().previousElementSibling.classList.add('active');setting().style.maxHeight='5000px';};
   const host={findSwitchContainer,clearDuplicateIds,clearText:setLocalSkinLabel,getAnchor:getHandSortSwitchAnchor,
     placeControl:settingsLayout.place,getControls:()=>({exchange:document.getElementById('CDKNotificationSwitch'),debug:document.getElementById('localSkinDebugSwitch'),settings:document.getElementById('wallpaperContainer')})};
-  const hand=createHand({window,document,storage,client:{getContainer:()=>null,getScene:()=>null,getSelectionContext:()=>null,isEnabled:()=>true,sort:()=>true}});
+  const hand=createHand({window,document,storage,handHost:{connect:()=>()=>{},replay(){}},
+    client:{getContainer:()=>null,getScene:()=>null,getSelectionContext:()=>null,isEnabled:()=>true,sort:()=>true,click(){},isHandCard:()=>false}});
   const marquee=createMarquee({window,document,storage,getLaya:()=>null,getTimer:()=>null});
   const deck=createDeck({window,document,storage,placeControl:settingsLayout.place,readCards:()=>[],readDiscardCards:()=>[],renderKnownCard:()=>document.createElement('span')});
-  let mainPanelRequests=0;
-  window.__xcInstallHandSortPanelButton=()=>{mainPanelRequests++;hand.start();hand.attachMainPanel(host);hand.mount();};
   function mount(){
     openParent();settingsLayout.mount();secKillPanel.mount();
-    waitForCardBackSwitch(0);
+    hand.start();waitForCardBackSwitch(0);
     marquee.start();marquee.attachMainPanel(host);installSkinEffectButton();
     deck.start();deck.mountControls();quanYuDisplay.mountControls();_0x3f649d();
     window[popupTable[554]]=window.innerWidth;_0x47344d();
@@ -139,11 +138,11 @@ async function browserChecks() {
     clickGear();tenYear.detach();assert(!dialogNode()&&!ui.stateContainer.gear&&!ui.stateContainer.handlers.size);
     tenYear.attach();tenYear.sync();
   });
-  check('real startup chain creates a visible debug switch and reaches the hand-panel bridge without retired modules',()=>{
+  check('real startup keeps debug and omits the retired hand row',()=>{
     const debug=document.getElementById('localSkinDebugSwitch'),grid=document.getElementById('xcSettingsTrailing');
     assert(debug&&debug.closest('.xc-settings-flow-item').getBoundingClientRect().height>0,'debug switch visible');
     assert(grid.querySelectorAll('input').length===1&&grid.querySelector('input')===debug,'only live debug control');
-    assert(mainPanelRequests===1&&document.getElementById('handSortPanelSwitch'),'startup continues to hand-panel mount');
+    assert(!document.querySelector('#handSortPanelSwitch,#xcHandSortSwitchRow,#xcHandSortSettingsButton,#handSortPanelLabel,[data-xc-settings-key="handSortPanelSwitch"]'),'no hand control or empty slot');
     assert(!document.getElementById('xcTenYearSkinsButton')&&!document.getElementById('xcTenYearSkinPanel'),'retired controls absent');
   });
   check('common settings fill the former Xu Shao slot',()=>{
@@ -166,7 +165,7 @@ async function browserChecks() {
       assert(Math.abs(after[0]-before[0]-3)<0.05&&Math.abs(before[2]-after[2]-3)<0.05,'outer buttons move inward 3px '+id);
     }
   });
-  const gearIds=['skinPaperSwitch','cardBackThemeSwitch','effectBlockSwitch','handSortPanelSwitch','xcDeckVisibilityToggle'];
+  const gearIds=['skinPaperSwitch','cardBackThemeSwitch','effectBlockSwitch','xcDeckVisibilityToggle'];
   function assertGears(hitTest=false){
     for(const id of gearIds){
       const item=document.getElementById(id).closest('.xc-settings-flow-item'),caption=item.querySelector('.explanation');
@@ -245,7 +244,6 @@ async function browserChecks() {
   function assertDescriptions(){
     for(const [id,text] of Object.entries({
       localSkinThemeSwitch:'本地使用当前未拥有的皮肤, 打开后自动开启皮肤互通, 如:魔孙权通界孙权皮肤',
-      handSortPanelSwitch:'对手牌进行按规则排序, 打开花色选中后, 让裴秀的采风拥有快速选中所有指定花色的能力',
       xcTopMarqueeToggle:'关闭顶部烦人的公告跑马灯',
     })){
       const input=document.getElementById(id),item=input.closest('.xc-settings-flow-item');assert(item.getAttribute('data-tooltip')===text,id+' tooltip');
@@ -253,7 +251,7 @@ async function browserChecks() {
   }
   check('remaining requested tooltips match verbatim on actual dynamic owner controls',assertDescriptions);
   function assertHoverDescriptions(){
-    for(const id of ['localSkinThemeSwitch','handSortPanelSwitch','xcTopMarqueeToggle']){
+    for(const id of ['localSkinThemeSwitch','xcTopMarqueeToggle']){
       const input=document.getElementById(id),item=input.closest('.xc-settings-flow-item');
       const caption=item.querySelector('.explanation,.xc-settings-caption'),slider=item.querySelector('.slider');
       _0x154f77();
@@ -272,10 +270,10 @@ async function browserChecks() {
     const toggle=document.getElementById('xcTopMarqueeToggle');toggle.checked=true;toggle.dispatchEvent(new Event('change',{bubbles:true}));assert(marquee.isBlocked());
     const skin=document.getElementById('xcSkinEffectToggle');skin.checked=true;skin.dispatchEvent(new Event('change',{bubbles:true}));assert(window.__xcIsSkinEffectsBlocked());
     const q=document.getElementById('xcQuanYuDisplayToggle');q.checked=false;q.dispatchEvent(new Event('change',{bubbles:true}));assert(!quanYuDisplay.allSelected);
-    const show=document.getElementById('handSortPanelSwitch');show.checked=true;show.dispatchEvent(new Event('change',{bubbles:true}));assert(hand.isVisible());
+    assert(!document.getElementById('handSortPanelSwitch')&&!hand.isVisible());
   });
-  check('hand and deck settings gears still open their original panels',()=>{
-    document.getElementById('xcHandSortSettingsButton').querySelector('.xc-settings-gear').dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));assert(document.getElementById('xcHandSortSettingsDialog').open);hand.closeSettings();
+  check('deck settings gear opens without a hand settings row',()=>{
+    assert(!document.getElementById('xcHandSortSettingsButton'));
     document.getElementById('xcDeckVisibilityControl').querySelector('.xc-settings-gear').dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));assert(document.getElementById('xcDeckVisibilitySettings'));document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
   });
   check('removing an item automatically fills its cell',()=>{
@@ -304,8 +302,9 @@ async function browserChecks() {
   cleanup();document.getElementById('iframe-source').innerHTML=markup;
   // Remove copied dynamic DOM; each owner recreates its own handlers.
   for(const id of ['localSkinThemeSwitch','localSkinDebugSwitch']){const input=document.getElementById(id);input?.closest('.xc-settings-flow-item')?.remove();}
-  for(const id of ['xcHandSortSwitchRow','xcTopMarqueeSwitchRow','xcSkinEffectSwitchRow','xcDeckVisibilityControl','xcQuanYuDisplayControl'])document.getElementById(id)?.remove();
-  document.getElementById('handSortPanelLabel')?.remove();mount();await next();
+  for(const id of ['xcTopMarqueeSwitchRow','xcSkinEffectSwitchRow','xcDeckVisibilityControl','xcQuanYuDisplayControl'])document.getElementById(id)?.remove();
+  mount();await next();
+  check('rebuilding the grid never restores hand settings',()=>assert(!document.querySelector('#handSortPanelSwitch,#xcHandSortSwitchRow,#xcHandSortSettingsButton,#handSortPanelLabel')));
   check('DOM rebuild restores list layout and dynamic owners without duplicate inputs',()=>{
     assertGrid(general());assertGrid(blocking());assert(ordered(general()).map(n=>n.querySelector('input').id).join(',')===generalIDs&&ordered(blocking()).length===5);
     const ids=Array.from(setting().querySelectorAll('input[id]'),n=>n.id);assert(ids.length===new Set(ids).size);

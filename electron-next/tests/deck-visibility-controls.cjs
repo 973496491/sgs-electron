@@ -14,7 +14,7 @@ const template=data.filter(x=>x.length>3000).map(decode).find(x=>x.includes('id=
 assert(template);
 const htmlTemplate=template.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/url\([^)]*\)/g,'none').replace(/\bsrc="https?:[^\"]*"/g,'');
 const helpers=slice('  function findSwitchContainer(','  function setLocalSkinSwitchState(')+
-  slice('  function getHandSortSwitchAnchor(','  // Hand-card main-panel host.')+
+  slice('  function getHandSortSwitchAnchor(','  // 皮肤屏蔽按钮：')+
   slice('  const settingsLayout = (() => {','  // 仅拥有秒杀区域');
 const quanyu=slice('  const quanYuDisplay =','  function _0x43fd79({');
 const skinButton=slice('  // 皮肤屏蔽按钮：','  // 顶部广播按钮：');

@@ -16,6 +16,7 @@ const template = vm.runInNewContext(strings.slice(strings.indexOf('[')) + ']')
   .find(s => s.includes('id="wallpaperContainer"'));
 const html = template.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').replace(/url\([^)]*\)/g, 'none').replace(/\bsrc="https?:[^"]*"/g, '');
 const create = slice('  // BEGIN GENERATED MODULE: selection-ratings-client', '  // BEGIN GENERATED MODULE: peixiu-client') +
+  slice('  // BEGIN GENERATED MODULE: hand-cards-client','  function _0x14cdaf(n) {') +
   slice('  function mountMainPanelTabs(', '    settingsLayout.mount();') +
   slice('    builtinPlugins.start();\n    builtinPlugins.mount(', '    selfGeneralNameVertical.start();') + '\n}';
 const collapse = slice('    (((t = document[n(259)](n(618)))', '    document[n(259)](n(547))').trim().slice(1, -1);
@@ -56,12 +57,29 @@ function verify(data) {
     ['xcClaimsAutomatic','xcClaimsSkipTrial','xcClaimsCollect'].every(key=>id(key)?.closest('article')?.dataset.plugin==='auto-claims') &&
     visible(id('xcClaimsCollect')));
   check('plugin list shows each builtin once', visible(plugins) && plugins.clientHeight > 100 &&
-    [...plugins.querySelectorAll('article')].map(n=>n.dataset.plugin).sort().join() === 'auto-claims,selection-ratings,xushao-assist'  && plugins.querySelectorAll('#xcPluginImport').length === 1 &&
+    [...plugins.querySelectorAll('article')].map(n=>n.dataset.plugin).sort().join() === 'auto-claims,hand-cards,selection-ratings,xushao-assist'  && plugins.querySelectorAll('#xcPluginImport').length === 1 &&
+    id('xcPlugin-hand-cardsToggle')?.checked && id('xcHandSortPanel') &&
     plugins.querySelector('[data-plugin="auto-claims"] strong').textContent === '自动领取' &&
     plugins.querySelector('[data-plugin="selection-ratings"] strong').textContent === '武将评分' &&
     !content.querySelector('#xcGeneralRatingsToggle') && plugins.scrollWidth <= plugins.clientWidth &&
     !visible(content) && second.getAttribute('aria-selected') === 'true');
   const xu = id('xcPlugin-xushao-assistToggle'), claims = id('xcPlugin-auto-claimsToggle');
+  const handToggle = id('xcPlugin-hand-cardsToggle'), handSettings = id('xcHandSortPluginSettingsButton');
+  check('hand plugin offers settings independently of the common settings gear',
+    visible(handSettings) && handSettings.closest('article').dataset.plugin==='hand-cards' && handSettings.textContent==='打开设置');
+  handSettings.click();
+  check('plugin settings work in lobby without showing the floating panel',
+    id('xcHandSortSettingsDialog').open && handToggle.checked && id('xcHandSortPanel').style.display==='none');
+  id('xcHandFloatingSettingsToggle').click();
+  id('xcHandSortSettingsDialog').querySelector('.dialog-close-btn').click();
+  handToggle.click();handSettings.click();
+  check('hand settings unmount and stale button is inert',!id('xcHandSortSettingsDialog') && !id('xcHandSortPluginSettingsButton'));
+  handToggle.click();
+  const restored = id('xcHandSortPluginSettingsButton');
+  restored.click();
+  check('hand settings restore the gear preference after enabling',id('xcHandFloatingSettingsToggle').checked &&
+    id('xcHandSortFloatingSettingsButton') && id('xcHandSortPanel').style.display==='none');
+  id('xcHandSortSettingsDialog').querySelector('.dialog-close-btn').click();
   check('only plugin list has Xu Shao', !document.querySelector('#xcXuShaoToggle,#xcXuShaoControl') &&
     xu.closest('article').querySelector('strong').textContent === '许劭辅助' && !xu.checked);
   xu.click(); claims.click();
@@ -89,6 +107,9 @@ function verify(data) {
   panel.remove(); mount(); second.click();
   check('new panel defaults to first tab and ignores old handlers', visible(id('iframe-source')) && !visible(id('xcPluginList')));
   id('xcPluginsTab').click();
+  restored.click();
+  check('rebuild keeps one hand settings entry and releases the old one', !restored.onclick &&
+    !id('xcHandSortSettingsDialog')?.open && document.querySelectorAll('#xcHandSortPluginSettingsButton').length===1);
   xu.click();
   check('rebuilt panel keeps Xu Shao disabled and detaches old switch', !xu.onchange &&
     !id('xcPlugin-xushao-assistToggle').checked && document.querySelectorAll('[data-plugin="xushao-assist"]').length===1);

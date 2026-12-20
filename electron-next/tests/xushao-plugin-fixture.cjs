@@ -5,7 +5,7 @@ const {signBundle} = require('../scripts/build-plugin.cjs');
 function packages(key, coreVersion) {
   const meta = require('../plugins/xushao-assist.json');
   assert.equal(meta.id, 'xushao-assist');
-  assert.equal(meta.minCore, coreVersion);
+  assert(require('../src/electron/release-update').compareVersions(coreVersion, meta.minCore) >= 0);
   assert.deepEqual(meta.dependencies, []);
   const source = require(path.resolve(__dirname, '../plugins', meta.entry)).toString();
   const signed = (version, title) => signBundle({...meta, version}, source.replace('可连线组合（', title+'（'), key);

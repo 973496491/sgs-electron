@@ -16,16 +16,16 @@ function slice(start, end) {
   assert(a >= 0 && b > a, "source boundaries: " + start);
   return source.slice(a, b);
 }
-const controller = slice("  // 顶部跑马灯：", "  async function setProto()");
+const controller = slice("  // 顶部跑马灯：", "  const eightPlayerGeneralPool = (() => {");
 for (const [saved, expected] of [["true", true], ["false", false], ["broken", false]]) {
   const context = { document: {}, window: { setTimeout() {}, clearTimeout() {}, requestAnimationFrame() {},
     cancelAnimationFrame() {}, getComputedStyle() {} }, localStorage: { getItem: () => saved } };
   vm.runInNewContext(controller, context);
   assert.equal(context.window.__xcIsTopMarqueeBlocked(), expected, "saved preference on fresh load: " + saved);
 }
-const button = slice("  // 顶部广播按钮：", "  function waitForCardBackSwitch(");
+const button = slice("  // 顶部广播按钮：", "  // BEGIN GENERATED MODULE: native-skin-groups");
 const helpers = slice("  function findSwitchContainer(", "  function setLocalSkinSwitchState(") +
-  slice("  function getHandSortSwitchAnchor(", "  // Hand-card main-panel host.") +
+  slice("  function getHandSortSwitchAnchor(", "  // 皮肤屏蔽按钮：") +
   slice("  const settingsLayout = (() => {", "  // 仅拥有秒杀区域");
 assert(!source.includes('redefine(laya[i(671)](i(996)), i(1128), { value: function () {} })'), "old permanent block removed");
 assert(source.includes("      installTopMarqueeBlocker(),"), "login patch installs the controller");

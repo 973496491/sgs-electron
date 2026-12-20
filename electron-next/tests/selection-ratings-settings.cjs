@@ -40,6 +40,7 @@ const laya={class:n=>n==='WindowManager'?(ready?manager:null):{IsFigureMode:true
 window.XC={initMap:{generalGrades:[{id:716,Grade_4:7}]}};
 const XIAOCHAO_VERSION=${JSON.stringify(source.match(/const XIAOCHAO_VERSION = "([^"]+)"/)[1])};
 ${slice('  // BEGIN GENERATED MODULE: selection-ratings-client','  // BEGIN GENERATED MODULE: peixiu-client')}
+${slice('  // BEGIN GENERATED MODULE: hand-cards-client','  function _0x14cdaf(n) {')}
 const start=()=>{builtinPlugins.start();builtinPlugins.mount(document.getElementById('xcPluginList'));};
 const selectPlugins=()=>document.getElementById('xcPluginsTab').click();
 const wait=()=>new Promise(resolve=>setTimeout(resolve,300));

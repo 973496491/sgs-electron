@@ -1,0 +1,10 @@
+{
+  "id": "hand-cards",
+  "name": "整理手牌",
+  "version": "1.0.0",
+  "minCore": "2.0.0",
+  "dependencies": [],
+  "summary": "按花色、点数或颜色整理手牌，按勾选花色全选或反选。",
+  "description": "点击“打开设置”可控制局内浮层、排序按钮和布局。停用插件会保留原有偏好。",
+  "entry": "../src/features/hand-cards.js"
+}

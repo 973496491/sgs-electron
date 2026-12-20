@@ -13,12 +13,6 @@ const source = fs.readFileSync(path.join(__dirname, "../resources/daxiaochao.use
 const createHandCardsModule = require("../src/features/hand-cards.js");
 const createHandCardsClient = require("../src/adapters/hand-cards-client.js");
 const panelSource = "const createHandCardsModule=" + createHandCardsModule.toString() + ";\nconst createHandCardsClient=" + createHandCardsClient.toString() + ";";
-const commonStart = source.indexOf("  function findSwitchContainer(");
-const commonEnd = source.indexOf("  function setLocalSkinSwitchState(", commonStart);
-const anchorStart = source.indexOf("  function getHandSortSwitchAnchor(");
-const anchorEnd = source.indexOf("  // Hand-card main-panel host.", anchorStart);
-assert(commonStart >= 0 && commonEnd > commonStart && anchorStart >= 0 && anchorEnd > anchorStart);
-const helpersSource = source.slice(commonStart, commonEnd) + source.slice(anchorStart, anchorEnd);
 // Use the actual native caption/dialog CSS, including the margin:0/inset:auto rule.
 const tableStart = source.indexOf("  function D() {"), tableEnd = source.indexOf("    ];", tableStart);
 const templateStrings = vm.runInNewContext(source.slice(source.indexOf("[", tableStart), tableEnd + 5));
@@ -97,15 +91,13 @@ function moduleHarness() {
   const nativeSet = window.setInterval.bind(window), nativeClear = window.clearInterval.bind(window);
   window.setInterval = (...args) => { const id = nativeSet(...args); activeIntervals.add(id); return id; };
   window.clearInterval = id => { activeIntervals.delete(id); nativeClear(id); };
-  window.activeTimeouts = new Set(); window.timeoutHistory = []; window.frameHistory = [];
+  window.activeTimeouts = new Set();
   const nativeTimeout = window.setTimeout.bind(window), nativeClearTimeout = window.clearTimeout.bind(window);
   window.setTimeout = (callback, delay, ...args) => {
     const id = nativeTimeout(() => { activeTimeouts.delete(id); callback(...args); }, delay);
-    activeTimeouts.add(id); timeoutHistory.push({ delay, callback: () => callback(...args) }); return id;
+    activeTimeouts.add(id); return id;
   };
   window.clearTimeout = id => { activeTimeouts.delete(id); nativeClearTimeout(id); };
-  const nativeFrame = window.requestAnimationFrame.bind(window);
-  window.requestAnimationFrame = callback => { frameHistory.push(callback); return nativeFrame(callback); };
   window.activeObservers = new Set();
   for (const name of ["ResizeObserver", "MutationObserver"]) {
     const NativeObserver = window[name];
@@ -115,18 +107,16 @@ function moduleHarness() {
     };
   }
   window.handCardsClient = createHandCardsClient({ getLaya: () => laya, isEnabled: () => testFeatureEnabled.value });
-  window.handCardsHost = {
-    getControls: () => ({ exchange: document.getElementById("CDKNotificationSwitch"), debug: document.getElementById("localSkinDebugSwitch"), settings: document.getElementById("wallpaperContainer") || document.getElementById("blockEffectContainer") }),
-    findSwitchContainer, clearDuplicateIds, clearText: setLocalSkinLabel,
-    ensureFloatingLabel, getAnchor: getHandSortSwitchAnchor,
-  };
+  const pluginControls = document.createElement("div");
+  pluginControls.style.cssText = "position:absolute;top:0;left:0";
+  document.getElementById("createIframe")?.appendChild(pluginControls);
   window.recreateHandCards = () => {
     window.handCards?.dispose();
     window.handCards = createHandCardsModule({ window, document, client: handCardsClient, storage: localStorage,
+      handHost: { connect: () => () => {}, replay(api) { api.setMatchActive(true); } },
       log: (event, data) => sortLogs.push("[整理手牌] " + event + " " + JSON.stringify(data)) });
     handCards.start();
-    handCards.setMatchActive(true);
-    handCards.attachMainPanel(handCardsHost);
+    if (pluginControls.isConnected) handCards.mountControls(pluginControls);
   };
   window.panelView = {
     get panel() { return document.getElementById("xcHandSortPanel"); },
@@ -150,14 +140,6 @@ async function browserChecks() {
   const order = (container = hand) => container.cardUis.map((card) => card.id).join("");
   const byMode = (mode) => document.querySelector('[data-hand-sort-mode="' + mode + '"]');
   const oldControls = document.getElementById("exchangeRow").outerHTML + document.getElementById("debugRow").outerHTML;
-  const center = (node) => { const r = node.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
-  function checkAlignment(label) {
-    handCards.requestMainPanel();
-    const target = center(document.querySelector("#xcHandSortSwitchRow .slider"));
-    const exchange = center(document.querySelector("#exchangeRow .slider"));
-    const debug = center(document.querySelector("#debugRow .slider"));
-    check(Math.abs(target.x - debug.x) < 1 && Math.abs(target.y - exchange.y) < 1, label + " " + JSON.stringify({target, exchange, debug}));
-  }
   try {
     const panel = handCards.mount();
     check(panel.parentElement === document.body, "panel mounts independently in body");
@@ -165,14 +147,18 @@ async function browserChecks() {
     check(panel.style.display === "none" && panelView.timer === null, "panel initially waits for its settings switch");
     check(panel.querySelectorAll("button").length === 5 && panel.querySelectorAll('input[type="checkbox"]').length === 4 && !panel.textContent.includes("手牌"), "three sorting buttons, two selection buttons and four suits replace the count");
     check(!document.getElementById("xcHandSortLauncher"), "standalone launcher is removed");
-    check(handCards.requestMainPanel(), "settings switch is installed");
-    const toggle = document.getElementById("handSortPanelSwitch");
-    check(!toggle.checked && toggle.closest("#createIframe") && toggle.nextElementSibling.className === "slider", "new switch uses the existing settings markup");
-    checkAlignment("new switch shares exchange row and debug column");
-    handCards.requestMainPanel();
-    check(document.querySelectorAll("#handSortPanelSwitch").length === 1 && document.querySelectorAll("#handSortPanelLabel").length === 1, "reinstall does not duplicate switch or caption");
+    const padding = getComputedStyle(panelView.body);
+    check(["paddingLeft","paddingTop","paddingRight","paddingBottom"].every(key=>padding[key]==="5px") && padding.gap==="8px",
+      "floating panel uses 5px padding on all sides without shrinking the 8px action gap");
+    check(!document.querySelector("#handSortPanelSwitch,#xcHandSortSwitchRow,#xcHandSortSettingsButton,#handSortPanelLabel"),
+      "no legacy hand switch, caption or gear is added to all features");
+    const gear = document.getElementById("xcHandSortPluginSettingsButton");
+    gear.click();
+    const toggle = document.getElementById("xcHandSortVisibleToggle");
+    check(!toggle.checked && toggle.labels[0].textContent==="显示整理手牌浮层", "initially hidden panel can be enabled from plugin settings");
     toggle.click();
     check(toggle.checked && panel.style.display === "block", "settings switch opens the compact panel");
+    handCards.closeSettings();
     handCards.setMatchActive(false);
     check(panel.style.display === "none" && toggle.checked && handCards.isVisible(), "match end hides panel and preserves enabled preference");
     handCards.setVisible(true);
@@ -200,24 +186,14 @@ async function browserChecks() {
       range.selectNodeContents(input.parentElement.lastChild);
       return input.parentElement.getBoundingClientRect().right - range.getBoundingClientRect().right < 6.6;
     }), "suit labels hug the text without stretched trailing blank space");
-    const gear = document.getElementById("xcHandSortSettingsButton");
-    check(gear && gear.getAttribute("aria-haspopup") === "dialog", "main panel exposes a dedicated settings gear");
-    const nativeCaption = document.querySelector("#wallpaperContainer .explanation");
-    const blockCaption = document.querySelector("#blockEffectContainer .explanation");
-    const pseudoProperties = ["content", "fontSize", "right", "top", "transform", "opacity"];
-    check(gear.matches(".expandable-switch .explanation") && gear.textContent === "整理手牌" &&
-      pseudoProperties.every(key => getComputedStyle(gear, "::after")[key] === getComputedStyle(nativeCaption, "::after")[key] && getComputedStyle(gear, "::after")[key] === getComputedStyle(blockCaption, "::after")[key]), "hand settings reuse the same native gear pseudo-element as wallpaper and block settings");
-    function checkNativeCaption(label) {
-      const own = gear.getBoundingClientRect(), ref = nativeCaption.getBoundingClientRect();
-      const ownAnchor = getHandSortSwitchAnchor(toggle).getBoundingClientRect();
-      const refAnchor = getHandSortSwitchAnchor(document.getElementById("skinPaperSwitch")).getBoundingClientRect();
-      check(Math.abs(own.width - ref.width) < 1 && Math.abs(own.left - ownAnchor.left - (ref.left - refAnchor.left)) < 1 &&
-        Math.abs(own.top - ownAnchor.top - (ref.top - refAnchor.top)) < 1 && getComputedStyle(gear).font === getComputedStyle(nativeCaption).font, label);
-    }
-    checkNativeCaption("caption width, typography and switch-relative placement match the native settings entry");
+    check(gear.getAttribute("aria-haspopup")==="dialog", "plugin settings remain available while floating gear is off");
     gear.click();
     const settingsDialog = document.getElementById("xcHandSortSettingsDialog");
-    check(settingsDialog.querySelectorAll('input[type="checkbox"]').length === 5 && !settingsDialog.textContent.includes("顶部卡牌"), "hand settings contain three sort visibility switches, suit selection and automatic checkbox reset");
+    check(settingsDialog.querySelectorAll('input[type="checkbox"]').length === 7 && !settingsDialog.textContent.includes("顶部卡牌"), "hand settings contain seven independent switches");
+    const floatingToggle = document.getElementById("xcHandFloatingSettingsToggle");
+    const floatingGear = () => document.getElementById("xcHandSortFloatingSettingsButton");
+    check(!floatingToggle.checked && !floatingGear() && !handCards.getOptions().floatingSettingsButton &&
+      floatingToggle.labels[0].textContent === "打开浮层设置按钮", "floating gear defaults off for old preferences");
     const suitToggle = document.getElementById("xcHandSuitSelectionToggle");
     const autoClearToggle = document.getElementById("xcHandAutoClearSuitSelectionToggle");
     const suitRow = suitToggle.closest(".switch").parentElement;
@@ -241,31 +217,63 @@ async function browserChecks() {
     const horizontal = settingsDialog.querySelector('input[value="horizontal"]');
     const vertical = settingsDialog.querySelector('input[value="vertical"]');
     check(settingsDialog.open && toggle.checked && panel.style.display === "block", "gear opens configuration without toggling the floating panel");
-    const switchAnchor = getHandSortSwitchAnchor(toggle).getBoundingClientRect();
+    const switchAnchor = gear.getBoundingClientRect();
     const dialogRect = settingsDialog.getBoundingClientRect();
-    check(Math.abs(dialogRect.left - switchAnchor.left) < 1 && Math.abs(dialogRect.top - switchAnchor.bottom - 8) < 1, "settings dialog opens beside its switch under the native dialog CSS");
+    check(Math.abs(dialogRect.left - switchAnchor.left) < 1 && Math.abs(dialogRect.top - switchAnchor.bottom - 8) < 1, "settings dialog opens beside the plugin button under the native dialog CSS");
     const settingsRoot = document.getElementById("createIframe");
     settingsRoot.style.transform = "scale(0.75)";
-    handCards.requestMainPanel();
-    checkNativeCaption("settings caption keeps native alignment when the main panel is scaled");
-    let anchored = getHandSortSwitchAnchor(toggle).getBoundingClientRect(), positioned = settingsDialog.getBoundingClientRect();
+    window.dispatchEvent(new Event("resize"));
+    let anchored = gear.getBoundingClientRect(), positioned = settingsDialog.getBoundingClientRect();
     check(Math.abs(positioned.left - anchored.left) < 1 && Math.abs(positioned.top - anchored.bottom - 8) < 1, "scaled main-panel coordinates anchor the unscaled dialog correctly");
     settingsRoot.style.transform = "";
     settingsRoot.style.left = innerWidth - 260 + "px";
     settingsRoot.style.top = innerHeight - 70 + "px";
-    handCards.requestMainPanel();
-    positioned = settingsDialog.getBoundingClientRect(); anchored = getHandSortSwitchAnchor(toggle).getBoundingClientRect();
-    check(positioned.left >= 8 && positioned.right <= innerWidth - 7 && positioned.top >= 8 && positioned.bottom <= anchored.top - 7, "dialog flips above the switch and stays inside the viewport near the bottom-right edge");
+    window.dispatchEvent(new Event("resize"));
+    positioned = settingsDialog.getBoundingClientRect(); anchored = gear.getBoundingClientRect();
+    check(positioned.left >= 8 && positioned.right <= innerWidth - 7 && positioned.top >= 8 && positioned.bottom <= anchored.top - 7, "dialog flips above the plugin button and stays inside the viewport near the bottom-right edge");
     settingsRoot.style.left = "55px"; settingsRoot.style.top = "70px";
     window.dispatchEvent(new Event("scroll"));
-    positioned = settingsDialog.getBoundingClientRect(); anchored = getHandSortSwitchAnchor(toggle).getBoundingClientRect();
+    positioned = settingsDialog.getBoundingClientRect(); anchored = gear.getBoundingClientRect();
     check(Math.abs(positioned.left - anchored.left) < 1 && Math.abs(positioned.top - anchored.bottom - 8) < 1, "open settings follow their anchor on scroll");
     settingsRoot.style.left = "25px"; settingsRoot.style.top = "30px";
     window.dispatchEvent(new Event("resize"));
-    handCards.requestMainPanel();
     check(settingsDialog.textContent.includes("·打开花色选中·") && settingsDialog.textContent.includes("切换面板UI样式") && suitToggle.checked && horizontal.checked && !vertical.checked, "settings show the requested switch and default horizontal radio group");
     gear.click();
     check(document.querySelectorAll("#xcHandSortSettingsDialog").length === 1, "reopening settings does not duplicate the dialog");
+    const gearAtEnd = verticalLayout => {
+      const rect = floatingGear().getBoundingClientRect(), bounds = panel.getBoundingClientRect();
+      const others = [...panel.querySelectorAll('[data-hand-sort-mode],[data-hand-select-action],label')]
+        .map(node=>node.getBoundingClientRect()).filter(box=>box.width);
+      return rect.width>20 && rect.height>20 && rect.right<=bounds.right && rect.bottom<=bounds.bottom &&
+        others.every(box=>verticalLayout ? rect.top>box.bottom : rect.left>box.right);
+    };
+    floatingToggle.click();
+    check(gearAtEnd(false) && floatingGear().querySelector("svg") &&
+      JSON.parse(localStorage.getItem("xcHandSortFloatingPanel")).floatingSettingsButton === true, "horizontal gear persists in its own right column");
+    handCards.closeSettings();
+    const icon = floatingGear(), position = panel.getBoundingClientRect();
+    icon.querySelector("path").dispatchEvent(new PointerEvent("pointerdown",{bubbles:true, button:0}));
+    icon.click();
+    check(settingsDialog.open && icon.getAttribute("aria-expanded")==="true" && toggle.checked && hand.layouts===0 &&
+      panel.getBoundingClientRect().left===position.left && document.querySelectorAll("#xcHandSortSettingsDialog").length===1,
+      "floating gear opens the same dialog without dragging, hiding or sorting");
+    vertical.click();
+    check(gearAtEnd(true), "vertical gear is below all suit and action rows");
+    handCards.setOptions({sortVisibility:{CardNumber:false,CardColor:false}});
+    check(gearAtEnd(true), "vertical gear stays below four suits when actions shrink");
+    horizontal.click();
+    check(gearAtEnd(false), "horizontal gear stays beyond the fourth suit when actions shrink");
+    suitToggle.click();
+    check(gearAtEnd(false), "basic single row puts gear to the right");
+    handCards.setOptions({sortVisibility:{CardFlower:false}});
+    check(gearAtEnd(false), "gear remains usable with all sort buttons hidden");
+    handCards.setOptions({suitSelection:true,sortVisibility:{CardFlower:true,CardNumber:true,CardColor:true}});
+    floatingToggle.click();
+    check(settingsDialog.open && !floatingGear() && !handCards.getOptions().floatingSettingsButton,
+      "turning off the gear immediately removes it without closing settings");
+    handCards.closeSettings();icon.click();
+    check(!settingsDialog.open, "detached gear cannot reopen settings");
+    gear.click();
     suitToggle.click();
     check([...panel.querySelectorAll("button")].filter(button => button.getBoundingClientRect().width > 0).map(button => button.textContent).join(",") === "按花色,按点数,按颜色" && panelView.suitInputs.every(input => input.getBoundingClientRect().width === 0), "disabling suit selection restores the three-button basic panel");
     vertical.parentElement.click();
@@ -289,12 +297,10 @@ async function browserChecks() {
     check(byMode("CardColor").style.display === "" && panel.querySelectorAll("button").length === 5, "restoring a hidden sort button returns all five actions");
     settingsDialog.querySelector(".dialog-close-btn").click();
     check(!settingsDialog.open && gear.getAttribute("aria-expanded") === "false", "settings close button closes the dialog and updates the entry state");
-    gear.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-    check(settingsDialog.open && gear.getAttribute("aria-expanded") === "true", "native-style settings caption supports keyboard activation");
+    gear.click();
+    check(settingsDialog.open && gear.getAttribute("aria-expanded") === "true", "plugin button reopens settings");
     handCards.closeSettings();
-    document.getElementById("handSortPanelLabel").click();
-    check(settingsDialog.open && toggle.checked, "clicking the main caption opens settings like the native settings captions");
-    handCards.closeSettings();
+
     check(!byMode("CardFlower").disabled, "own hand enables controls");
     byMode("CardFlower").click();
     check(order() === "bcda", "suit sorting is ascending and stable for ties");
@@ -332,12 +338,12 @@ async function browserChecks() {
     check(!state.hidden && state.timer !== null && state.panel === panel, "switch reopens the same panel with polling");
     const settings = document.getElementById("createIframe");
     settings.style.transform = "scale(0.75)";
-    checkAlignment("anchor alignment survives settings scale");
+    check(!document.getElementById("handSortPanelSwitch"), "scaling does not restore the old switch");
     settings.style.display = "none";
     check(panel.getBoundingClientRect().width > 0, "collapsed settings do not hide the independent sorting panel");
     settings.style.display = "block";
     settings.style.transform = "";
-    checkAlignment("anchor alignment recovers after settings expand");
+    check(!document.getElementById("handSortPanelSwitch"), "expanding does not restore the old switch");
 
     testFeatureEnabled.value = false;
     handCards.mount();
@@ -544,55 +550,52 @@ async function browserChecks() {
       "rebuilt panel restores feature, orientation and automatic reset preferences");
     handCards.setOptions({ suitSelection: true });
     check(panelView.orientation === "vertical", "enabling the feature preserves the chosen orientation");
-    handCards.setOptions({ sortVisibility: { CardNumber: false } });
+    handCards.setOptions({ sortVisibility: { CardNumber: false }, floatingSettingsButton:true });
+    const oldFloatingGear = floatingGear();
     recreateHandCards();
     handCards.mount();
+    oldFloatingGear.click();
+    check(floatingGear() && floatingGear()!==oldFloatingGear && !document.getElementById("xcHandSortSettingsDialog"),
+      "rebuilding restores the floating gear and invalidates the old handler");
+    floatingGear().click();
+    check(document.getElementById("xcHandFloatingSettingsToggle").checked, "settings reflect saved floating gear visibility");
+    handCards.closeSettings();
     check(byMode("CardNumber").style.display === "none" && handCards.getOptions().sortVisibility.CardNumber === false &&
       handCards.getOptions().sortVisibility.CardFlower === true,
       "rebuilt panel restores hidden sort button preference without affecting other modes");
     handCards.setOptions({ sortVisibility: { CardNumber: true } });
-    recreateHandCards();
     localStorage.setItem("xcHandSortFloatingPanel", "malformed-json");
+    recreateHandCards();
     handCards.mount();
     check(!!panelView.panel.isConnected && panelView.hidden, "invalid preferences default to a hidden panel");
     check(panelView.suitSelection && panelView.orientation === "horizontal" && !handCards.getOptions().autoClearSuitSelection,
       "missing or invalid options retain enhanced horizontal defaults with automatic reset off");
     handCards.setVisible(true);
-    check(toggle.checked, "core visibility bridge synchronizes the settings switch");
-    document.getElementById("xcHandSortSwitchRow").remove();
-    handCards.requestMainPanel();
-    check(document.querySelectorAll("#handSortPanelSwitch").length === 1 && document.querySelectorAll("#handSortPanelLabel").length === 1, "detached settings switch is rebuilt without duplicates");
-    check(document.querySelectorAll("#xcHandSortSettingsButton").length === 1, "settings gear is rebuilt without duplicates");
-    // Exercise complete ownership, including canceled callbacks retained by the browser/test.
     handCards.openSettings();
+    check(document.getElementById("xcHandSortVisibleToggle").checked, "core visibility bridge synchronizes the settings switch");
+    handCards.setOptions({suitSelection:false,sortVisibility:{CardFlower:false,CardColor:false,CardNumber:false}});
+    check(state.buttons.every(b=>b.style.display==="none") && state.panel.isConnected, "all sort buttons can be hidden in basic mode");
+    handCards.setOptions({suitSelection:true,sortVisibility:{CardFlower:true,CardColor:true,CardNumber:true}});
+    check(!document.getElementById("handSortPanelSwitch"), "plugin rebuild omits the old settings switch");
     const staleSettingsToggle = document.getElementById("xcHandSuitSelectionToggle");
-    const staleCaption = document.getElementById("handSortPanelLabel");
+    const staleCaption = document.getElementById("xcHandSortPluginSettingsButton");
     const storedBeforeDispose = localStorage.getItem("xcHandSortFloatingPanel");
     window.dispatchEvent(new Event("resize"));
-    const staleFrame = frameHistory.at(-1);
-    const controls = document.getElementById("nativeControls"), controlsParent = controls.parentElement;
-    controls.remove();
-    handCards.requestMainPanel();
-    const staleRetry = timeoutHistory.at(-1);
-    const pendingCount = activeTimeouts.size;
-    handCards.requestMainPanel();
-    handCards.requestMainPanel();
-    check(staleRetry.delay === 250 && activeTimeouts.size === pendingCount, "missing main controls use one owned installation retry");
+    check(activeObservers.size === 0 && activeTimeouts.size === 0, "removed switch schedules no observers or retries");
     handCards.dispose();
-    check(!document.getElementById("xcHandSortPanel") && !document.getElementById("xcHandSortSettingsDialog") && !document.getElementById("xcHandSortSwitchRow") && !document.getElementById("xcHandSortSettingsButton"), "dispose removes floating panel, dialog and main controls together");
+    check(!document.getElementById("xcHandSortPanel") && !document.getElementById("xcHandSortSettingsDialog") && !document.getElementById("xcHandSortSwitchRow") && !document.getElementById("xcHandSortPluginSettingsButton"), "dispose removes floating panel, dialog and plugin controls together");
     check(activeIntervals.size === 0 && activeTimeouts.size === 0 && activeObservers.size === 0, "dispose releases polling, bootstrap/retry timers and all observers");
     check(localStorage.getItem("xcHandSortFloatingPanel") === storedBeforeDispose, "dispose preserves persisted preferences");
     const queriedOptions = handCards.getOptions();
     queriedOptions.orientation = "modified outside";
     check(!handCards.isVisible() && handCards.getOptions().orientation !== "modified outside" && !document.getElementById("xcHandSortPanel"), "read-only queries neither recreate UI nor expose mutable state");
     check(!handCards.setVisible(true) && !handCards.setOptions({ orientation: "vertical" }) && !handCards.mount() && !handCards.openSettings() && !handCards.requestMainPanel(), "disposed entry points do not silently restart the module");
-    staleRetry.callback(); staleFrame(); staleSettingsToggle.click(); staleCaption.click();
-    check(!document.getElementById("xcHandSortPanel") && activeTimeouts.size === 0 && localStorage.getItem("xcHandSortFloatingPanel") === storedBeforeDispose, "old retry, animation and detached DOM callbacks stay inert after disposal");
-    controlsParent.appendChild(controls);
+    staleSettingsToggle.click(); staleCaption.click();
+    check(!document.getElementById("xcHandSortPanel") && activeTimeouts.size === 0 && localStorage.getItem("xcHandSortFloatingPanel") === storedBeforeDispose, "detached dialog and plugin button callbacks stay inert after disposal");
     handCards.start(); handCards.start(); handCards.mount();
     const restarted = document.getElementById("xcHandSortPanel");
-    staleRetry.callback(); staleFrame(); staleSettingsToggle.click(); staleCaption.click();
-    check(restarted && document.getElementById("xcHandSortPanel") === restarted && document.querySelectorAll("#xcHandSortSwitchRow").length === 1 && activeIntervals.size === 1 && activeObservers.size === 2, "explicit restart is idempotent and old callbacks cannot mutate the new mount");
+    staleSettingsToggle.click(); staleCaption.click();
+    check(restarted && document.getElementById("xcHandSortPanel") === restarted && !document.getElementById("xcHandSortSwitchRow") && activeIntervals.size === 1 && activeObservers.size === 0, "explicit restart is idempotent and old callbacks cannot mutate the new mount");
     check(!document.getElementById("xcHandSortSettingsDialog") && localStorage.getItem("xcHandSortFloatingPanel") === storedBeforeDispose, "detached settings and caption listeners cannot reopen or change a restarted module");
     handCards.dispose();
     Object.defineProperty(document, "readyState", { configurable: true, value: "loading" });
@@ -601,6 +604,29 @@ async function browserChecks() {
     delete document.readyState;
     check(!document.getElementById("xcHandSortPanel") && activeTimeouts.size === 0, "dispose also cancels a pending DOM-ready bootstrap");
     handCards.start(); handCards.mount();
+    const interrupted = makeSelectableHand();
+    laya.gamescene = { SelfSeatUi: { cardContainer: interrupted } };
+    configureSuits([1]);
+    interrupted.afterClick = () => handCards.setMatchActive(false);
+    check(!handCards.selectBySuit() && chosen(interrupted) === "1", "match end cancels the batch even while the old selector is still present");
+    handCards.setMatchActive(true);
+    const staleButton = state.selectionButtons[1], beforeStop = localStorage.getItem("xcHandSortFloatingPanel");
+    const disabledMidSelection = makeSelectableHand();
+    laya.gamescene = { SelfSeatUi: { cardContainer: disabledMidSelection } };
+    disabledMidSelection.afterClick = () => handCards.setEnabled(false);
+    handCards.openSettings();
+    check(!handCards.selectBySuit() && chosen(disabledMidSelection) === "1", "plugin disable cancels remaining native clicks");
+    handCards.start(); staleButton.click();
+    check(handCards.status()==="disabled" && !handCards.isEnabled() && !state.panel &&
+      !document.getElementById("xcHandSortSettingsDialog") && !document.getElementById("handSortPanelSwitch") &&
+      activeIntervals.size===0 && activeTimeouts.size===0 && activeObservers.size===0,
+      "disabled plugin releases every resource and repeat start stays disabled");
+    check(localStorage.getItem("xcHandSortFloatingPanel") === beforeStop && localStorage.getItem("xcHandCardsEnabled")==="false",
+      "plugin disable writes only the independent preference");
+    handCards.setEnabled(true); handCards.start(); staleButton.click();
+    check(handCards.status()==="running" && state.panel.style.display==="block" && activeIntervals.size===1 &&
+      activeObservers.size===0 && disabledMidSelection.operations.length===1,
+      "midmatch enable replays both inputs and stale controls remain inert");
     const disposedMidSelection = makeSelectableHand();
     laya.gamescene = { SelfSeatUi: { cardContainer: disposedMidSelection } };
     handCards.mount();
@@ -635,7 +661,8 @@ async function browserPositionChecks(check) {
   const at = (x, y) => near(rect().left, x) && near(rect().top, y);
   function mount() {
     feature?.dispose();
-    feature = createHandCardsModule({ window: view, document: doc, storage, client: handCardsClient });
+    feature = createHandCardsModule({ window: view, document: doc, storage, client: handCardsClient,
+      handHost: { connect: () => () => {}, replay: api => api.setMatchActive(true) } });
     feature.start(); feature.setMatchActive(true); feature.mount();
   }
   async function resize(width, height) {
@@ -740,12 +767,12 @@ const settingsFixture = '<style>' + nativeSettingsCss + '.switch{position:relati
   '<label id="debugRow" class="switch" style="position:absolute;left:150px;top:90px"><input id="localSkinDebugSwitch" type="checkbox"><span class="slider"></span><span class="status"></span></label>' +
   '<div id="wallpaperContainer" class="switch-container expandable-switch" style="position:absolute;left:0;top:145px;width:72px;font:14px/16px Arial;color:#f2de9c"><span class="explanation">壁纸设置</span><label class="switch"><input id="skinPaperSwitch" type="checkbox"><span class="slider"></span></label></div>' +
   '<div id="blockEffectContainer" class="switch-container expandable-switch" style="position:absolute;left:90px;top:145px;width:72px;font:14px/16px Arial;color:#f2de9c"><span class="explanation">屏蔽设置</span><label class="switch"><input id="effectBlockSwitch" type="checkbox"><span class="slider"></span></label></div></div></div>';
-const html = '<!doctype html><meta charset="utf-8">' + settingsFixture + '<pre id="result">PENDING</pre><script>(' + browserFixture + ')();</script><script>' + panelSource + '</script><script>' + helpersSource + '(' + moduleHarness + ')();</script><script>' + browserPositionChecks + ';window.addEventListener("load", ' + browserChecks + ');</script>';
+const html = '<!doctype html><meta charset="utf-8">' + settingsFixture + '<pre id="result">PENDING</pre><script>(' + browserFixture + ')();</script><script>' + panelSource + '</script><script>' + '(' + moduleHarness + ')();</script><script>' + browserPositionChecks + ';window.addEventListener("load", ' + browserChecks + ');</script>';
 const previewArgument = process.argv.find(arg => arg.startsWith("--preview="));
 const preview = process.argv.includes("--preview") || !!previewArgument;
 const previewMode = previewArgument?.split("=")[1] || "horizontal";
 const previewOptions = { suitSelection: previewMode !== "basic", orientation: previewMode === "vertical" ? "vertical" : "horizontal" };
-const previewHtml = '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#171922}</style>' + (previewMode === "settings" ? settingsFixture : '') + '<script>(' + browserFixture + ')();laya.gamescene={SelfSeatUi:{cardContainer:makeSelectableHand()}};localStorage.setItem("xcHandSortFloatingPanel",JSON.stringify({left:24,top:24,visible:true}));</script><script>' + panelSource + '</script><script>' + helpersSource + '(' + moduleHarness + ')();</script><script>window.addEventListener("load",()=>{handCards.mount();handCards.setVisible(true);handCards.setOptions(' + JSON.stringify(previewOptions) + ');' + (previewMode === "settings" ? 'handCards.openSettings();' : previewMode === "basic" ? '' : 'panelView.suitInputs.find(x=>x.value==="1").click();panelView.selectionButtons[1].click();') + '});</script>';
+const previewHtml = '<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#171922}</style>' + (previewMode === "settings" ? settingsFixture : '') + '<script>(' + browserFixture + ')();laya.gamescene={SelfSeatUi:{cardContainer:makeSelectableHand()}};localStorage.setItem("xcHandSortFloatingPanel",JSON.stringify({left:24,top:24,visible:true}));</script><script>' + panelSource + '</script><script>' + '(' + moduleHarness + ')();</script><script>window.addEventListener("load",()=>{handCards.mount();handCards.setVisible(true);handCards.setOptions(' + JSON.stringify(previewOptions) + ');' + (previewMode === "settings" ? 'handCards.openSettings();' : previewMode === "basic" ? '' : 'panelView.suitInputs.find(x=>x.value==="1").click();panelView.selectionButtons[1].click();') + '});</script>';
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "xc-hand-sort-test-"));
 const screenshotPath = path.join(profile, "hand-sort-panel-" + previewMode + ".png");

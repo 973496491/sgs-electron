@@ -155,7 +155,7 @@ check("actual core and second-IIFE host wiring share the same instance", () => {
       assert.equal(force, false); h.logs.push(text);
     },
     ...h.host, getHandSortSwitchAnchor: h.host.getAnchor,
-    _0x41a3d0: () => "", handCards: { start() {}, mount() {}, dispose() {} },
+    _0x41a3d0: () => "", handCards: { setMatchActive(value) { assert.equal(value, false); } },
     cardThemeFeature: { dispose() {} },
     cardEffectsFeature: { dispose() {} }, cardThemeClient: { dispose() {} },
     systemContextCompatibility: { stop() {} }, gameClientInitialization: { dispose() {} },
@@ -188,7 +188,7 @@ check("actual core and second-IIFE host wiring share the same instance", () => {
   assert.equal(h.window.__xcInstallTopMarqueeButton(), false);
   assert.equal(h.window.__xcSetTopMarqueeBlocked(false), false);
   assert.equal(h.window.__xcIsTopMarqueeBlocked(), true);
-  vm.runInContext(slice("    handCards.start();\n    handCards.mount();", "    installSkinEffectBlocker();"), context);
+  vm.runInContext(slice("    builtinPlugins.start();\n    builtinPlugins.mount(", "    installSkinEffectBlocker();"), context);
   assert.notEqual(h.layer.ShowMarquee, h.nativeShow);
   assert.equal(h.jobs.size, 1);
   h.window.__xcCleanupTopMarqueeButton();

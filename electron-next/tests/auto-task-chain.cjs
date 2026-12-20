@@ -106,12 +106,17 @@ function fixture() {
   }
   vm.createContext(context);
   vm.runInContext('laya.caller = ({' + slice('    caller: (() => {', '    class(n, t, e) {') + '}).caller;', context);
-  context.window.localStorage = context.localStorage;
+  Object.assign(context.window, {localStorage:context.localStorage,setTimeout:context.setTimeout,clearTimeout:context.clearTimeout,
+    setInterval,clearInterval,requestAnimationFrame(){},cancelAnimationFrame(){},getComputedStyle(){}});
+  context.document.readyState = 'loading';
+  context.document.addEventListener = context.window.addEventListener;
+  context.document.removeEventListener = context.window.removeEventListener;
   context.createSelectionRatingsClient=()=>({});
   context.createSelectionRatings=()=>({start(){},dispose(){},status:()=>'disabled',setEnabled(){},isEnabled:()=>false});
   // Exercise the assembled plugin's controls with a minimal DOM. Browser tests cover the host container.
   vm.runInContext(slice('  // BEGIN GENERATED MODULE: external-plugins','  // BEGIN GENERATED MODULE: peixiu-client')
     .replace('owner = bound = api;', 'owner = bound = api; globalThis.activeClaims = api;') +
+    slice('  // BEGIN GENERATED MODULE: hand-cards-client','  function _0x14cdaf(n) {') +
     '\nglobalThis.api = {...autoTasks,dispose(){builtinPlugins.dispose();autoTasks.dispose();}};',context);
   vm.runInContext('Object.assign(laya, {' + slice('    task(enabled, source = "TASK_VIP") {', '  };\n  // 统一领取') + '});',context);
   vm.runInContext(slice('  const _0x408e48 = {', '  function _0x1804b1()') + '\nglobalThis.initButtons = initAllButtons;', context);
@@ -258,7 +263,7 @@ function gameLifecycle(f) {
   const noop = () => {};
   Object.assign(f.context, {
     shaCountDisplay: { start: noop, stop: noop }, selfGeneralNameVertical: { request: noop, reset: noop },
-    handCards: { setMatchActive: noop }, xinYouCardTags: { reset: noop },
+    xinYouCardTags: { reset: noop },
     cardEffectsFeature: null, shiXiTags: { resetForStart: noop, stop: noop, start: noop }, peiXiuAssist: {resume:noop},
     aliveCountrySummary: { stop: noop, start: noop }, UI: {}, room: { size: 8, reset: noop },
     closeAutoShouQiDialog: noop, clearAdvancedFeatureTrial: noop, getSeatUIs: noop,

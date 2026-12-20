@@ -165,12 +165,17 @@ async function checks() {
   check('缩放后可使用地图两侧分栏，引线仍对应原生格中心',()=>{assert(document.querySelectorAll('#xcPeiXiuCityCallouts .xc-peixiu-city-rail').length===2);assertCalloutLayout();});
   bg.boardEffectRoot.scale(1.3,.75);bg.pos(0,110);window.dispatchEvent(new Event('resize'));
   check('窄横向空间改到地图上方或下方，不盖住地图',()=>{assert(document.querySelector('#xcPeiXiuCityCallouts .xc-peixiu-city-rail').dataset.side.match(/above|below/));assertCalloutLayout();});
-  const normalRewards=tables.rewards;tables.rewards=fixture.rewards.map(row=>({...row,desc:row.desc.repeat(18)}));window.dispatchEvent(new Event('xc-peixiu-config-ready'));
+  // Config-ready schedules the real resume job for the next timer turn.
+  async function notifyConfigReady() {
+    window.dispatchEvent(new Event('xc-peixiu-config-ready'));
+    await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  const normalRewards=tables.rewards;tables.rewards=fixture.rewards.map(row=>({...row,desc:row.desc.repeat(18)}));await notifyConfigReady();
   check('长说明在地图外滚动读取，不挤回地图上',()=>{assert(callouts().every(n=>n.textContent.length>200));assert(Array.from(document.querySelectorAll('#xcPeiXiuCityCallouts .xc-peixiu-city-rail')).some(n=>n.scrollHeight>n.clientHeight+1&&getComputedStyle(n).pointerEvents==='auto'));assertCalloutLayout();});
   const staleRail=document.querySelector('#xcPeiXiuCityCallouts .xc-peixiu-city-rail');staleRail.scrollTop=100;staleRail.dispatchEvent(new Event('scroll'));
-  tables.rewards=[];window.dispatchEvent(new Event('xc-peixiu-config-ready'));
+  tables.rewards=[];await notifyConfigReady();
   check('常驻配置缺失显示未加载，不借用旧城市效果',()=>assert(callouts().every(n=>n.textContent.includes('未加载'))));
-  tables.rewards=normalRewards;bg.boardEffectRoot.scale(.75,.75);bg.pos(80,90);window.dispatchEvent(new Event('xc-peixiu-config-ready'));
+  tables.rewards=normalRewards;bg.boardEffectRoot.scale(.75,.75);bg.pos(80,90);await notifyConfigReady();
   feature.setOption('cities',false);
   check('城市总项关闭清除常驻与引线，保留常驻偏好',()=>assert(!document.getElementById('xcPeiXiuCityCallouts')&&feature.getOptions().cityPinned));feature.setOption('cities',true);
   feature.setOption('enabled',false);staleRail.dispatchEvent(new Event('scroll'));
@@ -218,9 +223,9 @@ async function checks() {
   check('原生配置缺失可读当前官方表后备',()=>assert(route()));
   bg.mapState.mapConfig=original;
   bg.mapState.mapConfig=null;tables.cells=[];feature.refresh();check('配置未就绪不展示旧路线',assertNoDisplay);tables.cells=fixture.maps;bg.mapState.mapConfig=original;feature.refresh();
-  tables.rewards=[];window.dispatchEvent(new Event('xc-peixiu-config-ready'));hover(22);
+  tables.rewards=[];await notifyConfigReady();hover(22);
   check('晚到或缺失奖励可审计且不借旧说明',()=>assert(document.getElementById('xcPeiXiuCityTip').textContent.includes('未加载')&&logs.some(m=>m.includes('数据缺失'))));
-  tables.rewards=fixture.rewards;window.dispatchEvent(new Event('xc-peixiu-config-ready'));hover(22);
+  tables.rewards=fixture.rewards;await notifyConfigReady();hover(22);
   check('官方配置晚到立即更新',()=>assert(!document.getElementById('xcPeiXiuCityTip').textContent.includes('未加载')));
   let nativeClicks=0;const canvas=document.querySelector('canvas'),click=()=>nativeClicks++;canvas.addEventListener('click',click);canvas.dispatchEvent(new MouseEvent('click',{bubbles:true}));canvas.removeEventListener('click',click);
   check('提示不拦截原生canvas点击',()=>assert(nativeClicks===1&&getComputedStyle(document.getElementById('xcPeiXiuCityTip')).pointerEvents==='none'));
@@ -242,7 +247,7 @@ async function checks() {
   check('移出场景清理并释放旧引用',assertNoDisplay);
   scene.addChild(bg);feature.attach(bg);feature.setOption('enabled',true);bg.Destroy();
   check('原生Destroy释放所有显示',assertNoDisplay);
-  feature.dispose();feature.start();
+  feature.dispose();feature.start();await wait();
   check('重启恢复独立持久偏好',()=>assert(feature.getOptions().enabled&&feature.getOptions().fullRoute&&document.getElementById('xcPeiXiuToggle').checked));
   feature.dispose();
   // Reviewable remaining route after Ningzhou's first completed move, with no old 6→16 line.
@@ -272,7 +277,7 @@ constructor(){super();this.name='PeiXiuMapBackground';this.resName='peixiuSpBg';
 ${native}
 renderMapState(){return 77;}syncPresentationVisibility(){}updateMoveAnimation(){}canPlayMoveAnimation(){return false;}canRenderSmallMap(){return true;}ShowOnScene(){this.visible=true;}HideOnScene(){this.visible=false;}Destroy(){this.destroy(true);}}
 ${modules}\n${layout}\n(${checks.toString()})().catch(e=>document.getElementById('result').textContent=JSON.stringify({error:e.stack}));`;
-const file=path.join(dir,'test.html');fs.writeFileSync(file,'<!doctype html><meta charset="utf-8"><style>body{margin:0}.setting{position:fixed;right:10px;bottom:10px;z-index:999;color:white}.xc-settings-gear svg{width:18px;height:18px}</style><div class="setting panel-content"><div><input id="handSortPanelSwitch"></div></div><pre id="result" style="display:none">PENDING</pre>'+scripts+'<script>'+harness+'</script>');
+const file=path.join(dir,'test.html');fs.writeFileSync(file,'<!doctype html><meta charset="utf-8"><style>body{margin:0}.setting{position:fixed;right:10px;bottom:10px;z-index:999;color:white}.xc-settings-gear svg{width:18px;height:18px}</style><div class="setting panel-content"><div id="xcSettingsGeneral"></div></div><pre id="result" style="display:none">PENDING</pre>'+scripts+'<script>'+harness+'</script>');
 const browser=['C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(fs.existsSync);assert(browser);
 const output=execFileSync(browser,['--headless','--disable-gpu','--no-sandbox','--no-first-run','--disable-background-networking','--virtual-time-budget=2000','--window-size=1100,850','--user-data-dir='+path.join(dir,'profile'),'--screenshot='+path.join(dir,'preview.png'),'--dump-dom','file:///'+file.replace(/\\/g,'/')],{encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:8e6,stdio:['ignore','pipe','pipe']});
 fs.writeFileSync(path.join(dir,'dom.html'),output);process.stdout.write('Artifacts: '+dir+'\n');

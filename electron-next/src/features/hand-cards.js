@@ -1,13 +1,14 @@
 // Hand-card feature: UI, preferences and owned lifecycle. No userscript globals.
-module.exports = function createHandCardsModule({ window, document, storage, client, log = () => {} }) {
-  const setTimeout = window.setTimeout.bind(window), clearTimeout = window.clearTimeout.bind(window);
+module.exports = function createHandCardsModule({ window, document, storage, client, handHost,
+  onStateChange = () => {}, log = () => {} }) {
+  const enabledKey = "xcHandCardsEnabled";
+  let enabled = true, disconnect = null;
+  try { enabled = storage.getItem(enabledKey) !== "false"; } catch {}
   const setInterval = window.setInterval.bind(window), clearInterval = window.clearInterval.bind(window);
-  const requestAnimationFrame = window.requestAnimationFrame.bind(window), cancelAnimationFrame = window.cancelAnimationFrame.bind(window);
-  const getComputedStyle = window.getComputedStyle.bind(window);
-  const { ResizeObserver, MutationObserver, CustomEvent } = window;
-  const HAND_SORT_SWITCH_ID = "handSortPanelSwitch", HAND_SORT_LABEL_ID = "handSortPanelLabel";
-  let active = false, matchActive = false, generation = 0, mainHost = null, handSortSwitchLayout = null;
-  let bootTimer = null, retryTimer = null, retryAttempts = 0, readyListener = null;
+  const { CustomEvent } = window;
+  let active = false, matchActive = false, generation = 0, matchGeneration = 0;
+  let pluginButton = null;
+  let readyListener = null;
   function scope() {
     let closed = false;
     const listeners = [];
@@ -22,7 +23,7 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
   }
   function getHandSortContainer() { return client.getContainer(); }
   function getHandSuitSelectionContext() { return client.getSelectionContext(); }
-  function reorderCard(mode) { return active && client.sort(mode); }
+  function reorderCard(mode) { return active && client.isEnabled() && client.sort(mode); }
   function getHandSortViewport() {
     // 与 fixed 百分比的包含块一致，排除滚动条，避免像素/比例换算时漂移。
     const viewport = document.compatMode === "BackCompat" ? document.body : document.documentElement;
@@ -45,6 +46,7 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
         hidden: saved.visible !== true,
         suitSelection: saved.suitSelection !== false,
         autoClearSuitSelection: saved.autoClearSuitSelection === true,
+        floatingSettingsButton: saved.floatingSettingsButton === true,
         orientation: saved.orientation === "vertical" ? "vertical" : "horizontal",
         sortVisibility,
         timer: null, cleanup: null, suits: [], selecting: false,
@@ -73,11 +75,11 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
       });
       return false;
     }
-    const suits = new Set(state.suits), token = generation;
+    const suits = new Set(state.suits), token = generation, match = matchGeneration;
     const cards = entry.container.cardUis.filter(isHandSuitCard).map(ui => ({ ui, card: ui.Card }));
     const matches = card => inverse !== suits.has(card.FlowerOnSeat);
     const stillCurrent = () => {
-      if (!active || token !== generation) return false;
+      if (!active || token !== generation || match !== matchGeneration) return false;
       const current = getHandSuitSelectionContext();
       return current && current.scene === entry.scene && current.container === entry.container &&
         current.context === entry.context && current.selector === entry.selector;
@@ -136,6 +138,7 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
         visible: !state.hidden,
         suitSelection: state.suitSelection, orientation: state.orientation,
         autoClearSuitSelection: state.autoClearSuitSelection,
+        floatingSettingsButton: state.floatingSettingsButton,
         sortVisibility: { ...state.sortVisibility },
       }));
     } catch (error) {
@@ -183,6 +186,14 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
       // 基础与增强模式统一 54px 下限，可见按钮与四花色列保持等宽对齐。
       button.style.minWidth = "54px";
     });
+    // 独立于排序及选牌动作。基础模式始终是单行，只有增强竖排在底部加一行。
+    const gear = state.floatingGear;
+    if (state.floatingSettingsButton) {
+      if (!gear.parentNode) state.body.appendChild(gear);
+      gear.style.gridColumn = vertical ? "1 / -1" : String(actions.length ? columns + 1 : 1);
+      gear.style.gridRow = vertical ? String(Math.max(HAND_SELECT_SUITS.length, actions.length) + 1)
+        : extended ? "1 / span 2" : "1";
+    } else gear.remove();
     positionHandSortPanel();
   }
   function cleanupSettings() {
@@ -196,8 +207,10 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
   function syncHandSortSettings() {
     const settings = handSortSettingsState, state = handSortPanelState;
     if (!settings?.dialog.isConnected || !state) return;
+    settings.visibleToggle.checked = !state.hidden;
     settings.toggle.checked = state.suitSelection;
     settings.autoClearToggle.checked = state.autoClearSuitSelection;
+    settings.floatingToggle.checked = state.floatingSettingsButton;
     settings.sortToggles.forEach(toggle => {
       toggle.checked = state.sortVisibility[toggle.dataset.handSortVisibility] !== false;
     });
@@ -207,6 +220,7 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
     ensureState();
     return { suitSelection: handSortPanelState?.suitSelection !== false,
       autoClearSuitSelection: handSortPanelState?.autoClearSuitSelection === true,
+      floatingSettingsButton: handSortPanelState.floatingSettingsButton,
       orientation: handSortPanelState?.orientation || "horizontal",
       sortVisibility: { ...handSortPanelState.sortVisibility } };
   };
@@ -215,6 +229,7 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
     const state = handSortPanelState;
     if (typeof options?.suitSelection === "boolean") state.suitSelection = options.suitSelection;
     if (typeof options?.autoClearSuitSelection === "boolean") state.autoClearSuitSelection = options.autoClearSuitSelection;
+    if (typeof options?.floatingSettingsButton === "boolean") state.floatingSettingsButton = options.floatingSettingsButton;
     if (options?.orientation === "horizontal" || options?.orientation === "vertical")
       state.orientation = options.orientation;
     if (options?.sortVisibility && typeof options.sortVisibility === "object") {
@@ -230,19 +245,52 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
       autoClearSuitSelection: state.autoClearSuitSelection, sortVisibility: { ...state.sortVisibility } });
     return true;
   };
+  function syncSettingsButtons() {
+    const open = !!handSortSettingsState?.dialog.open;
+    for (const button of [pluginButton, handSortPanelState?.floatingGear])
+      button?.setAttribute("aria-expanded", String(open));
+    if (!open && handSortSettingsState) handSortSettingsState.anchor = null;
+  }
+  function configureSettingsButton(button) {
+    button.type = "button";
+    button.setAttribute("aria-label", "打开整理手牌设置");
+    button.setAttribute("aria-haspopup", "dialog");
+    button.setAttribute("aria-controls", "xcHandSortSettingsDialog");
+    button.setAttribute("aria-expanded", String(!!handSortSettingsState?.dialog.open));
+  }
+  function removePluginButton(button) {
+    if (!button || pluginButton !== button) return;
+    if (handSortSettingsState?.anchor === button) closeSettings();
+    button.onclick = null;
+    button.remove();
+    pluginButton = null;
+  }
+  function mountControls(container) {
+    removePluginButton(pluginButton);
+    const button = document.createElement("button");
+    configureSettingsButton(button);
+    button.id = "xcHandSortPluginSettingsButton";
+    button.textContent = "打开设置";
+    button.onclick = event => {
+      event.stopPropagation();
+      if (pluginButton === button && button.isConnected) openSettings(button);
+    };
+    pluginButton = button;
+    container.appendChild(button);
+    return () => removePluginButton(button);
+  }
   function closeSettings() {
     const dialog = handSortSettingsState?.dialog;
     if (!dialog) return;
     if (typeof dialog.close === "function") dialog.close();
     else { dialog.removeAttribute("open"); dialog.style.display = "none"; }
-    handSortSwitchLayout?.gear.setAttribute("aria-expanded", "false");
+    syncSettingsButtons();
   };
   function positionHandSortSettings() {
     const dialog = handSortSettingsState?.dialog;
     if (!active || !dialog?.open) return;
-    let anchor = handSortSwitchLayout?.input.isConnected
-      ? mainHost.getAnchor(handSortSwitchLayout.input) : null;
-    let rect = anchor?.getBoundingClientRect();
+    const trigger = handSortSettingsState.anchor;
+    let rect = trigger?.isConnected ? trigger.getBoundingClientRect() : null;
     if (!rect?.width || !rect.height) rect = handSortPanelState?.panel?.getBoundingClientRect();
     const width = dialog.offsetWidth, height = dialog.offsetHeight, gap = 8;
     const maxLeft = Math.max(gap, window.innerWidth - width - gap);
@@ -256,7 +304,7 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
     dialog.style.left = Math.max(gap, Math.min(left, maxLeft)) + "px";
     dialog.style.top = Math.max(gap, Math.min(top, maxTop)) + "px";
   }
-  function openSettings() {
+  function openSettings(anchor = null) {
     if (!ensureHandSortFloatingPanel()) return null;
     if (!handSortSettingsState?.dialog.isConnected) {
       cleanupSettings();
@@ -305,6 +353,10 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
         row.append(caption, toggleLabel);
         return { row, input };
       };
+      const visibility = makeSwitchRow("显示整理手牌浮层", "xcHandSortVisibleToggle");
+      const visibleToggle = visibility.input;
+      content.appendChild(visibility.row);
+      settingsScope.listen(visibleToggle, "change", () => setVisible(visibleToggle.checked));
       const sortToggles = HAND_SORT_BUTTONS.map(([text, mode]) => {
         const control = makeSwitchRow("显示" + text, "xcHandSort" + mode + "VisibilityToggle");
         control.input.dataset.handSortVisibility = mode;
@@ -322,6 +374,10 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
       const autoClearRow = autoClearControl.row, autoClearToggle = autoClearControl.input;
       content.appendChild(autoClearRow);
       settingsScope.listen(autoClearToggle, "change", () => setOptions({ autoClearSuitSelection: autoClearToggle.checked }));
+      const floating = makeSwitchRow("打开浮层设置按钮", "xcHandFloatingSettingsToggle");
+      const floatingToggle = floating.input;
+      content.appendChild(floating.row);
+      settingsScope.listen(floatingToggle, "change", () => setOptions({ floatingSettingsButton: floatingToggle.checked }));
       const second = document.createElement("fieldset");
       second.style.cssText = "display:flex;align-items:center;gap:14px;border:0;padding:0;margin:0;min-width:0";
       const heading = document.createElement("span");
@@ -349,19 +405,20 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
       });
       for (const name of ["pointerdown", "mousedown", "click", "keydown", "keyup"])
         settingsScope.listen(dialog, name, event => event.stopPropagation());
-      settingsScope.listen(dialog, "close", () => handSortSwitchLayout?.gear.setAttribute("aria-expanded", "false"));
+      settingsScope.listen(dialog, "close", syncSettingsButtons);
       settingsScope.listen(window, "resize", positionHandSortSettings);
       settingsScope.listen(window, "scroll", positionHandSortSettings, true);
       document.body.appendChild(dialog);
-      handSortSettingsState = { dialog, toggle, autoClearToggle, sortToggles, radios, scope: settingsScope };
+      handSortSettingsState = { dialog, visibleToggle, toggle, autoClearToggle, floatingToggle, sortToggles, radios, scope: settingsScope };
     }
+    handSortSettingsState.anchor = anchor;
     syncHandSortSettings();
     const dialog = handSortSettingsState.dialog;
     if (!dialog.open) {
       if (typeof dialog.showModal === "function") dialog.showModal();
       else { dialog.setAttribute("open", ""); dialog.style.display = "block"; }
     }
-    handSortSwitchLayout?.gear.setAttribute("aria-expanded", "true");
+    syncSettingsButtons();
     positionHandSortSettings();
     return dialog;
   };
@@ -400,7 +457,10 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
     state.timer = null;
     if (!state.hidden) {
       refreshHandSortPanel();
-      state.timer = setInterval(refreshHandSortPanel, 800);
+      const timer = setInterval(() => {
+        if (state === handSortPanelState && state.timer === timer) refreshHandSortPanel();
+      }, 800);
+      state.timer = timer;
     }
     positionHandSortPanel();
   }
@@ -428,7 +488,7 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
     }
     const body = document.createElement("div");
     // 增强模式共用五列，按钮宽度由上方花色标签的自然宽度决定。
-    body.style.cssText = "padding:10px;display:grid;grid-template-columns:repeat(5,max-content);gap:8px";
+    body.style.cssText = "padding:5px;display:grid;grid-template-columns:repeat(5,max-content);gap:8px";
     const actions = document.createElement("div");
     actions.style.display = "contents";
     body.appendChild(actions);
@@ -482,9 +542,27 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
       });
       return button;
     });
+    const floatingGear = makeButton("", body);
+    configureSettingsButton(floatingGear);
+    floatingGear.id = "xcHandSortFloatingSettingsButton";
+    floatingGear.title = "整理手牌设置";
+    floatingGear.style.cssText += ";display:grid;place-items:center;place-self:center;width:29px;color:#f2de9c";
+    floatingGear.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m9 2-.5 3-2 1.2-2.8-1.1-3 5.2L3 12l-2.3 1.7 3 5.2 2.8-1.1 2 1.2.5 3h6l.5-3 2-1.2 2.8 1.1 3-5.2L21 12l2.3-1.7-3-5.2-2.8 1.1-2-1.2L15 2z"/><circle cx="12" cy="12" r="3.1"/></svg>';
+    panelScope.listen(floatingGear, "click", () => {
+      if (state.floatingSettingsButton && floatingGear.isConnected) openSettings(floatingGear);
+    });
     panel.appendChild(body);
+    state.cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      panelScope.dispose();
+      if (state.timer !== null) clearInterval(state.timer);
+      state.timer = null;
+      cleanupSettings();
+      panel.remove();
+    };
     document.body.appendChild(panel);
-    Object.assign(state, { panel, body, buttons, suitInputs, selectionButtons });
+    Object.assign(state, { panel, body, buttons, suitInputs, selectionButtons, floatingGear });
     applyHandSortPanelLayout();
     refreshHandSortPanel();
     // 仅空白区域拖动；按钮、勾选框及其文字不启动拖拽。
@@ -514,15 +592,6 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
     for (const name of ["pointerdown", "mousedown", "click", "dblclick", "keydown", "keyup"])
       panelScope.listen(panel, name, (event) => event.stopPropagation());
     panelScope.listen(window, "resize", positionHandSortPanel);
-    state.cleanup = () => {
-      if (cleaned) return;
-      cleaned = true;
-      panelScope.dispose();
-      if (state.timer !== null) clearInterval(state.timer);
-      state.timer = null;
-      cleanupSettings();
-      panel.remove();
-    };
     updateHandSortPanelVisibility();
     logHandSortPanel("panel:ready");
     return panel;
@@ -530,6 +599,7 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
   function setVisible(visible) {
     if (!ensureHandSortFloatingPanel()) return false;
     handSortPanelState.hidden = !visible;
+    syncHandSortSettings();
     updateHandSortPanelVisibility();
     saveHandSortPanelPosition();
     window.dispatchEvent(new CustomEvent("xc-hand-sort-panel-visibility"));
@@ -542,270 +612,87 @@ module.exports = function createHandCardsModule({ window, document, storage, cli
   // 对局状态与用户显示偏好分开；结束后仍保留开关，下一局自动恢复。
   function setMatchActive(value) {
     if (!active) return;
+    if (matchActive !== !!value) matchGeneration++;
     matchActive = !!value;
     if (handSortPanelState?.panel?.isConnected) refreshHandSortPanel();
-  }
-  function syncHandSortPanelSwitch() {
-    var input = document.getElementById(HAND_SORT_SWITCH_ID);
-    if (!input) return;
-    input.disabled = false;
-    input.checked = isVisible();
-    input.title = input.checked ? "关闭整理手牌浮窗" : "打开整理手牌浮窗";
-  }
-  function openHandSortSettingsFromPanel(event) {
-    event.preventDefault();
-    event.stopPropagation();
-    openSettings();
-  }
-
-  function layoutHandSortPanelButton() {
-    var state = handSortSwitchLayout;
-    if (!state?.row.isConnected) return;
-    if (mainHost.placeControl?.(state.row, state.label)) {
-      positionHandSortSettings();
-      return;
-    }
-    // 兑换码同一行（Y），打开调试同一列（X）；不用隐藏 input 的零尺寸坐标。
-    var exchange = mainHost.getAnchor(state.exchange);
-    var debug = mainHost.getAnchor(state.debug);
-    if (!exchange || !debug) return;
-    var parentRect = state.parent.getBoundingClientRect();
-    if (!parentRect.width) return;
-    var source = mainHost.findSwitchContainer(state.debug);
-    var row = state.row;
-    row.style.width = source.offsetWidth + "px";
-    row.style.height = source.offsetHeight + "px";
-    var own = mainHost.getAnchor(state.input);
-    if (!own) return;
-    var scaleX = parentRect.width / state.parent.offsetWidth || 1;
-    var scaleY = state.parent.offsetHeight ? parentRect.height / state.parent.offsetHeight : scaleX;
-    var x = debug.getBoundingClientRect();
-    var y = exchange.getBoundingClientRect();
-    var ownRect = own.getBoundingClientRect();
-    var rowRect = row.getBoundingClientRect();
-    var left = (x.left + x.width / 2 - parentRect.left -
-      (ownRect.left + ownRect.width / 2 - rowRect.left)) / scaleX +
-      state.parent.scrollLeft - state.parent.clientLeft;
-    var top = (y.top + y.height / 2 - parentRect.top -
-      (ownRect.top + ownRect.height / 2 - rowRect.top)) / scaleY +
-      state.parent.scrollTop - state.parent.clientTop;
-    row.style.left = left + "px";
-    row.style.top = top + "px";
-    row.style.visibility = "visible";
-    var label = state.label;
-    var reference = mainHost.getControls().settings;
-    var caption = reference?.querySelector(".explanation");
-    var referenceAnchor = reference?.querySelector("input");
-    referenceAnchor = referenceAnchor && mainHost.getAnchor(referenceAnchor);
-    var captionRect = caption?.getBoundingClientRect(), anchorRect = referenceAnchor?.getBoundingClientRect();
-    if (captionRect?.width && anchorRect?.width) {
-      var referenceScaleX = anchorRect.width / referenceAnchor.offsetWidth || scaleX;
-      var referenceScaleY = anchorRect.height / referenceAnchor.offsetHeight || scaleY;
-      label.style.left = left + (ownRect.left - rowRect.left) / scaleX + (captionRect.left - anchorRect.left) / referenceScaleX + "px";
-      label.style.top = top + (ownRect.top - rowRect.top) / scaleY + (captionRect.top - anchorRect.top) / referenceScaleY + "px";
-      label.style.width = captionRect.width / referenceScaleX + "px";
-      var nativeStyle = getComputedStyle(caption);
-      for (var property of ["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "color", "textAlign", "justifyContent", "alignItems"])
-        state.gear.style[property] = nativeStyle[property];
-    } else {
-      label.style.left = left + source.offsetWidth / 2 - 40 + "px";
-      label.style.top = top - 18 + "px";
-      label.style.width = "80px";
-    }
-    label.style.visibility = "visible";
-    positionHandSortSettings();
-  }
-
-  function insertHandSortPanelButton() {
-    if (!active || !mainHost) return false;
-    var { exchange, debug } = mainHost.getControls();
-    if (!exchange || !debug) return false;
-    if (handSortSwitchLayout?.row.isConnected && handSortSwitchLayout.gear?.isConnected &&
-        handSortSwitchLayout.exchange === exchange && handSortSwitchLayout.debug === debug) {
-      syncHandSortPanelSwitch();
-      layoutHandSortPanelButton();
-      return true;
-    }
-    if (handSortSwitchLayout) handSortSwitchLayout.cleanup();
-    var source = mainHost.findSwitchContainer(debug);
-    var parent = source.parentElement;
-    while (parent && !parent.contains(exchange)) parent = parent.parentElement;
-    if (!parent || parent === document.body) return false;
-    if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
-    var row = source.cloneNode(true);
-    mainHost.clearDuplicateIds(row);
-    mainHost.clearText(row);
-    row.id = "xcHandSortSwitchRow";
-    row.style.position = "absolute";
-    row.style.margin = "0";
-    row.style.left = "0";
-    row.style.top = "0";
-    row.style.visibility = "hidden";
-    row.style.overflow = "visible";
-    var input = row.querySelector("input");
-    if (!input) return false;
-    // 保留该区域的 switch/slider/status 样式，移除克隆来的行为和配置标记。
-    for (var node of [row].concat(Array.from(row.querySelectorAll("*")))) {
-      for (var attribute of Array.from(node.attributes))
-        if (/^on/i.test(attribute.name) || /^data-/.test(attribute.name))
-          node.removeAttribute(attribute.name);
-    }
-    input.id = HAND_SORT_SWITCH_ID;
-    input.type = "checkbox";
-    input.name = "";
-    input.removeAttribute("checked");
-    input.setAttribute("aria-label", "整理手牌");
-    for (var label of row.querySelectorAll("[for]")) label.htmlFor = HAND_SORT_SWITCH_ID;
-    const mainScope = scope();
-    parent.appendChild(row);
-    var settingsLabel = document.createElement("span");
-    settingsLabel.id = HAND_SORT_LABEL_ID;
-    settingsLabel.className = "expandable-switch";
-    settingsLabel.style.cssText = "position:absolute;display:block;color:#f2de9c;font:14px/16px Arial,sans-serif;visibility:hidden;z-index:2147483647;pointer-events:auto";
-    settingsLabel.onclick = openHandSortSettingsFromPanel;
-    var gear = document.createElement("span");
-    gear.id = "xcHandSortSettingsButton";
-    gear.className = "explanation";
-    gear.setAttribute("role", "button");
-    gear.tabIndex = 0;
-    gear.textContent = "整理手牌";
-    gear.title = "整理手牌设置";
-    gear.setAttribute("aria-label", "整理手牌设置");
-    gear.setAttribute("aria-haspopup", "dialog");
-    gear.setAttribute("aria-controls", "xcHandSortSettingsDialog");
-    gear.setAttribute("aria-expanded", "false");
-    // Native .expandable-switch .explanation::after supplies exactly the same gear as wallpaper/block settings.
-    gear.style.cssText = "margin:0;width:100%;cursor:pointer;position:relative";
-    mainScope.listen(gear, "click", openHandSortSettingsFromPanel);
-    mainScope.listen(gear, "keydown", event => {
-      if (event.key === "Enter" || event.key === " ") openHandSortSettingsFromPanel(event);
-    });
-    settingsLabel.appendChild(gear);
-    parent.appendChild(settingsLabel);
-    var frame = null;
-    let stopped = false;
-    const token = generation;
-    function scheduleLayout() {
-      if (stopped || !active || token !== generation || frame !== null) return;
-      frame = requestAnimationFrame(function () {
-        frame = null;
-        if (!stopped && active && token === generation) layoutHandSortPanelButton();
-      });
-    }
-    mainScope.listen(input, "change", function (event) {
-      event.stopPropagation();
-      setVisible(input.checked);
-      syncHandSortPanelSwitch();
-    });
-    var resize = new ResizeObserver(scheduleLayout);
-    resize.observe(parent);
-    resize.observe(mainHost.findSwitchContainer(exchange));
-    resize.observe(source);
-    const reference = mainHost.getControls().settings;
-    if (reference) resize.observe(reference);
-    var observer = new MutationObserver(function (records) {
-      if (records.some(function (record) {
-        return !row.contains(record.target) && !gear.contains(record.target) && record.target.id !== HAND_SORT_LABEL_ID &&
-          (record.type !== "childList" || Array.from(record.addedNodes).concat(Array.from(record.removedNodes))
-            .some(function (node) { return node.id !== HAND_SORT_LABEL_ID && node !== gear; }));
-      })) scheduleLayout();
-    });
-    observer.observe(parent, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class", "hidden"] });
-    mainScope.listen(window, "resize", scheduleLayout);
-    mainScope.listen(parent, "scroll", scheduleLayout, true);
-    mainScope.listen(window, "xc-hand-sort-panel-visibility", syncHandSortPanelSwitch);
-    const owner = {
-      row, input, parent, exchange, debug, gear, label: settingsLabel,
-      cleanup: function () {
-        if (stopped) return;
-        stopped = true;
-        mainScope.dispose();
-        resize.disconnect();
-        observer.disconnect();
-        if (frame !== null) cancelAnimationFrame(frame);
-        window.removeEventListener("resize", scheduleLayout);
-        parent.removeEventListener("scroll", scheduleLayout, true);
-        window.removeEventListener("xc-hand-sort-panel-visibility", syncHandSortPanelSwitch);
-        if (owner.label) owner.label.onclick = null;
-        owner.label?.remove();
-        gear.remove();
-        if (handSortSwitchLayout === owner) closeSettings();
-        row.remove();
-      },
-    };
-    handSortSwitchLayout = owner;
-    syncHandSortPanelSwitch();
-    layoutHandSortPanelButton();
-    return true;
-  }
-
-
-  function requestMainPanel() {
-    if (!active || !mainHost) return false;
-    if (insertHandSortPanelButton()) {
-      if (retryTimer !== null) clearTimeout(retryTimer);
-      retryTimer = null; retryAttempts = 0;
-      return true;
-    }
-    if (retryTimer === null && retryAttempts < 240) {
-      const token = generation;
-      retryTimer = setTimeout(() => {
-        if (!active || token !== generation) return;
-        retryTimer = null; retryAttempts++;
-        requestMainPanel();
-      }, 250);
-    }
-    return false;
-  }
-  function attachMainPanel(host) {
-    if (mainHost !== host) {
-      handSortSwitchLayout?.cleanup();
-      handSortSwitchLayout = null;
-      if (retryTimer !== null) clearTimeout(retryTimer);
-      retryTimer = null; retryAttempts = 0;
-      mainHost = host;
-    }
-    return requestMainPanel();
   }
   function mount() {
     if (!active) return null;
     const panel = ensureHandSortFloatingPanel();
     if (panel) refreshHandSortPanel();
-    requestMainPanel();
     return panel;
   }
-  function start() {
-    if (active) return;
+  function activate() {
     active = true;
     const token = ++generation;
-    const boot = () => {
-      if (!active || token !== generation) return;
-      readyListener = null; bootTimer = null;
-      mount();
-    };
-    if (document.readyState === "loading") {
-      readyListener = boot;
-      document.addEventListener("DOMContentLoaded", boot, { once: true });
-    } else bootTimer = setTimeout(boot, 0);
+    handHost.replay(api);
+    if (document.body) mount();
+    else {
+      readyListener = () => {
+        if (!active || token !== generation) return;
+        readyListener = null;
+        try { mount(); } catch (error) {
+          deactivate();
+          logHandSortPanel("mount:error", { message: String(error) });
+          onStateChange();
+        }
+      };
+      document.addEventListener("DOMContentLoaded", readyListener, { once: true });
+    }
   }
-  function dispose() {
+  function deactivate() {
     active = false; matchActive = false; generation++;
-    if (bootTimer !== null) clearTimeout(bootTimer);
-    if (retryTimer !== null) clearTimeout(retryTimer);
+    removePluginButton(pluginButton);
     if (readyListener) document.removeEventListener("DOMContentLoaded", readyListener);
-    bootTimer = retryTimer = readyListener = null; retryAttempts = 0;
-    handSortSwitchLayout?.cleanup();
-    handSortSwitchLayout = null;
+    readyListener = null;
     handSortPanelState?.cleanup?.();
     cleanupSettings();
-    if (handSortPanelState) Object.assign(handSortPanelState, {
-      panel: null, body: null, buttons: [], suitInputs: [], selectionButtons: [],
-      cleanup: null, timer: null, selecting: false,
-    });
+    handSortPanelState = null;
   }
-  return Object.freeze({
-    start, mount, dispose, attachMainPanel, requestMainPanel,
+  function start() {
+    if (!disconnect) {
+      if (!["getScene", "getContainer", "isEnabled", "getSelectionContext", "sort", "click", "isHandCard"]
+          .every(key => typeof client?.[key] === "function") ||
+          typeof handHost?.connect !== "function" || typeof handHost?.replay !== "function")
+        throw Error("整理手牌需要更新核心，缺少客户端或面板接口");
+      disconnect = handHost.connect(api);
+    }
+    if (!enabled) return;
+    if (active) { mount(); return; }
+    activate();
+    onStateChange();
+  }
+  function setEnabled(value) {
+    if (!disconnect) return false;
+    const next = !!value;
+    if (enabled === next) return true;
+    let saved = true;
+    try { storage.setItem(enabledKey, String(next)); }
+    catch (error) {
+      logHandSortPanel("enabled:save-error", { message: String(error) });
+      if (next) return false;
+      saved = false;
+    }
+    enabled = next;
+    if (enabled) activate();
+    else deactivate();
+    onStateChange();
+    return saved;
+  }
+  function dispose() {
+    if (!disconnect) return;
+    const release = disconnect;
+    disconnect = null;
+    try { deactivate(); } finally { release(); }
+  }
+  const api = Object.freeze({
+    start, mount, mountControls, dispose,
+    // Older P05 hosts can still offer the retired common-settings row during replay.
+    attachMainPanel: () => false, requestMainPanel: () => false,
+    setEnabled, isEnabled: () => !!disconnect && enabled,
+    status: () => !disconnect || !enabled ? "disabled" : active ? "running" : "unavailable",
     sort: reorderCard, selectBySuit: selectHandCardsBySuit,
     setVisible, isVisible, setMatchActive, getOptions, setOptions, openSettings, closeSettings,
   });
+  return api;
 };

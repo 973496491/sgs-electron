@@ -21,7 +21,7 @@ const skinButton = slice("  // 皮肤屏蔽按钮：", "  // 顶部广播按钮�
 const marqueeButton = slice("  // 顶部广播按钮：", "  function waitForCardBackSwitch(");
 const marqueeController = slice("  // 顶部跑马灯：", "  async function setProto()");
 const helpers = slice("  function findSwitchContainer(", "  function setLocalSkinSwitchState(") +
-  slice("  function getHandSortSwitchAnchor(", "  // Hand-card main-panel host.");
+  slice("  function getHandSortSwitchAnchor(", "  // 皮肤屏蔽按钮：");
 const tooltip = slice("  let _0x5ee876 =", "  function _0x208a6c()");
 assert(source.includes("      installSkinEffectBlocker(),"), "login installs controller");
 assert(source.includes("      window.__xcInstallSkinEffectButton();"), "panel rebuild installs button");
