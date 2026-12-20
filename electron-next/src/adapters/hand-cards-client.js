@@ -7,12 +7,25 @@ module.exports = function createHandCardsClient({ getLaya, isEnabled }) {
   }
   function sort(mode = "CardNumber") {
     const key = { CardNumber: "CardNumber", CardFlower: "FlowerOnSeat" }[mode];
+    const colorMode = mode === "CardColor";
     const container = getContainer(), cards = container?.cardUis;
-    if (!key || !Array.isArray(cards) || !cards.length ||
+    if ((!key && !colorMode) || !Array.isArray(cards) || !cards.length ||
         typeof container.invalidateLayoutHandCard !== "function" ||
-        cards.some(ui => !ui?.Card || ui.Card[key] == null || !Number.isFinite(Number(ui.Card[key])) ||
-          typeof ui.clear !== "function" || typeof ui.Draw !== "function")) return false;
-    cards.sort((a, b) => a.Card[key] - b.Card[key]);
+        cards.some(ui => !ui?.Card || typeof ui.clear !== "function" || typeof ui.Draw !== "function")) return false;
+    if (colorMode) {
+      const colored = cards.map((ui, index) => {
+        const suit = Number(ui.Card.FlowerOnSeat);
+        // 普通OL有效花色：1红桃、2方块为红；3黑桃、4梅花为黑。红前黑后，同色保持点击前顺序。
+        const color = suit === 1 || suit === 2 ? 0 : suit === 3 || suit === 4 ? 1 : -1;
+        return { ui, index, color };
+      });
+      if (colored.some(item => item.color < 0)) return false;
+      colored.sort((a, b) => a.color - b.color || a.index - b.index);
+      cards.splice(0, cards.length, ...colored.map(item => item.ui));
+    } else {
+      if (cards.some(ui => ui.Card[key] == null || !Number.isFinite(Number(ui.Card[key])))) return false;
+      cards.sort((a, b) => a.Card[key] - b.Card[key]);
+    }
     cards.forEach(ui => { ui.clear(false); ui.Draw(container); });
     container.invalidateLayoutHandCard();
     return true;

@@ -163,7 +163,7 @@ async function browserChecks() {
     check(panel.parentElement === document.body, "panel mounts independently in body");
     check(handCards.mount() === panel, "initialization is idempotent");
     check(panel.style.display === "none" && panelView.timer === null, "panel initially waits for its settings switch");
-    check(panel.querySelectorAll("button").length === 4 && panel.querySelectorAll('input[type="checkbox"]').length === 4 && !panel.textContent.includes("手牌"), "two sorting buttons, two selection buttons and four suits replace the count");
+    check(panel.querySelectorAll("button").length === 5 && panel.querySelectorAll('input[type="checkbox"]').length === 4 && !panel.textContent.includes("手牌"), "three sorting buttons, two selection buttons and four suits replace the count");
     check(!document.getElementById("xcHandSortLauncher"), "standalone launcher is removed");
     check(handCards.requestMainPanel(), "settings switch is installed");
     const toggle = document.getElementById("handSortPanelSwitch");
@@ -191,8 +191,8 @@ async function browserChecks() {
     const buttonRects = allButtons.map(button => button.getBoundingClientRect());
     const buttonRect = buttonRects[0];
     const suitRects = panelView.suitInputs.map(input => input.parentElement.getBoundingClientRect());
-    check(buttonRects.every((rect, index) => rect.width < 72 && rect.height < 32 && Math.abs(rect.width - suitRects[index].width) < 0.1 && Math.abs(rect.height - suitRects[index].height) < 0.1 && Math.abs(rect.left - suitRects[index].left) < 0.1) && allButtons.map(button => button.textContent).join(",") === "按花色,按点数,全选,反选" && panelView.suitInputs.map(input => input.parentElement.textContent).join(",") === "黑桃,红桃,梅花,方块" && panelView.suitInputs.every(input => input.getAttribute("aria-label") === input.parentElement.textContent), "equal-sized aligned rows use text-only suits and restored sort labels");
-    check(suitRects.every(rect => rect.top === suitRects[0].top && rect.bottom < buttonRect.top) && buttonRects.every(rect => rect.top === buttonRect.top), "four suits above four buttons form exactly two rows");
+    check(buttonRects.every(rect => rect.width < 72 && rect.height < 32) && buttonRects.every(rect => Math.abs(rect.width - buttonRects[0].width) < 0.1) && buttonRects.slice(0, 4).every((rect, index) => Math.abs(rect.height - suitRects[index].height) < 0.1 && Math.abs(rect.left - suitRects[index].left) < 0.1) && allButtons.map(button => button.textContent).join(",") === "按花色,按点数,按颜色,全选,反选" && panelView.suitInputs.map(input => input.parentElement.textContent).join(",") === "黑桃,红桃,梅花,方块" && panelView.suitInputs.every(input => input.getAttribute("aria-label") === input.parentElement.textContent), "equal-sized aligned rows use text-only suits and restored sort labels");
+    check(suitRects.every(rect => rect.top === suitRects[0].top && rect.bottom < buttonRect.top) && buttonRects.every(rect => rect.top === buttonRect.top), "four suits above five buttons form exactly two rows");
     check(Math.abs(suitRects[0].left - buttonRect.left) < 0.1 && Math.abs(suitRects[3].right - buttonRects[3].right) < 0.1 && Math.abs(buttonRect.top - suitRects[0].bottom - 8) < 0.1 && suitRects.slice(1).every((rect,index) => Math.abs(rect.left - suitRects[index].right - 8) < 0.1) && buttonRects.slice(1).every((rect,index) => Math.abs(rect.left - buttonRects[index].right - 8) < 0.1), "both rows align at the edges with equal eight-pixel horizontal and vertical gaps");
     check(panelView.suitInputs.every(input => Math.abs(input.getBoundingClientRect().width - 14.4 * 0.9) < 0.1 && Math.abs(parseFloat(getComputedStyle(input.parentElement).fontSize) - 13.2 * 0.9) < 0.1), "checkboxes and text shrink ten percent together");
     check(panelView.suitInputs.every(input => {
@@ -217,14 +217,27 @@ async function browserChecks() {
     checkNativeCaption("caption width, typography and switch-relative placement match the native settings entry");
     gear.click();
     const settingsDialog = document.getElementById("xcHandSortSettingsDialog");
-    check(settingsDialog.querySelectorAll('input[type="checkbox"]').length === 2 && !settingsDialog.textContent.includes("顶部卡牌"), "hand settings contain suit selection and automatic checkbox reset only");
+    check(settingsDialog.querySelectorAll('input[type="checkbox"]').length === 5 && !settingsDialog.textContent.includes("顶部卡牌"), "hand settings contain three sort visibility switches, suit selection and automatic checkbox reset");
     const suitToggle = document.getElementById("xcHandSuitSelectionToggle");
     const autoClearToggle = document.getElementById("xcHandAutoClearSuitSelectionToggle");
     const suitRow = suitToggle.closest(".switch").parentElement;
     const autoClearRow = autoClearToggle.closest(".switch").parentElement;
+    const sortToggles = [...settingsDialog.querySelectorAll("[data-hand-sort-visibility]")];
+    check(sortToggles.length === 3 && sortToggles.every(input => input.checked) &&
+      sortToggles.map(input => input.closest(".switch").parentElement.querySelector("label").textContent).join(",") === "显示按花色,显示按点数,显示按颜色" &&
+      sortToggles[2].closest(".switch").parentElement.nextElementSibling === suitRow,
+      "three sort visibility switches sit above suit selection and default on");
     check(!autoClearToggle.checked && !handCards.getOptions().autoClearSuitSelection &&
       suitRow.nextElementSibling === autoClearRow && autoClearRow.textContent.includes("选牌后自动取消反选"),
       "automatic checkbox reset defaults off directly below the suit selection row");
+    sortToggles[1].click();
+    check(byMode("CardNumber").style.display === "none" && handCards.getOptions().sortVisibility.CardNumber === false &&
+      handCards.getOptions().sortVisibility.CardColor === true &&
+      JSON.parse(localStorage.getItem("xcHandSortFloatingPanel")).sortVisibility.CardNumber === false &&
+      hand.layouts === 0, "hiding a sort button persists its preference without sorting or selecting cards");
+    sortToggles[1].click();
+    check(byMode("CardNumber").style.display === "" && handCards.getOptions().sortVisibility.CardNumber === true,
+      "re-enabling a sort button restores it immediately");
     const horizontal = settingsDialog.querySelector('input[value="horizontal"]');
     const vertical = settingsDialog.querySelector('input[value="vertical"]');
     check(settingsDialog.open && toggle.checked && panel.style.display === "block", "gear opens configuration without toggling the floating panel");
@@ -254,20 +267,26 @@ async function browserChecks() {
     gear.click();
     check(document.querySelectorAll("#xcHandSortSettingsDialog").length === 1, "reopening settings does not duplicate the dialog");
     suitToggle.click();
-    check([...panel.querySelectorAll("button")].filter(button => button.getBoundingClientRect().width > 0).map(button => button.textContent).join(",") === "按花色,按点数" && panelView.suitInputs.every(input => input.getBoundingClientRect().width === 0), "disabling suit selection restores the two-button basic panel");
+    check([...panel.querySelectorAll("button")].filter(button => button.getBoundingClientRect().width > 0).map(button => button.textContent).join(",") === "按花色,按点数,按颜色" && panelView.suitInputs.every(input => input.getBoundingClientRect().width === 0), "disabling suit selection restores the three-button basic panel");
     vertical.parentElement.click();
-    check(vertical.checked && !horizontal.checked && panelView.orientation === "vertical" && byMode("CardFlower").getBoundingClientRect().top === byMode("CardNumber").getBoundingClientRect().top, "vertical preference is exclusive and basic mode retains one sorting row");
+    check(vertical.checked && !horizontal.checked && panelView.orientation === "vertical" && byMode("CardFlower").getBoundingClientRect().top === byMode("CardNumber").getBoundingClientRect().top && byMode("CardNumber").getBoundingClientRect().top === byMode("CardColor").getBoundingClientRect().top, "vertical preference is exclusive and basic mode retains one sorting row");
     const optionsSaved = JSON.parse(localStorage.getItem("xcHandSortFloatingPanel"));
     check(optionsSaved.suitSelection === false && optionsSaved.orientation === "vertical", "switch and orientation changes persist immediately");
     suitToggle.click();
     const verticalSuits = panelView.suitInputs.map(input => input.parentElement.getBoundingClientRect());
     const verticalButtons = allButtons.map(button => button.getBoundingClientRect());
-    check(verticalSuits.every((rect,index) => rect.left === verticalSuits[0].left && (index === 0 || rect.top > verticalSuits[index - 1].bottom)) && verticalButtons.every((rect,index) => rect.left > verticalSuits[index].right && Math.abs(rect.top - verticalSuits[index].top) < 0.1), "vertical layout uses four suit rows with the matching action to the right");
-    check(verticalButtons.every((rect,index) => Math.abs(rect.width - verticalSuits[index].width) < 0.1 && Math.abs(rect.height - verticalSuits[index].height) < 0.1), "vertical rows retain equal suit and button sizes");
+    check(verticalSuits.every((rect,index) => rect.left === verticalSuits[0].left && (index === 0 || rect.top > verticalSuits[index - 1].bottom)) && verticalButtons.slice(0, 4).every((rect,index) => rect.left > verticalSuits[index].right && Math.abs(rect.top - verticalSuits[index].top) < 0.1) && verticalButtons[4].left > verticalSuits[0].right && verticalButtons[4].top > verticalButtons[3].bottom, "vertical layout uses four suit rows with the matching action to the right and a fifth action row");
+    check(verticalButtons.slice(0, 4).every((rect,index) => Math.abs(rect.width - verticalSuits[index].width) < 0.1 && Math.abs(rect.height - verticalSuits[index].height) < 0.1) && Math.abs(verticalButtons[4].width - verticalButtons[0].width) < 0.1 && Math.abs(verticalButtons[4].left - verticalButtons[0].left) < 0.1, "vertical rows retain equal suit and button sizes");
     horizontal.parentElement.click();
     horizontal.parentElement.click();
     check(horizontal.checked && !vertical.checked && settingsDialog.querySelectorAll('input[type="radio"]:checked').length === 1, "layout radio group always has exactly one selected option");
     check(panelView.suitInputs.every(input => input.parentElement.getBoundingClientRect().top === suitRects[0].top) && hand.layouts === 0, "horizontal layout restores without sorting or selecting cards");
+    handCards.setOptions({ sortVisibility: { CardColor: false } });
+    check(byMode("CardColor").style.display === "none" &&
+      [...panel.querySelectorAll("button")].filter(button => button.getBoundingClientRect().width > 0).map(button => button.textContent).join(",") === "按花色,按点数,全选,反选" &&
+      hand.layouts === 0, "hiding one sort button compacts the remaining extended actions");
+    handCards.setOptions({ sortVisibility: { CardColor: true } });
+    check(byMode("CardColor").style.display === "" && panel.querySelectorAll("button").length === 5, "restoring a hidden sort button returns all five actions");
     settingsDialog.querySelector(".dialog-close-btn").click();
     check(!settingsDialog.open && gear.getAttribute("aria-expanded") === "false", "settings close button closes the dialog and updates the entry state");
     gear.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -285,6 +304,16 @@ async function browserChecks() {
     check(sortLogs.filter((line) => line.includes("sort:done")).length === 2, "one operation and one debug-window log per click");
     check(!panel.querySelector('[role="status"]'), "count display and count output are removed");
     check(!handCards.sort("unsupported") && hand.layouts === 2, "invalid mode does not mutate the hand");
+    const colorContainer = { layouts: 0, invalidateLayoutHandCard() { this.layouts++; } };
+    colorContainer.cardUis = [["k1", 3], ["r1", 1], ["k2", 4], ["r2", 2]].map(([id, suit]) => ({
+      id, Card: { FlowerOnSeat: suit }, cleared: 0, draws: 0, selected: true,
+      clear(flag) { if (flag !== false) throw Error("clear(false) required"); this.cleared++; this.selected = false; },
+      Draw(target) { if (target !== colorContainer) throw Error("wrong container"); this.draws++; },
+    }));
+    const previousContainer = laya.gamescene.SelfSeatUi.cardContainer;
+    laya.gamescene.SelfSeatUi.cardContainer = colorContainer;
+    check(handCards.sort("CardColor") && colorContainer.cardUis.map((card) => card.id).join("") === "r1r2k1k2" && colorContainer.cardUis.every((card) => card.cleared === 1 && card.draws === 1 && !card.selected) && colorContainer.layouts === 1, "color sorting groups red before black stably and keeps clear/redraw/layout semantics");
+    laya.gamescene.SelfSeatUi.cardContainer = previousContainer;
     const originalDraw = hand.cardUis[0].Draw;
     hand.cardUis[0].Draw = null;
     check(!handCards.sort("CardFlower") && order() === "bdca", "invalid UI data is rejected before sorting");
@@ -515,6 +544,13 @@ async function browserChecks() {
       "rebuilt panel restores feature, orientation and automatic reset preferences");
     handCards.setOptions({ suitSelection: true });
     check(panelView.orientation === "vertical", "enabling the feature preserves the chosen orientation");
+    handCards.setOptions({ sortVisibility: { CardNumber: false } });
+    recreateHandCards();
+    handCards.mount();
+    check(byMode("CardNumber").style.display === "none" && handCards.getOptions().sortVisibility.CardNumber === false &&
+      handCards.getOptions().sortVisibility.CardFlower === true,
+      "rebuilt panel restores hidden sort button preference without affecting other modes");
+    handCards.setOptions({ sortVisibility: { CardNumber: true } });
     recreateHandCards();
     localStorage.setItem("xcHandSortFloatingPanel", "malformed-json");
     handCards.mount();
@@ -616,7 +652,8 @@ async function browserPositionChecks(check) {
       "legacy position migrates to stored ratios and percentage CSS");
     const original = saved;
     await resize(800, 560);
-    check(at(480, 320), "shrinking the viewport preserves both position percentages");
+    check(at(Math.min(480, 800 - rect().width - 8), Math.min(320, 560 - rect().height - 8)),
+      "shrinking the viewport preserves both position percentages and clamps wide five-button panel inside edges");
     await resize(1000, 700);
     check(at(600, 400) && saved === original, "enlarging restores the original position without rewriting preferences");
     await resize(300, 140);
@@ -637,7 +674,8 @@ async function browserPositionChecks(check) {
     feature.setMatchActive(false);
     await resize(800, 560);
     feature.setMatchActive(true);
-    check(at(480, 320), "next match positions the hidden panel using the latest viewport");
+    check(at(Math.min(480, 800 - rect().width - 8), Math.min(320, 560 - rect().height - 8)),
+      "next match positions the hidden panel using the latest viewport and edge clamp");
     feature.setOptions({ suitSelection: false });
     check(at(480, 320), "basic panel layout keeps the same position percentages");
     await resize(300, 140);

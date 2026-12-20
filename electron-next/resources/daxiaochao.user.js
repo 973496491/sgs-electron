@@ -25646,12 +25646,25 @@
     }
     function sort(mode = "CardNumber") {
       const key = { CardNumber: "CardNumber", CardFlower: "FlowerOnSeat" }[mode];
+      const colorMode = mode === "CardColor";
       const container = getContainer(), cards = container?.cardUis;
-      if (!key || !Array.isArray(cards) || !cards.length ||
+      if ((!key && !colorMode) || !Array.isArray(cards) || !cards.length ||
           typeof container.invalidateLayoutHandCard !== "function" ||
-          cards.some(ui => !ui?.Card || ui.Card[key] == null || !Number.isFinite(Number(ui.Card[key])) ||
-            typeof ui.clear !== "function" || typeof ui.Draw !== "function")) return false;
-      cards.sort((a, b) => a.Card[key] - b.Card[key]);
+          cards.some(ui => !ui?.Card || typeof ui.clear !== "function" || typeof ui.Draw !== "function")) return false;
+      if (colorMode) {
+        const colored = cards.map((ui, index) => {
+          const suit = Number(ui.Card.FlowerOnSeat);
+          // 普通OL有效花色：1红桃、2方块为红；3黑桃、4梅花为黑。红前黑后，同色保持点击前顺序。
+          const color = suit === 1 || suit === 2 ? 0 : suit === 3 || suit === 4 ? 1 : -1;
+          return { ui, index, color };
+        });
+        if (colored.some(item => item.color < 0)) return false;
+        colored.sort((a, b) => a.color - b.color || a.index - b.index);
+        cards.splice(0, cards.length, ...colored.map(item => item.ui));
+      } else {
+        if (cards.some(ui => ui.Card[key] == null || !Number.isFinite(Number(ui.Card[key])))) return false;
+        cards.sort((a, b) => a.Card[key] - b.Card[key]);
+      }
       cards.forEach(ui => { ui.clear(false); ui.Draw(container); });
       container.invalidateLayoutHandCard();
       return true;
@@ -25717,6 +25730,9 @@
         const { width, height } = getHandSortViewport();
         const ratio = (value, pixels, fallback, size) => Number.isFinite(value) && value >= 0 && value <= 1
           ? value : Math.max(0, Math.min(1, (Number.isFinite(pixels) ? pixels : fallback) / size));
+        const savedVisibility = saved.sortVisibility && typeof saved.sortVisibility === "object" ? saved.sortVisibility : {};
+        const sortVisibility = {};
+        HAND_SORT_BUTTONS.forEach(([, mode]) => { sortVisibility[mode] = savedVisibility[mode] !== false; });
         handSortPanelState = {
           leftRatio: ratio(saved.leftRatio, saved.left, width - 350, width),
           topRatio: ratio(saved.topRatio, saved.top, 80, height),
@@ -25724,6 +25740,7 @@
           suitSelection: saved.suitSelection !== false,
           autoClearSuitSelection: saved.autoClearSuitSelection === true,
           orientation: saved.orientation === "vertical" ? "vertical" : "horizontal",
+          sortVisibility,
           timer: null, cleanup: null, suits: [], selecting: false,
         };
       }
@@ -25731,6 +25748,7 @@
     }
     var handSortPanelState = null;
     var handSortSettingsState = null;
+    const HAND_SORT_BUTTONS = [["按花色", "CardFlower"], ["按点数", "CardNumber"], ["按颜色", "CardColor"]];
     // OL 普通牌花色：红桃1、方块2、黑桃3、梅花4；不套用扑克牌模式的编码。
     const HAND_SELECT_SUITS = [[3, "黑桃"], [1, "红桃"], [4, "梅花"], [2, "方块"]];
     function isHandSuitCard(ui) {
@@ -25812,6 +25830,7 @@
           visible: !state.hidden,
           suitSelection: state.suitSelection, orientation: state.orientation,
           autoClearSuitSelection: state.autoClearSuitSelection,
+          sortVisibility: { ...state.sortVisibility },
         }));
       } catch (error) {
         logHandSortPanel("position:save-error", { message: String(error.message || error) });
@@ -25837,21 +25856,26 @@
       const state = handSortPanelState;
       if (!state?.body) return;
       const extended = state.suitSelection, vertical = extended && state.orientation === "vertical";
+      const visibleSortButtons = state.buttons.filter(button => state.sortVisibility[button.dataset.handSortMode] !== false);
+      const actions = extended ? [...visibleSortButtons, ...state.selectionButtons] : visibleSortButtons;
+      const columns = extended ? Math.max(HAND_SELECT_SUITS.length, actions.length) : Math.max(1, actions.length);
       state.body.style.gridTemplateColumns = extended
-        ? (vertical ? "repeat(2,1fr)" : "repeat(4,max-content)")
-        : "repeat(2,max-content)";
+        ? (vertical ? "repeat(2,1fr)" : "repeat(" + columns + ",max-content)")
+        : "repeat(" + columns + ",max-content)";
       state.suitInputs.forEach((input, index) => {
         const label = input.parentElement;
         label.style.display = extended ? "inline-flex" : "none";
         label.style.gridColumn = String(vertical ? 1 : index + 1);
         label.style.gridRow = String(vertical ? index + 1 : 1);
       });
-      [...state.buttons, ...state.selectionButtons].forEach((button, index) => {
-        button.style.display = extended || index < 2 ? "" : "none";
+      [...state.buttons, ...state.selectionButtons].forEach(button => {
+        const index = actions.indexOf(button);
+        if (index < 0) { button.style.display = "none"; return; }
+        button.style.display = "";
         button.style.gridColumn = String(vertical ? 2 : index + 1);
         button.style.gridRow = String(vertical ? index + 1 : extended ? 2 : 1);
-        // 基础模式恢复两枚独立排序按钮，增强模式沿用花色列的尺寸。
-        button.style.minWidth = extended ? "0" : "54px";
+        // 基础与增强模式统一 54px 下限，可见按钮与四花色列保持等宽对齐。
+        button.style.minWidth = "54px";
       });
       positionHandSortPanel();
     }
@@ -25868,13 +25892,17 @@
       if (!settings?.dialog.isConnected || !state) return;
       settings.toggle.checked = state.suitSelection;
       settings.autoClearToggle.checked = state.autoClearSuitSelection;
+      settings.sortToggles.forEach(toggle => {
+        toggle.checked = state.sortVisibility[toggle.dataset.handSortVisibility] !== false;
+      });
       settings.radios.forEach(input => { input.checked = input.value === state.orientation; });
     }
     function getOptions() {
       ensureState();
       return { suitSelection: handSortPanelState?.suitSelection !== false,
         autoClearSuitSelection: handSortPanelState?.autoClearSuitSelection === true,
-        orientation: handSortPanelState?.orientation || "horizontal" };
+        orientation: handSortPanelState?.orientation || "horizontal",
+        sortVisibility: { ...handSortPanelState.sortVisibility } };
     };
     function setOptions(options) {
       if (!ensureHandSortFloatingPanel()) return false;
@@ -25883,11 +25911,17 @@
       if (typeof options?.autoClearSuitSelection === "boolean") state.autoClearSuitSelection = options.autoClearSuitSelection;
       if (options?.orientation === "horizontal" || options?.orientation === "vertical")
         state.orientation = options.orientation;
+      if (options?.sortVisibility && typeof options.sortVisibility === "object") {
+        HAND_SORT_BUTTONS.forEach(([, mode]) => {
+          if (typeof options.sortVisibility[mode] === "boolean")
+            state.sortVisibility[mode] = options.sortVisibility[mode];
+        });
+      }
       applyHandSortPanelLayout();
       syncHandSortSettings();
       saveHandSortPanelPosition();
       logHandSortPanel("panel:options", { suitSelection: state.suitSelection, orientation: state.orientation,
-        autoClearSuitSelection: state.autoClearSuitSelection });
+        autoClearSuitSelection: state.autoClearSuitSelection, sortVisibility: { ...state.sortVisibility } });
       return true;
     };
     function closeSettings() {
@@ -25947,38 +25981,39 @@
         const content = document.createElement("div");
         content.className = "dialog-content";
         content.style.cssText = "display:grid;gap:18px;padding:18px 16px";
-        const first = document.createElement("div");
-        first.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:16px";
-        const caption = document.createElement("label");
-        caption.htmlFor = "xcHandSuitSelectionToggle";
-        caption.textContent = "·打开花色选中·";
-        caption.style.cursor = "pointer";
-        const toggleLabel = document.createElement("label");
-        toggleLabel.className = "switch";
-        const toggle = document.createElement("input");
-        toggle.id = "xcHandSuitSelectionToggle";
-        toggle.type = "checkbox";
-        const slider = document.createElement("span"), status = document.createElement("span");
-        slider.className = "slider"; status.className = "status";
-        toggleLabel.append(toggle, slider, status);
-        first.append(caption, toggleLabel);
+        const makeSwitchRow = (captionText, inputId) => {
+          const row = document.createElement("div");
+          row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:16px";
+          const caption = document.createElement("label");
+          caption.htmlFor = inputId;
+          caption.textContent = captionText;
+          caption.style.cursor = "pointer";
+          const toggleLabel = document.createElement("label");
+          toggleLabel.className = "switch";
+          const input = document.createElement("input");
+          input.id = inputId;
+          input.type = "checkbox";
+          const slider = document.createElement("span"), status = document.createElement("span");
+          slider.className = "slider"; status.className = "status";
+          toggleLabel.append(input, slider, status);
+          row.append(caption, toggleLabel);
+          return { row, input };
+        };
+        const sortToggles = HAND_SORT_BUTTONS.map(([text, mode]) => {
+          const control = makeSwitchRow("显示" + text, "xcHandSort" + mode + "VisibilityToggle");
+          control.input.dataset.handSortVisibility = mode;
+          content.appendChild(control.row);
+          settingsScope.listen(control.input, "change", () => {
+            setOptions({ sortVisibility: { [mode]: control.input.checked } });
+          });
+          return control.input;
+        });
+        const firstControl = makeSwitchRow("·打开花色选中·", "xcHandSuitSelectionToggle");
+        const first = firstControl.row, toggle = firstControl.input;
         content.appendChild(first);
         settingsScope.listen(toggle, "change", () => setOptions({ suitSelection: toggle.checked }));
-        const autoClearRow = document.createElement("div");
-        autoClearRow.style.cssText = first.style.cssText;
-        const autoClearCaption = document.createElement("label");
-        autoClearCaption.htmlFor = "xcHandAutoClearSuitSelectionToggle";
-        autoClearCaption.textContent = "选牌后自动取消反选";
-        autoClearCaption.style.cursor = "pointer";
-        const autoClearLabel = document.createElement("label");
-        autoClearLabel.className = "switch";
-        const autoClearToggle = document.createElement("input");
-        autoClearToggle.id = autoClearCaption.htmlFor;
-        autoClearToggle.type = "checkbox";
-        const autoClearSlider = document.createElement("span"), autoClearStatus = document.createElement("span");
-        autoClearSlider.className = "slider"; autoClearStatus.className = "status";
-        autoClearLabel.append(autoClearToggle, autoClearSlider, autoClearStatus);
-        autoClearRow.append(autoClearCaption, autoClearLabel);
+        const autoClearControl = makeSwitchRow("选牌后自动取消反选", "xcHandAutoClearSuitSelectionToggle");
+        const autoClearRow = autoClearControl.row, autoClearToggle = autoClearControl.input;
         content.appendChild(autoClearRow);
         settingsScope.listen(autoClearToggle, "change", () => setOptions({ autoClearSuitSelection: autoClearToggle.checked }));
         const second = document.createElement("fieldset");
@@ -26012,7 +26047,7 @@
         settingsScope.listen(window, "resize", positionHandSortSettings);
         settingsScope.listen(window, "scroll", positionHandSortSettings, true);
         document.body.appendChild(dialog);
-        handSortSettingsState = { dialog, toggle, autoClearToggle, radios, scope: settingsScope };
+        handSortSettingsState = { dialog, toggle, autoClearToggle, sortToggles, radios, scope: settingsScope };
       }
       syncHandSortSettings();
       const dialog = handSortSettingsState.dialog;
@@ -26086,12 +26121,12 @@
         return button;
       }
       const body = document.createElement("div");
-      // 两行共用四列，按钮宽度由上方花色标签的自然宽度决定。
-      body.style.cssText = "padding:10px;display:grid;grid-template-columns:repeat(4,max-content);gap:8px";
+      // 增强模式共用五列，按钮宽度由上方花色标签的自然宽度决定。
+      body.style.cssText = "padding:10px;display:grid;grid-template-columns:repeat(5,max-content);gap:8px";
       const actions = document.createElement("div");
       actions.style.display = "contents";
       body.appendChild(actions);
-      const buttons = [["按花色", "CardFlower"], ["按点数", "CardNumber"]].map(([text, mode]) => {
+      const buttons = HAND_SORT_BUTTONS.map(([text, mode]) => {
         const button = makeButton(text, actions);
         button.dataset.handSortMode = mode;
         panelScope.listen(button, "click", () => {
