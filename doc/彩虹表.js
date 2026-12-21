@@ -33230,12 +33230,13 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   },
   settingsAutomaticGrid: {
     title: "设置/屏蔽设置/日常自动化：每行三项自动列表，移出后补位",
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-22",
     sourceFile: "electron-next/resources/daxiaochao.user.js；src/features/hand-cards.js；top-marquee.js；deck-visibility.js",
     docFile: "doc/代码架构表.md",
     searchKeywords: ["blockEffectDialog", "屏蔽设置四列弹窗", "设置", "屏蔽设置", "日常自动化", "三列列表", "自动补位", "屏蔽弹幕", "皮肤屏蔽", "五阶特效", "权御全显", "settingsLayout", "placeControl", "__xcPlaceSettingsControl", "xcSettingsGeneral", "xcSettingsBlocking", "xcSettingsDaily", "xc-settings-flow-item", "settings-grid.cjs", "正常文档流", "水平间距减3px", "两侧留白", "4.5px", "垂直间距不变"],
     decodedIndexes: { _0x871b: { "139": "blockEffectDialog", "145": "effectBlockSwitch", "380": "skipWindowSwitch", "387": "blockEffectContainer", "305": "seatUISwitch", "498": "skinPaperSwitch", "551": "cardBackThemeSwitch" } },
     chain: [
+      "2026-12-22 四分区名称字号：D[16] 的 .xc-settings-grid 下 .explanation 和 .xc-settings-caption 统一为 13px。移除 #xcSettingsTrailing 的 14px 覆盖，insertDebugButton → layoutDebugButton → settingsLayout.place 归位的「打开调试」#localSkinDebugLabel 与常用设置、屏蔽设置、普通设置同字号，齿轮 SVG 仍为 12px。按用户要求跳过本地测试。",
       "2026-12-21 屏蔽设置四列弹窗：D[16] 移除两个分类标题，xcSettingsBlocking 仅五阶特效/权御全显/屏蔽设置。addFrame → _0x5fdac7 → blockEffectPanel，blockEffectDialog 按4+4+4+1排列。总开关由13项汇总，手动开启只打开设置，关闭清空13项。skipWindowSwitch 只汇总原5项，globalConfig.effectBlockSwitch 只汇总原6项。_0x4484c9 跳过弹窗和入口；_0x4bdee5 跳过旧特效汇总回填，blockingPreferences 按子项保存。initFrame(true)/Exit 释放事件和延迟打开任务。",
       "2026-11-10按用户最终更正，仅水平间距减3px，非垂直：D模板16 .xc-settings-grid原column-gap=0、三等分；横向padding由0改两侧各4.5px，总内容宽少9px，相邻按钮中心距离少3px、左右外列各内移3px增加边框留白。row-gap8px、上下padding8/12px及全部事件/状态/生命周期保持。settings-grid真实Chromium20项通过，含三组实际几何对照与原缩放/补位/齿轮/弹窗/重建；仅编码模板该属性变化，未游戏内实测。回退padding为8px 0 12px即可。",
       "屏蔽弹窗居中02:28已持锁备份原子同步主脚本；备份before-block-dialog-center-20261109-022801-521.bak，源目标SHA256=7a19e630baf8b5184a169caa1b63cea5c36e4b0da42923a83b3c6dc1b9a1c67d，实际语法通过，版本仍1.0.7。未热注入，待重载。",
