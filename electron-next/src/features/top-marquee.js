@@ -2,9 +2,7 @@
 // Native game dependencies and shared DOM helpers are provided by the userscript host.
 module.exports = function createTopMarqueeModule({ window, document, getLaya, getTimer, storage, log = () => {} }) {
   const setTimeout = window.setTimeout.bind(window), clearTimeout = window.clearTimeout.bind(window);
-  const requestAnimationFrame = window.requestAnimationFrame.bind(window), cancelAnimationFrame = window.cancelAnimationFrame.bind(window);
-  const getComputedStyle = window.getComputedStyle.bind(window);
-  const { ResizeObserver, MutationObserver, CustomEvent } = window;
+  const { CustomEvent } = window;
   let active = false, generation = 0, controllerEpoch = 0, buttonEpoch = 0, mainHost = null;
   function lookup(name) {
     const client = getLaya();
@@ -163,70 +161,24 @@ module.exports = function createTopMarqueeModule({ window, document, getLaya, ge
     topMarqueeState.layer = null;
   }
 
-  var topMarqueeSwitchLayout = null;
-  var topMarqueeButtonTimer = null;
-
-  function syncTopMarqueeButton() {
-    var input = document.getElementById("xcTopMarqueeToggle");
-    if (!active || !input) return;
-    input.disabled = false;
-    input.checked = topMarqueeState.enabled;
-    input.title = input.checked ? "关闭后恢复顶部滚动广播" : "开启后屏蔽顶部滚动广播";
-  }
-
-  function layoutTopMarqueeButton() {
-    var state = topMarqueeSwitchLayout;
-    if (!active || !state || !state.row.isConnected) return;
-    if (mainHost.placeControl?.(state.row)) return;
-    var anchor = mainHost.getAnchor(state.seat);
-    var wallpaper = mainHost.getAnchor(state.wallpaper);
-    var own = state.row.querySelector(".slider");
-    if (!anchor || !wallpaper || !own) return;
-    var nativeContainer = state.seat.closest(".switch-container");
-    if (nativeContainer) {
-      var width = nativeContainer.offsetWidth + "px";
-      if (state.row.style.width !== width) state.row.style.width = width;
-    }
-    var parent = state.parent;
-    var parentRect = parent.getBoundingClientRect();
-    var wallpaperRect = wallpaper.getBoundingClientRect();
-    if (!parentRect.width || !wallpaperRect.height) return;
-    var x = anchor.getBoundingClientRect();
-    var ownRect = own.getBoundingClientRect();
-    var rowRect = state.row.getBoundingClientRect();
-    var scaleX = parentRect.width / parent.offsetWidth || 1;
-    var scaleY = parentRect.height / parent.offsetHeight || scaleX;
-    var left = (x.left + x.width / 2 - parentRect.left -
-      (ownRect.left + ownRect.width / 2 - rowRect.left)) / scaleX +
-      parent.scrollLeft - parent.clientLeft;
-    var top = (wallpaperRect.top + wallpaperRect.height / 2 - parentRect.top -
-      (ownRect.top + ownRect.height / 2 - rowRect.top)) / scaleY +
-      parent.scrollTop - parent.clientTop;
-    var styles = { left: left + "px", top: top + "px", visibility: "visible" };
-    for (var key in styles)
-      if (state.row.style[key] !== styles[key]) state.row.style[key] = styles[key];
-  }
+  let button = null, topMarqueeButtonTimer = null;
 
   function cleanupTopMarqueeButton() {
     buttonEpoch++;
     if (topMarqueeButtonTimer !== null) clearTimeout(topMarqueeButtonTimer);
     topMarqueeButtonTimer = null;
-    if (topMarqueeSwitchLayout) topMarqueeSwitchLayout.cleanup();
-    topMarqueeSwitchLayout = null;
+    button?.cleanup();
+    button = null;
   }
 
-  function installTopMarqueeButton(attempt) {
+  function installTopMarqueeButton(attempt = 0) {
     if (!active || !mainHost) return false;
-    attempt = attempt || 0;
-    var seat = document.getElementById("seatUISwitch");
-    var panel = seat && seat.closest(".setting.panel-content");
-    var header = panel && panel.previousElementSibling;
-    var wallpaper = panel && panel.querySelector("#skinPaperSwitch");
-    if (!header || !header.matches("button.panel-header") || !wallpaper) {
-      if (topMarqueeSwitchLayout) cleanupTopMarqueeButton();
+    const template = mainHost.getTemplate();
+    if (!template) {
+      if (button) cleanupTopMarqueeButton();
       if (attempt < 240 && topMarqueeButtonTimer === null) {
         const token = generation, epoch = buttonEpoch;
-        const timer = setTimeout(function () {
+        const timer = setTimeout(() => {
           if (!active || token !== generation || epoch !== buttonEpoch || topMarqueeButtonTimer !== timer) return;
           topMarqueeButtonTimer = null;
           installTopMarqueeButton(attempt + 1);
@@ -235,89 +187,33 @@ module.exports = function createTopMarqueeModule({ window, document, getLaya, ge
       }
       return false;
     }
-    if (topMarqueeSwitchLayout && topMarqueeSwitchLayout.row.isConnected &&
-        topMarqueeSwitchLayout.seat === seat && topMarqueeSwitchLayout.header === header &&
-        topMarqueeSwitchLayout.wallpaper === wallpaper) {
-      syncTopMarqueeButton();
-      layoutTopMarqueeButton();
+    if (button?.template === template && button.row.isConnected) {
+      button.sync();
       return true;
     }
     cleanupTopMarqueeButton();
-    var parent = panel;
-    if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
-    var toggle = mainHost.findSwitchContainer(seat).cloneNode(true);
-    mainHost.clearDuplicateIds(toggle);
-    for (var node of [toggle].concat(Array.from(toggle.querySelectorAll("*"))))
-      for (var attribute of Array.from(node.attributes))
-        if (/^on/i.test(attribute.name) || /^data-/.test(attribute.name))
-          node.removeAttribute(attribute.name);
-    var input = toggle.querySelector("input");
-    if (!input) return false;
-    // 避开旧的 input[id$="Switch"] 配置绑定，状态由独立本地开关维护。
-    input.id = "xcTopMarqueeToggle";
-    input.name = "";
-    input.type = "checkbox";
-    input.removeAttribute("checked");
-    input.setAttribute("aria-label", "屏蔽弹幕");
-    toggle.style.cssText = "position:relative;display:block;width:56px;height:26px;margin:0 0 0 10px";
-    var caption = document.createElement("label");
-    caption.htmlFor = input.id;
-    caption.className = "explanation";
-    caption.textContent = "屏蔽弹幕";
-    caption.style.cssText = "white-space:nowrap;cursor:pointer";
-    var row = document.createElement("div");
-    row.id = "xcTopMarqueeSwitchRow";
-    row.className = "switch-container";
-    row.style.cssText = "position:absolute;display:block;left:0;top:0;margin:0;height:auto;z-index:2;visibility:hidden";
-    row.appendChild(caption);
-    row.appendChild(toggle);
-    // 放在设置内容内，随该分区一起折叠，保留标题 nextElementSibling 折叠链。
-    parent.appendChild(row);
-    const token = generation, epoch = buttonEpoch, removers = [];
-    const isCurrent = () => active && token === generation && epoch === buttonEpoch &&
-      topMarqueeSwitchLayout && topMarqueeSwitchLayout.row === row;
-    function listen(target, type, handler, options) {
-      const guarded = function (...args) { if (isCurrent()) return handler.apply(this, args); };
-      target.addEventListener(type, guarded, options);
-      removers.push(() => target.removeEventListener(type, guarded, options));
+    const row = template.content.firstElementChild.cloneNode(true);
+    const input = row.querySelector("input");
+    function sync() {
+      input.checked = topMarqueeState.enabled;
+      input.title = input.checked ? "关闭后恢复顶部滚动广播" : "开启后屏蔽顶部滚动广播";
     }
-    listen(input, "change", function (event) {
+    function change(event) {
       event.stopPropagation();
-      setTopMarqueeBlocked(input.checked);
-      syncTopMarqueeButton();
-    });
-    listen(row, "click", function (event) { event.stopPropagation(); });
-    var frame = null;
-    function scheduleLayout() {
-      if (!isCurrent() || frame !== null) return;
-      frame = requestAnimationFrame(function () {
-        if (!isCurrent()) return;
-        frame = null;
-        layoutTopMarqueeButton();
-      });
+      if (active && button?.row === row && row.isConnected) setTopMarqueeBlocked(input.checked);
     }
-    var resize = new ResizeObserver(scheduleLayout);
-    [parent, header, mainHost.findSwitchContainer(seat), mainHost.findSwitchContainer(wallpaper)]
-      .forEach(function (node) { resize.observe(node); });
-    var observer = new MutationObserver(scheduleLayout);
-    [parent, header, document.getElementById("wallpaperContainer")].filter(Boolean).forEach(function (node) {
-      observer.observe(node, { attributes: true, attributeFilter: ["style", "class", "hidden"] });
-    });
-    listen(window, "resize", scheduleLayout);
-    listen(parent, "scroll", scheduleLayout, true);
-    listen(window, "xc-top-marquee-change", syncTopMarqueeButton);
-    topMarqueeSwitchLayout = {
-      row: row, parent: parent, seat: seat, header: header, wallpaper: wallpaper,
-      cleanup: function () {
-        resize.disconnect();
-        observer.disconnect();
-        if (frame !== null) cancelAnimationFrame(frame);
-        removers.splice(0).forEach(remove => remove());
+    template.before(row);
+    input.addEventListener("change", change);
+    window.addEventListener("xc-top-marquee-change", sync);
+    button = {
+      template, row, sync,
+      cleanup() {
+        input.removeEventListener("change", change);
+        window.removeEventListener("xc-top-marquee-change", sync);
         row.remove();
       },
     };
-    syncTopMarqueeButton();
-    layoutTopMarqueeButton();
+    sync();
     return true;
   }
 

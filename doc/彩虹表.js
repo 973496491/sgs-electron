@@ -33201,12 +33201,13 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   },
   settingsAutomaticGrid: {
     title: "设置/屏蔽设置/日常自动化：每行三项自动列表，移出后补位",
-    verifiedAt: "2026-11-10",
+    verifiedAt: "2026-12-21",
     sourceFile: "electron-next/resources/daxiaochao.user.js；src/features/hand-cards.js；top-marquee.js；deck-visibility.js",
     docFile: "doc/代码架构表.md",
-    searchKeywords: ["设置", "屏蔽设置", "日常自动化", "三列列表", "自动补位", "屏蔽弹幕", "皮肤屏蔽", "五阶特效", "权御全显", "settingsLayout", "placeControl", "__xcPlaceSettingsControl", "xcSettingsGeneral", "xcSettingsBlocking", "xcSettingsDaily", "xc-settings-flow-item", "settings-grid.cjs", "正常文档流", "水平间距减3px", "两侧留白", "4.5px", "垂直间距不变"],
-    decodedIndexes: { _0x871b: { "145": "effectBlockSwitch", "305": "seatUISwitch", "498": "skinPaperSwitch", "551": "cardBackThemeSwitch" } },
+    searchKeywords: ["blockEffectDialog", "屏蔽设置四列弹窗", "设置", "屏蔽设置", "日常自动化", "三列列表", "自动补位", "屏蔽弹幕", "皮肤屏蔽", "五阶特效", "权御全显", "settingsLayout", "placeControl", "__xcPlaceSettingsControl", "xcSettingsGeneral", "xcSettingsBlocking", "xcSettingsDaily", "xc-settings-flow-item", "settings-grid.cjs", "正常文档流", "水平间距减3px", "两侧留白", "4.5px", "垂直间距不变"],
+    decodedIndexes: { _0x871b: { "139": "blockEffectDialog", "145": "effectBlockSwitch", "380": "skipWindowSwitch", "387": "blockEffectContainer", "305": "seatUISwitch", "498": "skinPaperSwitch", "551": "cardBackThemeSwitch" } },
     chain: [
+      "2026-12-21 屏蔽设置四列弹窗：D[16] 移除两个分类标题，xcSettingsBlocking 仅五阶特效/权御全显/屏蔽设置。addFrame → _0x5fdac7 → blockEffectPanel，blockEffectDialog 按4+4+4+1排列。总开关由13项汇总，手动开启只打开设置，关闭清空13项。skipWindowSwitch 只汇总原5项，globalConfig.effectBlockSwitch 只汇总原6项。_0x4484c9 跳过弹窗和入口；_0x4bdee5 跳过旧特效汇总回填，blockingPreferences 按子项保存。initFrame(true)/Exit 释放事件和延迟打开任务。",
       "2026-11-10按用户最终更正，仅水平间距减3px，非垂直：D模板16 .xc-settings-grid原column-gap=0、三等分；横向padding由0改两侧各4.5px，总内容宽少9px，相邻按钮中心距离少3px、左右外列各内移3px增加边框留白。row-gap8px、上下padding8/12px及全部事件/状态/生命周期保持。settings-grid真实Chromium20项通过，含三组实际几何对照与原缩放/补位/齿轮/弹窗/重建；仅编码模板该属性变化，未游戏内实测。回退padding为8px 0 12px即可。",
       "屏蔽弹窗居中02:28已持锁备份原子同步主脚本；备份before-block-dialog-center-20261109-022801-521.bak，源目标SHA256=7a19e630baf8b5184a169caa1b63cea5c36e4b0da42923a83b3c6dc1b9a1c67d，实际语法通过，版本仍1.0.7。未热注入，待重载。",
       "屏蔽设置弹窗居中：blockEffectContainer.explanation -> _0x5fdac7的o原按入口right+10/top定位，网格移位后仍跟随按钮。现blockEffectDialog的--dialog-left/top固定50%，复用fixed/translate居中游戏视口，maxWidth/maxHeight=视口减32px且overflowY:auto。原勾选/汇总/100ms手动入口/resize/关闭按钮/遮罩链保留，无新生命周期状态。修前居中断言失败，修后常规/小窗口各19项（含主面板缩放、重开、可见边界）通过；未游戏内实测。回退仅o函数，不回退列表/齿轮。",
@@ -33538,10 +33539,10 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   },
   skinEffectBlock: {
     title: "皮肤屏蔽 / 新旧皮肤特效漏拦修复",
-    verifiedAt: "2026-10-15",
+    verifiedAt: "2026-12-21",
     sourceFile: "electron-next/resources/daxiaochao.user.js",
     docFile: "doc/武将攻击动效链路.md",
-    searchKeywords: [
+    searchKeywords: ["blockEffectDialog", "屏蔽设置四列弹窗",
       "皮肤屏蔽", "屏蔽局内皮肤特效", "屏蔽弹幕后面", "卡牌标签上面",
       "xcSkinEffectToggle", "xcSkinEffectSwitchRow", "xcSkinEffectsBlocked",
       "setSkinEffectsBlocked", "installSkinEffectBlocker", "clearBlockedSkinAnimation",
@@ -33554,6 +33555,7 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     ],
     decodedIndexes: {},
     chain: [
+      "2026-12-21 按钮已迁至 blockEffectDialog，紧邻屏蔽他人动态之前。installSkinEffectButton → xcSkinEffectTemplate → xcSkinEffectToggle；独立挂载，移除旧卡牌标签和弹幕定位依赖。cleanupSkinEffectButton 清理监听，xcSkinEffectsBlocked 偏好不变。总开关见 settingsAutomaticGrid。",
       "复用 generalAttackAnimation 的已核实入口；本次新增部分为明文控制器/按钮，没有新增混淆解码索引。用户澄清位置为屏蔽弹幕后面、卡牌标签上面，即屏蔽弹幕右侧同行、卡牌标签同列，保留原有明牌框框位置。",
       "xcSkinEffectToggle -> __xcSetSkinEffectsBlocked -> setSkinEffectsBlocked；localStorage.xcSkinEffectsBlocked 保存，首次/非法值默认 false；xc-skin-effects-change 同步 UI。独立于 effectBlockSwitch/blockKillEffectSwitch，关闭原 this/参数/返回值透传。",
       "初版仅拦新版 GongJi/type=3，用户反馈部分皮肤漏拦后确认旧版 NewSkinJudge=0 完全绕过该入口，其他新版动作也被放行。现在 setProto/addFrame -> installSkinEffectBlocker 沿真实座位原型按原型+方法包装 onPlayNewSpEffect/playGeneralSpEffect/generalSpEffectStop1/generalSpEffectStop2/skill_Hurt。新版拦1/2/3/5，保留4转场；旧版专属技能返回false保留外层普通技能名提示，拦受击/全屏后续创建。",
@@ -33715,10 +33717,10 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   },
   topMarqueeBlock: {
     title: "屏蔽弹幕 / 独立模块与顶部跑马灯开关",
-    verifiedAt: "2026-10-17",
+    verifiedAt: "2026-12-21",
     sourceFile: "electron-next/resources/daxiaochao.user.js",
     moduleFile: "electron-next/src/features/top-marquee.js",
-    searchKeywords: [
+    searchKeywords: ["blockEffectDialog", "屏蔽设置四列弹窗",
       "独立弹幕模块", "top-marquee.js", "createTopMarqueeModule", "top-marquee-module.cjs", "__xcAttachTopMarqueeMainPanel", "generation", "后装挂钩", "build:userscript",
       "屏蔽弹幕", "顶部广播", "跑马灯", "全屏弹幕", "设置", "壁纸设置", "明牌框框",
       "wallpaperContainer", "skinPaperSwitch", "文字上方", "explanation", "switch-container",
@@ -33737,6 +33739,7 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       _0x871b: { 134: 'input[id$="Switch"]', 288: "iframe-source", 305: "seatUISwitch", 344: "wallpaperContainer", 472: "iframe", 498: "skinPaperSwitch", 564: "createIframe" },
     },
     chain: [
+      "2026-12-21 屏蔽弹幕位于公告之后。__xcAttachTopMarqueeMainPanel → getTemplate → xcTopMarqueeTemplate → xcTopMarqueeSwitchRow。弹窗四列自然排列，移除旧面板定位和观察器。保持 xcTopMarqueeBlocked、原生广播挂钩及重试代次，统一关闭和回填规则见 settingsAutomaticGrid。",
       "2026-10-17 已实施模块化：src/features/top-marquee.js 为唯一源码，生成器嵌入 top-marquee 区块，仍沿 read-local-script 单脚本注入。核心 IIFE 注入闭包 laya、Laya.timer、storage、日志；第二 IIFE 经 __xcAttachTopMarqueeMainPanel 提供共享 DOM 助手，不读取 window.laya。",
       "模块私有拥有 core/UI/重试及 generation/controllerEpoch/buttonEpoch；start 仅激活，setProto/installTopMarqueeBlocker 与 addFrame 安装，Exit 统一 dispose。返回 start/install/dispose/attachMainPanel/requestMainPanel/detachMainPanel/setBlocked/isBlocked；旧桥保留，停止后调用不重建。",
       "退出时取消两类重试、rAF、观察器及全部自有按钮/窗口监听；旧回调核对任务与世代。后装原生包装器不覆盖，保留其引用的本层但停用副作用，显式重启复用已有层。配置键、按钮布局、广播范围和队列行为不变。",

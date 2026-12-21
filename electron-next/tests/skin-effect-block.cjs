@@ -18,8 +18,8 @@ function slice(start, end) {
 }
 const controller = slice("  // 局内皮肤攻击动效：", "  // 顶部跑马灯：");
 const skinButton = slice("  // 皮肤屏蔽按钮：", "  // 顶部广播按钮：");
-const marqueeButton = slice("  // 顶部广播按钮：", "  function waitForCardBackSwitch(");
-const marqueeController = slice("  // 顶部跑马灯：", "  async function setProto()");
+const marqueeButton = slice("  // 顶部广播按钮：", "  // BEGIN GENERATED MODULE: native-skin-groups");
+const marqueeController = slice("  // 顶部跑马灯：", "  const eightPlayerGeneralPool = (() => {");
 const helpers = slice("  function findSwitchContainer(", "  function setLocalSkinSwitchState(") +
   slice("  function getHandSortSwitchAnchor(", "  // 皮肤屏蔽按钮：");
 const tooltip = slice("  let _0x5ee876 =", "  function _0x208a6c()");
@@ -156,12 +156,14 @@ async function checks() {
   header.addEventListener("click", () => headerClicks++);
   function alignment(label) {
     topMarquee.requestMainPanel();
-    layoutSkinEffectButton();
-    const a = center(document.querySelector("#xcSkinEffectSwitchRow .slider"));
-    const x = center(getHandSortSwitchAnchor(document.getElementById("cardLabelSwitch")));
-    const y = center(getHandSortSwitchAnchor(document.getElementById("xcTopMarqueeToggle")));
-    check(Math.abs(a.x - x.x) < 1 && Math.abs(a.y - y.y) < 1 && a.x > y.x,
-      label + " beside marquee, aligned with card-label column " + JSON.stringify({ a, x, y }));
+    const dialog = document.getElementById("blockEffectDialog");
+    if (!dialog.open) dialog.showModal();
+    const cell = document.getElementById("xcSkinEffectSwitchRow");
+    const a = center(cell.querySelector(".slider"));
+    const heal = center(dialog.querySelector("#blockHealEffectSwitch + .slider"));
+    const other = center(dialog.querySelector("#blockSkinStateSwitch + .slider"));
+    check(dialog.contains(cell) && Math.abs(a.y - heal.y) < 1 && a.x > heal.x && a.y < other.y,
+      label + " skin effects follow healing and precede other player animations");
     const caption = document.querySelector("#xcSkinEffectSwitchRow > label");
     const reference = document.querySelector("#xcTopMarqueeSwitchRow > label");
     check(caption.getBoundingClientRect().bottom <= document.querySelector("#xcSkinEffectSwitchRow .slider").getBoundingClientRect().top + 1 &&
@@ -305,7 +307,7 @@ async function checks() {
     window.scene = { SelfSeatUi: own, seatContainer: { seatUIs: [own, other] } };
     await new Promise(resolve => setTimeout(resolve, 550));
     check(NativeSeat.prototype.onPlayNewSpEffect !== nativePlay && skinEffectBlockState.retryTimer === null, "late seats are hooked");
-    check(headerClicks === 0 && header.nextElementSibling === settings && settings.contains(input), "button leaves settings collapse chain intact");
+    check(headerClicks === 0 && header.nextElementSibling === settings && input.closest("#blockEffectDialog") && !settings.contains(input), "button leaves settings collapse chain intact");
     document.getElementById("createIframe").style.transform = "scale(.75)";
     await frame();
     alignment("scaled panel");
@@ -319,12 +321,16 @@ async function checks() {
     check(!input.checked && !__xcIsSkinEffectsBlocked(), "caption toggles back off");
     installSkinEffectButton();
     check(document.querySelectorAll("#xcSkinEffectToggle").length === 1, "reinstall has no duplicate controls");
-    const parent = settings.parentElement, clone = parent.cloneNode(true);
+    document.getElementById("blockEffectDialog").close();
+    const parent = document.getElementById("iframe-source"), clone = parent.cloneNode(true);
     clone.querySelector("#xcTopMarqueeSwitchRow").remove();
     clone.querySelector("#xcSkinEffectSwitchRow").remove();
     parent.replaceWith(clone);
-    topMarquee.requestMainPanel();
     installSkinEffectButton();
+    check(!document.getElementById("xcTopMarqueeToggle") && !!document.getElementById("xcSkinEffectToggle"), "skin control mounts before marquee");
+    input.checked = true; input.dispatchEvent(new Event("change"));
+    check(!__xcIsSkinEffectsBlocked(), "detached skin input is inert");
+    topMarquee.requestMainPanel();
     await frame();
     check(document.querySelectorAll("#xcSkinEffectToggle").length === 1 && !document.getElementById("xcSkinEffectToggle").checked,
       "rebuilt panel preserves state and clears old UI handlers");

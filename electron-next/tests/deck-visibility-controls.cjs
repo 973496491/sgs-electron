@@ -29,7 +29,7 @@ async function browserChecks(){
   settings.previousElementSibling.classList.add('active');
   settingsLayout.mount();
   const marquee=createTopMarqueeModule({window,document,storage,getLaya:()=>null,getTimer:()=>null});
-  marquee.start();marquee.attachMainPanel({findSwitchContainer,clearDuplicateIds,getAnchor:getHandSortSwitchAnchor,placeControl:settingsLayout.place});
+  marquee.start();marquee.attachMainPanel({getTemplate:()=>document.getElementById("xcTopMarqueeTemplate")});
   let cards=Array.from({length:50},(_,i)=>({id:i+1,key:i+1}));
   let discardCards=[];
   const options={document,window,storage,placeControl:settingsLayout.place,readCards:()=>cards,readDiscardCards:()=>discardCards,renderKnownCard:card=>{
@@ -53,13 +53,12 @@ async function browserChecks(){
   }
   function quanyuAlignment(){
     const own=center(document.querySelector('#xcQuanYuDisplayControl .slider'));
-    const skin=center(document.querySelector('#xcSkinEffectSwitchRow .slider'));
-    const deck=center(control().querySelector('.slider'));
-    const marquee=center(document.querySelector('#xcTopMarqueeSwitchRow .slider'));
-    assert(Math.abs(own.x-marquee.x)<1&&own.y>skin.y&&own.y>deck.y,
-      'quanyu starts second blocking row '+JSON.stringify({own,skin,deck}));
+    const general=center(document.querySelector('#generalSwitch + .slider'));
+    const gear=center(document.querySelector('#effectBlockSwitch + .slider'));
+    assert(Math.abs(own.y-general.y)<1&&Math.abs(gear.y-own.y)<1&&own.x>general.x&&own.x<gear.x,
+      'quanyu between general and gear '+JSON.stringify({own,general,gear}));
   }
-  check('quanyu toggle starts second blocking row with native layout and no gear',()=>{
+  check('quanyu toggle centered in single blocking row with native layout and no gear',()=>{
     quanyuAlignment();
     const node=document.getElementById('xcQuanYuDisplayControl');
     assert(node.parentNode.id==='xcSettingsBlocking');
@@ -170,7 +169,7 @@ async function browserChecks(){
   });
   check('native layout and anchored popup also work with a scaled main panel',()=>{
     document.getElementById('createIframe').style.transform='scale(.8)';marquee.requestMainPanel();alignment();caption().click();
-    layoutSkinEffectButton();quanyuAlignment();
+    quanyuAlignment();
     const box=popup().getBoundingClientRect(),anchor=caption().getBoundingClientRect();
     assert(Math.abs(box.left-anchor.left)<20&&box.bottom<=innerHeight);
     document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));assert(!popup());

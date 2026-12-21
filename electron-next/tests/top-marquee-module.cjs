@@ -52,7 +52,7 @@ function harness(saved) {
   };
   const api = createTopMarqueeModule(options);
   return { api, options, window, document, jobs, storage, logs, events, layer, manager, nativeShow, laya,
-    host: { findSwitchContainer() {}, clearDuplicateIds() {}, getAnchor() {} },
+    host: { getTemplate: () => null },
     ready(value) { ready = value; }, reads: () => reads,
     run(id) { const job = jobs.get(id); assert(job); jobs.delete(id); job.callback(); },
   };
@@ -147,14 +147,13 @@ check("failed persistence or logging does not break the toggle", () => {
 });
 check("actual core and second-IIFE host wiring share the same instance", () => {
   const h = harness("true");
-  let deckDisposals = 0;
+  let deckDisposals = 0, panelDisposals = 0;
   let deckOrderResets = 0;
   const sandbox = {
     window: h.window, document: h.document, laya: h.laya, Laya: { timer: h.options.getTimer() },
     localStorage: h.options.storage, appendLocalSkinDebugLine: (text, force) => {
       assert.equal(force, false); h.logs.push(text);
     },
-    ...h.host, getHandSortSwitchAnchor: h.host.getAnchor,
     _0x41a3d0: () => "", handCards: { setMatchActive(value) { assert.equal(value, false); } },
     cardThemeFeature: { dispose() {} },
     cardEffectsFeature: { dispose() {} }, cardThemeClient: { dispose() {} },
@@ -167,7 +166,8 @@ check("actual core and second-IIFE host wiring share the same instance", () => {
     shiXiTags: { dispose() {} },
     autoMonthCards: { dispose() {} },
     cardMarkStack: { dispose() {} },
-    secKillPanel: { dispose() {} },
+    secKillPanel: { dispose() {} }, cleanupSkinEffectBlocker() {},
+    blockEffectPanel: { dispose() { panelDisposals++; } },
     aliveCountrySummary: { stop() {} },
     deckVisibilityPanel: { dispose() { deckDisposals++; } },
     Zone: { resetDeckOrder() { deckOrderResets++; } },
@@ -181,7 +181,8 @@ check("actual core and second-IIFE host wiring share the same instance", () => {
   assert.equal(vm.runInContext("installTopMarqueeBlocker()", context), true);
   h.manager.nowPlayeNoticeId = 3; h.layer.ShowMarquee({ ID: 3 }, true);
   assert.equal(h.manager.ended, 1); assert.equal(h.layer.calls.length, 0);
-  vm.runInContext(slice("  function Exit() {", "    cleanupSkinEffectBlocker();") + "\n  }\nExit();", context);
+  vm.runInContext(slice("  function Exit() {", "    quanYuDisplay.cleanupControls();") + "\n  }\nExit();", context);
+  assert.equal(panelDisposals, 1);
   assert.equal(deckDisposals, 1);
   assert.equal(deckOrderResets, 1);
   assert.equal(h.jobs.size, 0); assert.equal(h.layer.ShowMarquee, h.nativeShow);

@@ -160,15 +160,14 @@ async function checks() {
   function alignment(label) {
     topMarquee.requestMainPanel();
     const target = center(document.querySelector("#xcTopMarqueeSwitchRow .slider"));
-    const column = center(getHandSortSwitchAnchor(document.getElementById("seatUISwitch")));
-    const row = center(getHandSortSwitchAnchor(document.getElementById("skinPaperSwitch")));
-    check(document.getElementById('xcTopMarqueeSwitchRow').parentNode.id === 'xcSettingsBlocking' &&
-      getComputedStyle(document.getElementById('xcTopMarqueeSwitchRow')).position === 'static',
-      label + " marquee uses blocking list normal flow");
+    const dialog = document.getElementById("blockEffectDialog");
+    const row = document.getElementById("xcTopMarqueeSwitchRow");
+    check(dialog.contains(row) && row.previousElementSibling.querySelector("#skipNoticeWindowSwitch") &&
+      getComputedStyle(row).position === "static" && row.getBoundingClientRect().height > 30,
+      label + " marquee follows announcements in the dialog");
     const captionNode = document.querySelector('#xcTopMarqueeSwitchRow > label[for="xcTopMarqueeToggle"]');
-    const nativeCaption = document.querySelector("#wallpaperContainer .explanation");
+    const nativeCaption = dialog.querySelector(".explanation");
     const caption = captionNode.getBoundingClientRect();
-    const nativeRect = nativeCaption.getBoundingClientRect();
     const slider = document.querySelector("#xcTopMarqueeSwitchRow .slider").getBoundingClientRect();
     check(caption.bottom <= slider.top + 1 && Math.abs(caption.left + caption.width / 2 - target.x) < 1 &&
       ["fontSize", "fontFamily", "fontWeight", "lineHeight", "color"].every(key => getComputedStyle(captionNode)[key] === getComputedStyle(nativeCaption)[key]),
@@ -190,12 +189,13 @@ async function checks() {
     Laya.timer.once(100, active, () => { throw Error("destroyed banner timer survived"); });
     chat.BannerSystemNoticeList.push({ ID: 3 }, { ID: 4 });
     check(topMarquee.requestMainPanel(), "button installs into actual panel");
+    document.getElementById("blockEffectDialog").showModal();
     alignment("native panel");
     let input = document.getElementById("xcTopMarqueeToggle");
     input.click();
     check(input.checked && __xcIsTopMarqueeBlocked() && localStorage.getItem("xcTopMarqueeBlocked") === "true", "click enables and persists block");
-    check(headerClicks === 0 && header.nextElementSibling === settings && settings.contains(input),
-      "toggle follows settings collapse and leaves native header chain intact");
+    check(headerClicks === 0 && header.nextElementSibling === settings && input.closest("#blockEffectDialog") && !settings.contains(input),
+      "toggle is independent from the settings collapse and leaves native header chain intact");
     check(active.destroyed && layer.marqueeUIList.items.size === 0 && manager.nowPlayeNoticeId === 0,
       "enabling removes existing top banners and releases active new message");
     check(!gameTimers.some(t => t.owner === active || t.callback === manager.OnTimeOut), "visible banner and timeout timers cleared");
@@ -268,7 +268,8 @@ async function checks() {
     check(!input.checked && headerClicks === 0, "caption toggles without collapsing settings");
     topMarquee.requestMainPanel();
     check(document.querySelectorAll("#xcTopMarqueeToggle").length === 1, "button reinstall has no duplicates");
-    const parent = settings.parentElement;
+    document.getElementById("blockEffectDialog").close();
+    const parent = document.getElementById("iframe-source");
     const clone = parent.cloneNode(true);
     clone.querySelector("#xcTopMarqueeSwitchRow").remove();
     parent.replaceWith(clone);

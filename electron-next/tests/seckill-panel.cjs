@@ -13,7 +13,7 @@ const standard = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789
 const decode = text => Buffer.from([...text].map(c => alphabet.includes(c) ? standard[alphabet.indexOf(c)] : c).join(''), 'base64').toString('utf8');
 const template = strings.filter(x => x.length > 3000).map(decode).find(x => x.includes('id="wallpaperContainer"'));
 function slice(a, b) { const i = source.indexOf(a), j = source.indexOf(b, i); assert(i >= 0 && j > i); return source.slice(i, j); }
-const controller = slice('  const secKillPanel = (() => {', '  function addFrame() {');
+const controller = slice('  const settingsLayout = (() => {', '  function addFrame() {');
 const layout = slice('  function _0x3f649d(', '  const _0x1b7acc =');
 assert(slice('  function addFrame() {', '  function _0x4484c9() {').includes('secKillPanel.mount();'));
 assert(slice('  function Exit() {', '  function _0x3e479a() {').includes('secKillPanel.dispose();'));
@@ -27,6 +27,7 @@ function browserChecks() {
   let genericChanges = 0, stopped = 0;
   document.addEventListener('change', () => genericChanges++);
   const setting = toggle().closest('.setting');
+  settingsLayout.mount();
   setting.previousElementSibling.classList.add('active');
   setting.style.maxHeight = setting.scrollHeight + 'px';
   const oldInput = toggle();
@@ -35,10 +36,12 @@ function browserChecks() {
   check('template hides list before initialization', () => assert(panel().hidden && panel().getBoundingClientRect().height === 0));
   secKillPanel.mount(); secKillPanel.mount();
   check('mount is default off and idempotent', () => assert(!toggle().checked && handlers.length === 1));
-  check('switch is directly below card beautification', () => {
+  check('live layout keeps the switch in normal settings below the blocking row', () => {
     const row = document.getElementById('xcSecKillControlRow');
-    assert(row.previousElementSibling.contains(document.getElementById('cardThemeContainer')));
-    assert(row.getBoundingClientRect().top >= row.previousElementSibling.getBoundingClientRect().bottom);
+    const blocking = document.getElementById('xcSettingsBlocking');
+    assert(row.parentNode.id === 'xcSettingsDaily' && row.style.order === '3');
+    assert(row.getBoundingClientRect().top >= blocking.getBoundingClientRect().bottom);
+    assert(document.getElementById('cardThemeContainer').parentNode.id === 'xcSettingsGeneral');
   });
   const list = document.getElementById('secKillList');
   list.innerHTML = '<label><input type="checkbox" data-seckill="true" checked>active item</label><label><input type="checkbox" data-seckill="true" disabled>locked item</label>';

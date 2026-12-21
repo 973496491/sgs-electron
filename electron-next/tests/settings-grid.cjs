@@ -63,20 +63,23 @@ async function browserChecks() {
   const general=()=>document.getElementById('xcSettingsGeneral'), blocking=()=>document.getElementById('xcSettingsBlocking');
   const setting=()=>general().closest('.setting');
   const openParent=()=>{setting().previousElementSibling.classList.add('active');setting().style.maxHeight='5000px';};
-  const host={findSwitchContainer,clearDuplicateIds,clearText:setLocalSkinLabel,getAnchor:getHandSortSwitchAnchor,
-    placeControl:settingsLayout.place,getControls:()=>({exchange:document.getElementById('CDKNotificationSwitch'),debug:document.getElementById('localSkinDebugSwitch'),settings:document.getElementById('wallpaperContainer')})};
+  const host={getTemplate:()=>document.getElementById("xcTopMarqueeTemplate")};
   const hand=createHand({window,document,storage,handHost:{connect:()=>()=>{},replay(){}},
     client:{getContainer:()=>null,getScene:()=>null,getSelectionContext:()=>null,isEnabled:()=>true,sort:()=>true,click(){},isHandCard:()=>false}});
   const marquee=createMarquee({window,document,storage,getLaya:()=>null,getTimer:()=>null});
   const deck=createDeck({window,document,storage,placeControl:settingsLayout.place,readCards:()=>[],readDiscardCards:()=>[],renderKnownCard:()=>document.createElement('span')});
+  window.__xcIsTopMarqueeBlocked=()=>marquee.isBlocked();
+  window.__xcSetTopMarqueeBlocked=value=>marquee.setBlocked(value);
   function mount(){
+    if(!blockEffectPanel){_0x5fdac7();bindSwitches();}
+
     openParent();settingsLayout.mount();secKillPanel.mount();
     hand.start();waitForCardBackSwitch(0);
     marquee.start();marquee.attachMainPanel(host);installSkinEffectButton();
     deck.start();deck.mountControls();quanYuDisplay.mountControls();_0x3f649d();
     window[popupTable[554]]=window.innerWidth;_0x47344d();
   }
-  function cleanup(){tenYear.unmountSettings();hand.dispose();marquee.dispose();deck.dispose();quanYuDisplay.cleanupControls();cleanupSkinEffectButton();secKillPanel.dispose();}
+  function cleanup(){blockEffectPanel?.dispose();tenYear.unmountSettings();hand.dispose();marquee.dispose();deck.dispose();quanYuDisplay.cleanupControls();cleanupSkinEffectButton();secKillPanel.dispose();}
   const ordered=grid=>Array.from(grid.children).filter(n=>n.querySelector('input')&&getComputedStyle(n).display!=='none').sort((x,y)=>+getComputedStyle(x).order-+getComputedStyle(y).order);
   function assertGrid(grid){
     assert(getComputedStyle(grid).display==='grid','grid display');
@@ -198,7 +201,7 @@ async function browserChecks() {
       const width=document.documentElement.clientWidth,height=document.documentElement.clientHeight;
       assert(Math.abs(rect.left+rect.width/2-width/2)<1,'horizontal viewport center');
       assert(Math.abs(rect.top+rect.height/2-height/2)<1,'vertical viewport center');
-      assert(rect.left>=15&&rect.top>=15&&rect.right<=width-15&&rect.bottom<=height-15,'visible viewport bounds');
+      assert(rect.left>=15&&rect.top>=15&&rect.right<=width-15&&rect.bottom<=height-15,'visible viewport bounds '+JSON.stringify([rect,width,height,innerWidth,innerHeight]));
     }
     open();assert(dialog.open);centered();dialog.querySelector('.dialog-close-btn').click();assert(!dialog.open,'original close button');
     const shell=document.getElementById('createIframe'),transform=shell.style.transform;
@@ -208,14 +211,79 @@ async function browserChecks() {
     dialog.close();shell.style.transform=transform;
     open();centered();dialog.dispatchEvent(new MouseEvent('click',{bubbles:true}));assert(!dialog.open,'original backdrop close');
   });
+  const blockDialog=()=>document.getElementById('blockEffectDialog'),master=()=>document.getElementById('effectBlockSwitch');
+  const cells=()=>[...blockDialog().querySelectorAll('.dialog-content > .switch-container')];
+  const names=['屏蔽广告','屏蔽MVP结算','屏蔽开包动画','屏蔽公告','屏蔽弹幕','屏蔽老仙特效','屏蔽牌局互动','屏蔽锦囊特效','屏蔽击杀特效','屏蔽进场动画','屏蔽回血特效','皮肤屏蔽','屏蔽他人动态'];
+  function checkDialogLayout(){
+    const panel=blockDialog();
+    assert(panel.querySelector('h3').textContent==='屏蔽设置'&&!panel.querySelector('.cardback-title'),'single heading');
+    const rows=cells();assert(rows.map(node=>node.querySelector('.explanation').textContent).join()===names.join(),'13 indexed cells');
+    const box=panel.getBoundingClientRect();
+    assert(Math.abs(box.width-Math.min(480,document.documentElement.clientWidth-32))<1,'dialog width '+box.width);
+    assert(panel.scrollWidth<=panel.clientWidth,'no horizontal scroll');
+    rows.forEach((cell,i)=>{
+      const r=cell.getBoundingClientRect(),slider=cell.querySelector('.slider').getBoundingClientRect();
+      const caption=cell.querySelector('.explanation').getBoundingClientRect();
+      assert(slider.width===56&&caption.bottom<=slider.top+1&&Math.abs(slider.left+slider.width/2-r.left-r.width/2)<1,'centered '+i);
+      assert(cell.scrollWidth<=cell.clientWidth+1,'caption fits '+i);
+      if(i%4)assert(r.left>=rows[i-1].getBoundingClientRect().right-1&&Math.abs(r.top-rows[i-1].getBoundingClientRect().top)<1,'same row '+i);
+      if(i>=4)assert(r.top>=rows[i-4].getBoundingClientRect().bottom&&Math.abs(r.left-rows[i-4].getBoundingClientRect().left)<1,'new row '+i);
+    });
+  }
+  check('one heading and 4+4+4+1 centered cells',()=>{blockDialog().showModal();checkDialogLayout();blockDialog().close();});
+  master().click();await new Promise(resolve=>setTimeout(resolve,140));
+  check('master opens without enabling effects',()=>{
+    assert(blockDialog().open&&!master().checked&&!globalConfig.effectBlockSwitch&&!globalConfig.skipWindowSwitch);
+    blockDialog().close();
+  });
+  const prefControls=()=>cells().map(cell=>cell.querySelector('input'));
+  check('all 13 independent changes update the master without mixing the two legacy groups',()=>{
+    for(const input of prefControls()){
+      const local=input.dataset.group==='local',win=input.dataset.group==='skipWindow';
+      input.click();
+      assert(input.checked&&master().checked,input.id+' on');
+      assert(globalConfig.skipWindowSwitch===win&&globalConfig.effectBlockSwitch===(!local&&!win),input.id+' group');
+      assert(local?!Object.hasOwn(globalConfig,input.id):globalConfig[input.id],input.id+' config');
+      input.click();
+      assert(!input.checked&&!master().checked&&!globalConfig.effectBlockSwitch&&!globalConfig.skipWindowSwitch,input.id+' off');
+    }
+  });
+  check('mixed master off clears all persisted choices and leaves neighboring preferences alone',()=>{
+    for(const input of prefControls())input.click();
+    assert(prefControls().every(input=>input.checked)&&master().checked,'mixed');
+    master().click();
+    assert(!master().checked&&prefControls().every(input=>!input.checked),'master off');
+    assert(!marquee.isBlocked()&&!window.__xcIsSkinEffectsBlocked()&&saved.get('xcTopMarqueeBlocked')==='false'&&localStorage.getItem('xcSkinEffectsBlocked')==='false','local prefs');
+    assert(!globalConfig.effectBlockSwitch&&!globalConfig.skipWindowSwitch&&quanYuDisplay.allSelected);
+    for(const key of blockingPreferences)assert(settingsWrites.get(key)===false&&localStorage.getItem(Id_Key_Value.find(([k])=>k===key)[1])==='false',key+' off persisted');
+  });
+  const savedSettings=Array.from(settingsWrites,([settingKey,value])=>({settingKey,value:String(value)}));
+  master().click();blockEffectPanel.dispose();_0x5fdac7();
+  await new Promise(resolve=>setTimeout(resolve,130));
+  await setServerSetting(true,savedSettings);
+  check('remount cancels delayed opens and account restore preserves all-off',()=>{
+    assert(!blockDialog().open&&!master().checked&&prefControls().every(input=>!input.checked));
+    assert(savedSettings.length===11&&savedSettings.every(s=>s.value==='false'),'all static keys saved');
+  });
+  window.__xcSetSkinEffectsBlocked(true);
+  await setServerSetting(true,[{settingKey:'effectBlockSwitch',value:'false'},{settingKey:'skipNoticeWindowSwitch',value:'true'}]);
+  check('restoring the old summary never clears local flags or activates unrelated effects',()=>{
+    assert(window.__xcIsSkinEffectsBlocked()&&master().checked&&globalConfig.skipNoticeWindowSwitch&&!globalConfig.effectBlockSwitch,'restore');
+    document.getElementById('skipNoticeWindowSwitch').click();
+    assert(master().checked&&!globalConfig.skipWindowSwitch,'local only');
+    window.__xcSetSkinEffectsBlocked(false);assert(!master().checked,'bridge off');
+    blockEffectPanel.dispose();globalConfig.skipWindowSwitch=true;_0x5fdac7();
+    assert(prefControls().filter(input=>input.checked).length===5,'migrate five old window preferences');
+    master().click();assert(!master().checked);
+  });
   check('blocking heading matches daily style and precedes daily section',()=>{
     const heading=document.getElementById('xcSettingsBlockingHeading'),daily=document.getElementById('xcSettingsDaily').previousElementSibling;
     assert(heading.textContent==='屏蔽设置'&&heading.className===daily.className);
     for(const k of ['fontSize','color','fontWeight','paddingTop'])assert(getComputedStyle(heading)[k]===getComputedStyle(daily)[k]);
     assert(heading.compareDocumentPosition(daily)&Node.DOCUMENT_POSITION_FOLLOWING);
   });
-  check('blocking list has exact requested order and 3+2 rows',()=>{
-    assert(ordered(blocking()).map(n=>n.querySelector('input').id).join(',')==='xcTopMarqueeToggle,xcSkinEffectToggle,generalSwitch,xcQuanYuDisplayToggle,effectBlockSwitch');
+  check('blocking list has one row in the requested order',()=>{
+    assert(ordered(blocking()).map(n=>n.querySelector('input').id).join(',')==='generalSwitch,xcQuanYuDisplayToggle,effectBlockSwitch');
   });
   check('four settings sections have exact titles, shared style and requested order',()=>{
     const headings=Array.from(setting().querySelectorAll(':scope > h4[data-xc-settings-heading]'));
@@ -246,13 +314,13 @@ async function browserChecks() {
       localSkinThemeSwitch:'本地使用当前未拥有的皮肤, 打开后自动开启皮肤互通, 如:魔孙权通界孙权皮肤',
       xcTopMarqueeToggle:'关闭顶部烦人的公告跑马灯',
     })){
-      const input=document.getElementById(id),item=input.closest('.xc-settings-flow-item');assert(item.getAttribute('data-tooltip')===text,id+' tooltip');
+      const input=document.getElementById(id),item=input.closest('.xc-settings-flow-item,.switch-container[data-tooltip]');assert(item.getAttribute('data-tooltip')===text,id+' tooltip');
     }
   }
   check('remaining requested tooltips match verbatim on actual dynamic owner controls',assertDescriptions);
   function assertHoverDescriptions(){
     for(const id of ['localSkinThemeSwitch','xcTopMarqueeToggle']){
-      const input=document.getElementById(id),item=input.closest('.xc-settings-flow-item');
+      const input=document.getElementById(id),item=input.closest('.xc-settings-flow-item,.switch-container[data-tooltip]');
       const caption=item.querySelector('.explanation,.xc-settings-caption'),slider=item.querySelector('.slider');
       _0x154f77();
       caption.dispatchEvent(new MouseEvent('mouseover',{bubbles:true,relatedTarget:null}));
@@ -284,7 +352,7 @@ async function browserChecks() {
   const generalIDs=ordered(general()).map(n=>n.querySelector('input').id).join(',');
   for(let i=0;i<5;i++)mount();await next();
   check('repeated installs keep unique controls and stable normal-flow styles',()=>{
-    assert(ordered(general()).map(n=>n.querySelector('input').id).join(',')===generalIDs&&ordered(blocking()).length===5);assert(styles===ordered(general()).concat(ordered(blocking())).map(n=>n.getAttribute('style')).join('|'));
+    assert(ordered(general()).map(n=>n.querySelector('input').id).join(',')===generalIDs&&ordered(blocking()).length===3);assert(styles===ordered(general()).concat(ordered(blocking())).map(n=>n.getAttribute('style')).join('|'));
     assertGears();
     assert(!document.querySelector('#localSkinThemeLabel .xc-settings-gear')&&!dialogNode());
     assertDescriptions();
@@ -299,6 +367,7 @@ async function browserChecks() {
   const markup=document.getElementById('iframe-source').innerHTML;
   const oldLocal=document.getElementById('localSkinThemeSwitch').closest('label.switch');
   const oldSource=document.getElementById('cardBackThemeSwitch');
+  const oldMaster=master(),oldNotice=document.getElementById('skipNoticeWindowSwitch');
   cleanup();document.getElementById('iframe-source').innerHTML=markup;
   // Remove copied dynamic DOM; each owner recreates its own handlers.
   for(const id of ['localSkinThemeSwitch','localSkinDebugSwitch']){const input=document.getElementById(id);input?.closest('.xc-settings-flow-item')?.remove();}
@@ -306,7 +375,11 @@ async function browserChecks() {
   mount();await next();
   check('rebuilding the grid never restores hand settings',()=>assert(!document.querySelector('#handSortPanelSwitch,#xcHandSortSwitchRow,#xcHandSortSettingsButton,#handSortPanelLabel')));
   check('DOM rebuild restores list layout and dynamic owners without duplicate inputs',()=>{
-    assertGrid(general());assertGrid(blocking());assert(ordered(general()).map(n=>n.querySelector('input').id).join(',')===generalIDs&&ordered(blocking()).length===5);
+    blockDialog().showModal();checkDialogLayout();blockDialog().close();
+    oldNotice.click();oldMaster.click();
+    assert(!globalConfig.skipNoticeWindowSwitch,'detached option cannot write');
+    assert(master().checked&&marquee.isBlocked()&&window.__xcIsSkinEffectsBlocked(),'rebuilt local-only master');
+    assertGrid(general());assertGrid(blocking());assert(ordered(general()).map(n=>n.querySelector('input').id).join(',')===generalIDs&&ordered(blocking()).length===3);
     const ids=Array.from(setting().querySelectorAll('input[id]'),n=>n.id);assert(ids.length===new Set(ids).size);
     assertGears();
     assert(!document.querySelector('#localSkinThemeLabel .xc-settings-gear')&&!dialogNode());
@@ -344,10 +417,22 @@ async function browserChecks() {
 const browser=['C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(fs.existsSync);assert(browser);
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'xc-settings-grid-test-')),file=path.join(dir,'test.html');
 const html=template.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/url\([^)]*\)/g,'none').replace(/\bsrc="https?:[^"]*"/g,'');
-const stubs='const LOCAL_SKIN_SWITCH_ID="localSkinThemeSwitch",LOCAL_SKIN_LABEL_ID="localSkinThemeLabel",LOCAL_SKIN_TEXT="本地皮肤",DEBUG_SWITCH_ID="localSkinDebugSwitch",DEBUG_LABEL_ID="localSkinDebugLabel",DEBUG_TEXT="打开调试",DEBUG_BUTTON_X_OFFSET=0;function isLocalSkinLocked(){return false}function setLocalSkinSwitchState(i,v){i.checked=v;i.disabled=v}function enableLocalSkinFromButton(){}function setDebugSwitchState(i){i.checked=false}function openDebugFromButton(){}const laya={gamescene:null};function _0x43fd79(){}function appendLocalSkinDebugLine(){}let blocked=false;window.__xcSetSkinEffectsBlocked=v=>blocked=v;window.__xcIsSkinEffectsBlocked=()=>blocked;';
+const stubs='const LOCAL_SKIN_SWITCH_ID="localSkinThemeSwitch",LOCAL_SKIN_LABEL_ID="localSkinThemeLabel",LOCAL_SKIN_TEXT="本地皮肤",DEBUG_SWITCH_ID="localSkinDebugSwitch",DEBUG_LABEL_ID="localSkinDebugLabel",DEBUG_TEXT="打开调试",DEBUG_BUTTON_X_OFFSET=0;function isLocalSkinLocked(){return false}function setLocalSkinSwitchState(i,v){i.checked=v;i.disabled=v}function enableLocalSkinFromButton(){}function setDebugSwitchState(i){i.checked=false}function openDebugFromButton(){}const laya={gamescene:null};function _0x43fd79(){}function appendLocalSkinDebugLine(){}';
 const tables=require('../../doc/彩虹表.js').tables;
-const popupStubs='const globalConfig={},popupTable='+JSON.stringify(tables._0x871b.all)+',themeTable='+JSON.stringify(tables._0x262d.all)+';const _0x41a3d0=i=>popupTable[i],_0x43fec8=i=>themeTable[i];function _0x126168(){return ()=>{}}function _0x327542(){throw Error("unexpected popup fallback")}';
-fs.writeFileSync(file,'<!doctype html><meta charset="utf-8"><style>#createIframe{width:380px;transform-origin:top left}*{transition:none!important;animation:none!important}</style><div id="createIframe"><div id="iframe-source">'+html+'</div></div><pre id="xcSettingsGridTestResult">PENDING</pre><script>'+stubs+popupStubs+factories+helpers+layout+owners+popups+tooltips+bootstrap+'('+browserChecks.toString()+')().catch(e=>document.getElementById("xcSettingsGridTestResult").textContent=JSON.stringify({error:e.stack}));</script>');
+const preferences=[
+  'const settingsWrites=new Map(),recSetting=({settingKey,value})=>settingsWrites.set(settingKey,value),_0x2dd085=()=>{};',
+  'const _0x3cdad4={v:true,userID:123},_0x4efae6=k=>('+JSON.stringify(tables._0x3911.all)+')[k],_0x1ca036=k=>('+JSON.stringify(tables._0x2e57.all)+')[k];',
+  'const _0x3bd896=(k,v)=>localStorage.setItem(k,JSON.stringify(v)),_0x18bfd1=(k,d)=>JSON.parse(localStorage.getItem(k))??d,_0x3a819e=_0x18bfd1;',
+  slice('  function isClaimPreference(', '  const _0x2dd085 ='),
+  'const '+slice('    globalConfig = new Proxy(', '  window.XC[_0x4efae6(260)]'),
+  slice('  function _0x4bdee5(', '  async function postBlacklist('),
+  slice('  function _0x2b0073() {','  const _0x12fbeb ='),
+  slice('  let blockEffectPanel = null;', '  function _0x5fdac7()'),
+  'function bindSwitches(){const n=_0x41a3d0;'+slice('    function e(t, e, i) {\n      var a, r;\n      const l = n;\n      var o = t[l(146)]','    (((t = document[n(259)]')+
+    slice('      document.querySelectorAll(".switch").forEach(label => {','      (document[n(259)](n(441))').trim().replace(/,$/,';')+'}',
+].join('\n');
+const popupStubs='const popupTable='+JSON.stringify(tables._0x871b.all)+',themeTable='+JSON.stringify(tables._0x262d.all)+';const _0x41a3d0=i=>popupTable[i],_0x43fec8=i=>themeTable[i];function _0x126168(){return ()=>{}}function _0x327542(){throw Error("unexpected popup fallback")}';
+fs.writeFileSync(file,'<!doctype html><meta charset="utf-8"><style>#createIframe{width:380px;transform-origin:top left}*{transition:none!important;animation:none!important}</style><div id="createIframe"><div id="iframe-source">'+html+'</div></div><pre id="xcSettingsGridTestResult">PENDING</pre><script>'+stubs+popupStubs+preferences+slice("  // 局内皮肤攻击动效：","  // 顶部跑马灯：")+factories+helpers+layout+owners+popups+tooltips+bootstrap+'('+browserChecks.toString()+')().catch(e=>document.getElementById("xcSettingsGridTestResult").textContent=JSON.stringify({error:e.stack}));</script>');
 const output=execFileSync(browser,['--headless','--disable-gpu','--no-sandbox','--no-first-run','--disable-background-networking','--virtual-time-budget=2500','--window-size='+(process.env.SETTINGS_GRID_TEST_WINDOW||'1100,1200'),'--user-data-dir='+path.join(dir,'profile'),'--screenshot='+path.join(dir,'layout.png'),'--dump-dom','file:///'+file.replace(/\\/g,'/')],{encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:8e6,stdio:['ignore','pipe','pipe']});
 fs.writeFileSync(path.join(dir,'dom.html'),output);process.stdout.write('Artifacts: '+dir+'\n');
 const match=output.match(/<pre id="xcSettingsGridTestResult">([^<]+)<\/pre>/);assert(match&&match[1]!=='PENDING');
