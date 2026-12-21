@@ -15,7 +15,8 @@ const owners=slice('  const quanYuDisplay =','  function _0x43fd79({')+slice('  
 const tooltips=slice('  let _0x5ee876 = !1,','  function _0x208a6c()');
 function originalFunction(name){const i=source.indexOf('  function '+name+'('),j=source.indexOf('\n  }\n',i);assert(i>=0&&j>i);return source.slice(i,j+5);}
 const popups=['initCardThemePopup','_0x208a6c','_0x310ee8','_0x5fdac7'].map(originalFunction).join('\n');
-const bootstrap=originalFunction('waitForCardBackSwitch');
+const bootstrap=slice('  function setLocalSkinSwitchState(', '  function findLocalSkinLayoutParent(')+
+  slice('  let skinPanelTimer =', '  function runLocalSkinEnableInline()');
 async function browserChecks() {
   const results=[],check=(name,fn)=>{fn();results.push(name);};
   const assert=(v,m)=>{if(!v)throw Error(m||'assertion failed');};
@@ -92,7 +93,19 @@ async function browserChecks() {
       if(i%3)assert(rect.left>=items[i-1].getBoundingClientRect().right-1,'no overlap');
     }
   }
+  localStorage.removeItem('xcLocalSkinEnabled');
   mount();await next();
+  check('actual local skin toggle is bidirectional, persisted and independent of the card theme',()=>{
+    const button=document.getElementById('localSkinThemeSwitch'), card=document.getElementById('cardBackThemeSwitch'), before=card.checked;
+    assert(!button.checked&&!button.disabled&&!starts,'default off');
+    button.click();waitForCardBackSwitch(0);
+    assert(button.checked&&!button.disabled&&starts===1&&localStorage.xcLocalSkinEnabled==='true');
+    window.__xcLocalSkinSwitch.dispose();window.__xcLocalSkinSwitch.mount();
+    assert(button.checked&&starts===2&&stops===1,'enabled restored');
+    button.click();assert(!button.checked&&!button.disabled&&stops===2&&localStorage.xcLocalSkinEnabled==='false');
+    window.__xcLocalSkinSwitch.dispose();window.__xcLocalSkinSwitch.mount();
+    assert(!button.checked&&starts===2&&card.checked===before,'disabled restored');
+  });
   check('caption is inert and the seat gear opens independent live controls',()=>{
     const input=document.getElementById('localSkinThemeSwitch'),caption=document.getElementById('localSkinThemeLabel'),before=input.checked;
     caption.click();caption.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
@@ -366,6 +379,7 @@ async function browserChecks() {
   check('expanded settings height includes new groups',()=>assert(parseFloat(setting().style.maxHeight)>=setting().scrollHeight));
   const markup=document.getElementById('iframe-source').innerHTML;
   const oldLocal=document.getElementById('localSkinThemeSwitch').closest('label.switch');
+  oldLocal.querySelector('input').click();
   const oldSource=document.getElementById('cardBackThemeSwitch');
   const oldMaster=master(),oldNotice=document.getElementById('skipNoticeWindowSwitch');
   cleanup();document.getElementById('iframe-source').innerHTML=markup;
@@ -385,6 +399,12 @@ async function browserChecks() {
     assert(!document.querySelector('#localSkinThemeLabel .xc-settings-gear')&&!dialogNode());
     assertDescriptions();
     assertHoverDescriptions();
+  });
+  check('rebuilt settings keep one active skin switch and discard the old control',()=>{
+    const button=document.getElementById('localSkinThemeSwitch');
+    oldLocal.querySelector('input').click();
+    assert(button.checked&&starts===3&&stops===2);
+    button.click(); assert(!button.checked&&stops===3);
   });
   check('scale settings rebuild preserves preferences and rejects stale detached handlers',()=>{
     tenYear.sync();clickGear();const stale=document.getElementById('xcTenYearScale-static'),old=tenYear.getScales();
@@ -417,7 +437,7 @@ async function browserChecks() {
 const browser=['C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(fs.existsSync);assert(browser);
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'xc-settings-grid-test-')),file=path.join(dir,'test.html');
 const html=template.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/url\([^)]*\)/g,'none').replace(/\bsrc="https?:[^"]*"/g,'');
-const stubs='const LOCAL_SKIN_SWITCH_ID="localSkinThemeSwitch",LOCAL_SKIN_LABEL_ID="localSkinThemeLabel",LOCAL_SKIN_TEXT="本地皮肤",DEBUG_SWITCH_ID="localSkinDebugSwitch",DEBUG_LABEL_ID="localSkinDebugLabel",DEBUG_TEXT="打开调试",DEBUG_BUTTON_X_OFFSET=0;function isLocalSkinLocked(){return false}function setLocalSkinSwitchState(i,v){i.checked=v;i.disabled=v}function enableLocalSkinFromButton(){}function setDebugSwitchState(i){i.checked=false}function openDebugFromButton(){}const laya={gamescene:null};function _0x43fd79(){}function appendLocalSkinDebugLine(){}';
+const stubs='const LOCAL_SKIN_SWITCH_ID="localSkinThemeSwitch",LOCAL_SKIN_LABEL_ID="localSkinThemeLabel",LOCAL_SKIN_TEXT="本地皮肤",DEBUG_SWITCH_ID="localSkinDebugSwitch",DEBUG_LABEL_ID="localSkinDebugLabel",DEBUG_TEXT="打开调试",DEBUG_BUTTON_X_OFFSET=0;const nativeSkinLink={getHolder:()=>({GetOnlineSKinList(){},SendClientGeneralSkinReq(){}})};window.SGSMODULE=[];window.__xcLayaFacade=()=>({GetWindow(){}});let starts=0,stops=0;function runLocalSkinEnableInline(){starts++;window.__localSkinDebug={started:true,stop(){if(this.started)stops++;this.started=false;}};return true}function notifyLocalSkinError(e){throw e}function notifyLocalSkinInfo(){}function setDebugSwitchState(i){i.checked=false}function openDebugFromButton(){}const laya={gamescene:null};function _0x43fd79(){}function appendLocalSkinDebugLine(){}';
 const tables=require('../../doc/彩虹表.js').tables;
 const preferences=[
   'const settingsWrites=new Map(),recSetting=({settingKey,value})=>settingsWrites.set(settingKey,value),_0x2dd085=()=>{};',

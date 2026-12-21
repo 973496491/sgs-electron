@@ -69,5 +69,6 @@ check(`const unknown={clientID:42,realGeneralID:9,closeSelectSkinId:909,closeSel
 check(`__xcGetLocalSkinScene=()=>null;const e=receive(999);if(e.SkinID!==999)throw Error('unavailable scope changed response')`);
 assert(source.includes('localSkinSelections.record(this)'));
 assert(source.includes('localSkinSelections.reset();'));
-assert.equal((source.match(/window\.__xcResetLocalSkinSelections\?\.\(\);/g)||[]).length,2);
+assert(source.includes('window.__xcResetLocalSkinSelections?.();'));
+assert(source.includes('window.__xcLocalSkinSwitch?.dispose();'));
 process.stdout.write('local-skin-response-order: '+n+' ordered behavior scenarios passed\n');

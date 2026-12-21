@@ -238,7 +238,7 @@ module.exports = function createNativeSkinLink({ window, document, storage, laya
     const own = Object.getOwnPropertyDescriptor(holder, 'GetGeneralSkinIncludeHide');
     const wrapper = function (generalID, a, b, c) {
       const base = original.call(this, generalID, a, b, c);
-      if (!enabled || singleDepth > 0) return base;
+      if (!enabled || hook?.wrapper !== wrapper || singleDepth > 0) return base;
       const row = groupOf(generalID);
       if (!row) return base;
       const self = Number(generalID), out = Array.isArray(base) ? base.slice() : [];
@@ -307,7 +307,11 @@ module.exports = function createNativeSkinLink({ window, document, storage, laya
       return;
     }
     attempts++;
-    timer = window.setTimeout(function () { timer = null; install(); }, 500);
+    const pending = window.setTimeout(function () {
+      if (timer !== pending || !enabled) return;
+      timer = null; install();
+    }, 500);
+    timer = pending;
   }
   // Called by the local-skin switch when it unlocks: the panel button is gone, so the state is
   // driven directly instead of through a control.

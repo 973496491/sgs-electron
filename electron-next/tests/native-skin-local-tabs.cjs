@@ -11,7 +11,7 @@ const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve()
 const allSkins = { 6: [601, 602], 107: [10701, 10702], 303: [30301, 30302], 6027: [602701],
   65534: [6553401, 6553402] };
 
-function setup() {
+function setup(storage) {
   // Execute the actual main-script callback rather than duplicating its cross-IIFE bridge.
   const bridge = source.match(/prepareView:\s*([^\r\n]+),/);
   const h = harness({ createTabs, skins: Object.fromEntries(Object.entries(allSkins).map(([id, list]) =>
@@ -20,7 +20,7 @@ function setup() {
   h.window.XC = { isDebug: false, addTooltip() {} };
   h.window.SGSMODULE = []; h.window.Laya.stage = { _children: [] };
   const state = h.window.__localSkinDebug = { hookedMethods: new WeakSet(), timers: [], printResp: false };
-  const seat = { Index: 0, IsSelf: true, PlayerInfo: { ClientId: 42 }, skin: 88, dynamic: false,
+  const seat = { Index: 0, IsSelf: true, GeneralId: 6, PlayerInfo: { ClientId: 42 }, skin: 88, dynamic: false,
     general: 6, IsSkinGeneralId(id) { return id === this.general; }, GetStateValue() { return 0; },
     SetGeneralSkin(gid, skinID, dynamic) { this.skin = skinID; this.dynamic = dynamic; } };
   const Scene = new Function('V2t', 'iA', 'ZJt', 'zf',
@@ -28,21 +28,29 @@ function setup() {
       { IsPveRoguelike: false, CanOperationInGame: () => false }, { emrequ_game: 5 },
       { I: () => ({ GetGeneralSkinBySkinID: () => null }) }, { DATA_XINMO: 1 });
   const scene = new Scene(seat);
-  h.window.__xcGetLocalSkinScene = () => ({ scene, selfClientID: 42, selfSeatIndex: 0 });
+  h.window.__xcGetLocalSkinScene = () => ({ scene, selfSeat: seat, selfClientID: 42, selfSeatIndex: 0 });
   h.window.__xcGetServerSkinDefault = () => ({ skinID: 88, isDynamic: 0 });
   const requests=[];
   h.manager.SendClientGeneralSkinReq=function(...args){requests.push(args)};
   h.window.__xcNativeSkinLink=h.link;
+  h.window.__xcLayaFacade=()=>h.wm;
+  h.window.localStorage=storage || h.storage;
+  const controls=source.slice(source.indexOf('  function setLocalSkinSwitchState('),
+    source.indexOf('  function findLocalSkinLayoutParent('));
   // Generic native defaults in this combined fixture; real bucket eligibility is tested separately.
   h.window.__xcNativeSkinTabs={canUseNativeSkin:(gid,sid)=>sid===88||sid===999||h.tabs.canUseNativeSkin(gid,sid)};
   const boot = new Function('window', 'Laya', 'document', 'getLocalSkinDebugState', 'appendLocalSkinDebugLine',
     'ensureLocalSkinDebugPanel', 'getLocalSkinDebugResponseName', 'logEightIdentityInterfaceProbe',
     'isLocalSkinDebugResponsePrintIgnored', 'queueLocalSkinDebugResponseDump', 'setTimeout', 'clearTimeout',
-    'setInterval', 'clearInterval', 'nativeSkinTabs', source.slice(a, b) + source.slice(c, d) +
-    'return {runLocalSkinEnableInline,localSkinSelections};')(
+    'setInterval', 'clearInterval', 'nativeSkinTabs', 'nativeSkinLink', 'notifyLocalSkinError','notifyLocalSkinInfo',
+    source.slice(a, b) + source.slice(c, d) + controls +
+    'return {runLocalSkinEnableInline,localSkinSelections,localSkinSwitch};')(
       h.window, h.window.Laya, {}, () => state, text => h.logs.push(text), () => {},
       o => o.className || '', () => {}, () => true, () => {}, h.window.setTimeout,
-      h.window.clearTimeout, () => 0, () => {}, h.tabs);
+      h.window.clearTimeout, () => 0, () => {}, h.tabs,h.link,e=>{throw e},()=>{});
+  const input=Object.assign(new EventTarget(),{isConnected:true});
+  function mount() { boot.localSkinSwitch.start();boot.localSkinSwitch.bind(input); }
+  function toggle(value) { input.checked=value;input.dispatchEvent(new Event('change')); }
   let wireDefault = 88;
   function receive(gid, skinID = 88) {
     wireDefault = skinID;
@@ -51,7 +59,7 @@ function setup() {
     state.respHook(response); scene.generalSkinUpdateRep(response);
     return entry;
   }
-  return { h, state, boot, seat, receive, requests, get wireDefault() { return wireDefault; } };
+  return { h, state, boot, seat, receive, requests, input, mount, toggle, get wireDefault() { return wireDefault; } };
 }
 
 async function initialize(firstName) {
@@ -87,10 +95,105 @@ function choose(env, windowName, gid = 6, tabKey = 'peer:107', skinID = 10702, l
 
 (async () => {
   let count = 0;
+  const key='xcLocalSkinEnabled', page=setup(), disk=page.h.storage;
+  disk.setItem('xcNativeSkinLink.v1','{"enabled":true}');
+  page.mount();assert.equal(page.input.checked,false);assert.equal(disk.getItem(key),null);
+  page.toggle(true);page.mount();
+  assert.equal(page.state.loadCount,1);assert.equal(disk.getItem(key),'true');
+  page.boot.localSkinSwitch.dispose();assert.equal(disk.getItem(key),'true');
+  const restart=setup(disk);
+  restart.h.window.XC.userID=77;
+  restart.mount();assert.ok(restart.state.started && restart.input.checked);
+  restart.toggle(false);assert.equal(disk.getItem(key),'false');assert.equal(restart.h.tabs.active,false);
+  const off=setup(disk);off.mount();assert.ok(!off.state.started && !off.input.checked); count++;
+  disk.setItem(key,'corrupt');
+  const waiting=setup(disk);waiting.mount();assert.ok(!waiting.input.checked);
+  const wm=waiting.h.window.__xcLayaFacade;waiting.h.window.__xcLayaFacade=()=>null;
+  waiting.toggle(true);assert.ok(waiting.input.checked && !waiting.state.started);
+  waiting.toggle(false);waiting.h.window.__xcLayaFacade=wm;waiting.h.flush();
+  assert.ok(!waiting.state.started && !waiting.h.tabs.active);
+  waiting.h.window.__xcLayaFacade=()=>null;waiting.toggle(true);
+  waiting.h.window.__xcLayaFacade=wm;waiting.h.flush();assert.equal(waiting.state.loadCount,1);
+  waiting.toggle(false);count++;
+  const deferred=setup(disk);
+  disk.setItem(key,'true');deferred.h.window.__xcLayaFacade=()=>null;
+  deferred.mount();deferred.h.flush();
+  assert.ok(deferred.input.checked && !deferred.h.tabs.active);
+  deferred.h.window.__xcLayaFacade=()=>deferred.h.wm;
+  deferred.boot.localSkinSwitch.start();
+  assert.ok(deferred.h.tabs.active,'login resumes after the initial wait budget');
+  deferred.toggle(false);count++;
+  const quota=setup({getItem(){throw Error('unavailable')},setItem(){throw Error('quota')}});
+  quota.mount();quota.toggle(true);assert.equal(quota.h.tabs.active,true);
+  quota.toggle(false);assert.ok(!quota.input.checked && !quota.state.started);count++;
+  const dual=setup(), changes=[];
+  Object.assign(dual.seat,{general:{SkinId:601,IsDynamic:true,DySkinType:2},General2Id:107,
+    general2:{SkinId:10701,IsDynamic:false},SetGeneralSkin(...args){changes.push(args)}});
+  dual.mount();dual.toggle(true);
+  dual.boot.localSkinSelections.rememberPortrait(6);
+  dual.seat.general.SkinId=0;
+  dual.boot.localSkinSelections.rememberPortrait(6);
+  dual.boot.localSkinSelections.rememberPortrait(107);
+  dual.toggle(false);
+  assert.deepEqual(changes,[[6,601,true,2],[107,10701,false,1]]);
+  assert.equal(dual.requests.length,0);count++;
+  for (const change of ['account','scene','general','other','replay','invalid']) {
+    const x=setup(), current=x.h.window.__xcGetLocalSkinScene(), restored=[];
+    x.h.window.__xcGetLocalSkinScene=()=>current;
+    x.seat.general={SkinId:10702}; x.seat.SetGeneralSkin=(...args)=>restored.push(args);
+    x.mount();x.toggle(true);x.boot.localSkinSelections.rememberPortrait(6);
+    if(change==='account')current.account=19;
+    if(change==='scene')current.scene={};
+    if(change==='general')x.seat.general={SkinId:601};
+    if(change==='other')x.seat.IsSelf=false;
+    if(change==='replay')current.scene.IsReplay=true;
+    x.toggle(false);
+    assert.deepEqual(restored,change==='invalid'?[[6,0,false,1]]:[],change);count++;
+  }
   for (const [first, second] of [['SelectSkinWindow', 'ChangeSkinWindow'], ['ChangeSkinWindow', 'SelectSkinWindow'],
     ['ModifyShowSkinWindow', 'ChangeSkinWindow'], ['SelectSkinWindow', 'ModifyShowSkinWindow']]) {
     const env = await initialize(first); choose(env, second); count++;
   }
+  const live = setup(), {h, state, boot} = live;
+  const senderBefore = h.manager.SendClientGeneralSkinReq;
+  const first = h.open(6);
+  h.window.Laya.stage._children = [first.win];
+  const proto = Object.getPrototypeOf(first.win), show = proto.Show;
+  h.window.XC.isDebug = true;
+  boot.runLocalSkinEnableInline(); await flush();
+  assert.equal(h.manager.GetGeneralSkinIncludeHide(6).length, 7);
+  state.stop();
+  assert.equal(h.manager.GetGeneralSkinIncludeHide(6).length, 2, 'stop restores native buckets');
+  assert.deepEqual(first.view.rendered, [601,602], 'live view is refreshed without local entries');
+  assert.equal(proto.Show, show);
+  assert.ok(h.window.SGSMODULE.includes(state.respHook), 'keep debug response listener');
+  first.win.Close();
+  const reopened = h.open(6); h.flush(); await flush();
+  const item = reopened.view.itemList[0];
+  item.hasSkin=false; item.InitBaseData('','',0,false,false,601);
+  assert.equal(item.hasSkin,false);
+  assert.equal(h.manager.SendClientGeneralSkinReq,senderBefore,'must stay stopped after reopening');
+  reopened.win.Close(); count++;
+  h.window.Laya.stage._children = [h.open(6).win];
+  boot.runLocalSkinEnableInline();
+  const firstStop = state.stop;
+  firstStop(); await flush(); h.flush(); await flush();
+  assert.equal(h.manager.SendClientGeneralSkinReq,senderBefore,'stale microtask cannot revive sender');
+  boot.runLocalSkinEnableInline(); await flush();
+  firstStop();
+  assert.equal(state.started,true,'retired stop cannot dispose next run');
+  assert.equal(h.window.SGSMODULE.filter(x=>x===state.respHook).length,1);
+  const wrapped = proto.Show, later = proto.Show = function(){return wrapped.apply(this,arguments)};
+  state.stop(); assert.equal(proto.Show,later,'leave later wrappers intact');
+  boot.runLocalSkinEnableInline(); await flush(); state.stop();
+  assert.equal(proto.Show,later); count++;
+  const portrait = await initialize('SelectSkinWindow');
+  choose(portrait,'ChangeSkinWindow');
+  const nRequests = portrait.requests.length;
+  portrait.state.stop();
+  assert.equal(portrait.seat.skin,999,'restore last raw server response');
+  assert.equal(portrait.requests.length,nRequests,'local restore must not submit');
+  assert.equal(portrait.receive(6,88).SkinID,88); count++;
   const late = await initialize('SelectSkinWindow'); choose(late, 'ChangeSkinWindow', 6, 'peer:107', 10702, true); count++;
   const twice = await initialize('SelectSkinWindow');
   choose(twice, 'ChangeSkinWindow'); choose(twice, 'ChangeSkinWindow', 6, 'peer:303', 30301); count++;

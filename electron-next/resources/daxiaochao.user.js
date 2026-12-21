@@ -19874,6 +19874,7 @@
 
   async function setProto() {
     gameClientInitialization.note("setProto:entered");
+    window.__xcLocalSkinSwitch?.start();
     peiXiuAssist.start();
     try { _0x37c403(laya.scene); } catch (_) {}
     eightPlayerGeneralPool.start();
@@ -35205,7 +35206,6 @@
     builtinPlugins.dispose();
     var n, t, e, i;
     const a = _0x41a3d0;
-    window.__xcResetLocalSkinSelections?.();
     xinYouCardTags.reset();
     autoTasks.dispose();
     shiXiTags.dispose();
@@ -35215,8 +35215,7 @@
     cardThemeFeature.dispose();
     cardThemeClient.dispose();
     peiXiuAssist.dispose();
-    window.__xcNativeSkinTabs?.detach();
-    window.__xcTenYearNative?.unmountSettings();
+    window.__xcLocalSkinSwitch?.dispose();
     handCards.setMatchActive(false);
     topMarquee.dispose();
     aliveCountrySummary.stop();
@@ -36710,6 +36709,7 @@
       window.__xcInstallSkinEffectButton();
     gameClientInitialization.mount();
     gameClientInitialization.note("panel:ready");
+    window.__xcLocalSkinSwitch?.mount();
     seatOverlay.start();
     deckVisibilityPanel.mountControls();
     quanYuDisplay.mountControls();
@@ -41743,8 +41743,6 @@
 
   function getLocalSkinDebugState() {
     var state = (window.__localSkinDebug = window.__localSkinDebug || {});
-    if (!state.hookedMethods) state.hookedMethods = new WeakSet();
-    if (!state.timers) state.timers = [];
     if (typeof state.showHooked === "undefined") state.showHooked = false;
     if (typeof state.bootstrapTimer === "undefined")
       state.bootstrapTimer = null;
@@ -43500,9 +43498,11 @@
     // Raw server defaults survive match resets within the current account/client identity.
     var serverDefaults = new Map(), observedLists = new WeakSet();
     var sender = null, submission = null;
+    const overrides = new Map();
     function reset() {
       generation++;
       choices.clear();
+      overrides.clear();
       getLocalSkinDebugState().pendingSkin = null;
     }
     function scope() {
@@ -43519,6 +43519,49 @@
       if (!current) return false;
       views.set(view, { scene: current.scene, generation: generation });
       return true;
+    }
+    function portrait(current, gid) {
+      const seat = current?.selfSeat, scene = current?.scene;
+      if (!scene || scene.destroyed || scene.IsViewer || scene.IsReplay || scene.replayBar ||
+          scene.SelfSeatUi?.viewer || !seat || seat.destroyed || seat.IsSelf === false) return null;
+      if (Number(seat.GeneralId) === gid) return { seat, card: seat.general, id: seat.SkinID };
+      if (Number(seat.General2Id) === gid) return { seat, card: seat.general2, id: seat.SkinItem2ID };
+      return null;
+    }
+    // Capture before the extension calls SetGeneralSkin. A raw response takes precedence
+    // over this snapshot, even if the response is immediately rewritten for local display.
+    function rememberPortrait(generalID, raw) {
+      const gid = Number(generalID), current = scope(), target = portrait(current, gid);
+      if (!target) return;
+      const old = overrides.get(gid);
+      if (!raw && old?.seat === target.seat && old.card === target.card) return;
+      const skinID = target.card?.SkinId ?? target.id;
+      const original = raw || (skinID != null ? { skinID, isDynamic: target.card?.IsDynamic } :
+        serverDefaults.get(String(current.selfClientID) + ':' + gid));
+      overrides.set(gid, { ...target, original, type: target.card?.DySkinType });
+    }
+    function prepareRestore() {
+      const current = scope(), owner = identity, work = [];
+      for (const [gid, saved] of overrides) {
+        const target = portrait(current, gid);
+        if (target?.seat !== saved.seat || target.card !== saved.card) continue;
+        const id = Number(saved.original?.skinID);
+        const skinID = nativeAllowed(gid, id) ? id : 0;
+        work.push({ gid, saved, skinID, dynamic: skinID > 0 && Number(saved.original?.isDynamic) === 1 });
+      }
+      function applyRestores() {
+        for (const {gid, saved, skinID, dynamic} of work) {
+          const now = scope(), target = portrait(now, gid);
+          if (owner !== identity || now?.scene !== current.scene ||
+              target?.seat !== saved.seat || target.card !== saved.card) continue;
+          try { target.seat.SetGeneralSkin(gid, skinID, dynamic, saved.type || 1); }
+          catch (error) { appendLocalSkinDebugLine("[本地皮肤] 恢复失败 gid=" + gid + " " + error.message, false, "debug"); }
+        }
+      }
+      return {
+        covers: (seat, id) => work.some(({gid, saved}) => saved.seat === seat && gid === Number(id)),
+        apply: applyRestores,
+      };
     }
     function serverPolicy(choice) {
       try {
@@ -43663,8 +43706,7 @@
     }
     function send(original, args) {
       var current = scope(), owner = views.get(this);
-      // Hooks remain on native prototypes after stop. Only a genuinely unregistered native
-      // view outside the feature may pass through; a leased old view must never submit.
+      // A retired view must never submit via a captured callback.
       if (!owner && getLocalSkinDebugState().started === false) return original.apply(this, args);
       if (!current || !owner || owner.scene !== current.scene || owner.generation !== generation)
         return skipSend('view-expired');
@@ -43738,12 +43780,17 @@
       list.forEach(function (entry) {
         if (!entry) return;
         choices.forEach(function (choice) {
-          if (choice.server) return;
           var sameClient = protocol.Type === 5
             ? choice.clientID === current.selfClientID && protocol.ClientID === current.selfSeatIndex
             : protocol.ClientID === choice.clientID;
           if (!sameClient || (entry.GeneralID !== choice.generalID &&
               entry.GeneralID !== choice.defaultGeneralID)) return;
+          if (choice.server) {
+            overrides.delete(Number(choice.generalID));
+            return;
+          }
+          if (choice.clientID === current.selfClientID)
+            rememberPortrait(choice.generalID, serverDefaults.get(String(choice.clientID) + ':' + choice.generalID));
           matched = true;
           if (entry.SkinID === choice.skinID && entry.state === choice.isDynamic) return;
           appendLocalSkinDebugLine('[本地皮肤] 保留本次选择 gid=' + entry.GeneralID +
@@ -43755,7 +43802,7 @@
       return matched;
     }
     return { attach: attach, record: record, send: send, apply: apply, reset: reset, canSendNative, isServerSelection,
-      installSender, stopSender };
+      installSender, stopSender, rememberPortrait, prepareRestore };
   })();
   window.__xcResetLocalSkinSelections = localSkinSelections.reset;
 
@@ -43786,7 +43833,7 @@
       if (!first || typeof first !== "object") return;
 
       var skinList = getLocalSkinDebugSkinList(first);
-      var selectionMatched = localSkinSelections.apply(first, skinList);
+      var selectionMatched = state.started !== false && localSkinSelections.apply(first, skinList);
       var cn = getLocalSkinDebugResponseName(first);
       logEightIdentityInterfaceProbe(first, cn);
       if (!cn && !skinList) return;
@@ -43836,14 +43883,6 @@
         appendLocalSkinDebugLine(text, true);
       }
     } catch (error) {}
-  }
-
-  function isLocalSkinLocked() {
-    return !!(
-      window.__localSkinButtonLocked ||
-      window.__localSkinEnableLoaded ||
-      (window.__localSkinDebug && window.__localSkinDebug.started)
-    );
   }
 
   function findSwitchContainer(switchEl) {
@@ -43902,47 +43941,104 @@
     return ensureFloatingLabel(row, DEBUG_LABEL_ID, DEBUG_TEXT);
   }
 
-  function setLocalSkinSwitchState(switchEl, locked) {
-    if (!switchEl) return;
-    switchEl.checked = !!locked;
-    switchEl.disabled = !!locked;
-    switchEl.dataset.localSkinLocked = locked ? "1" : "0";
-    switchEl.title = locked
-      ? "\u672c\u5730\u76ae\u80a4\u5df2\u5f00\u542f\uff0c\u5f53\u524d\u8fdb\u7a0b\u5185\u4e0d\u53ef\u5173\u95ed"
-      : "\u70b9\u51fb\u5f00\u542f\u672c\u5730\u76ae\u80a4";
+  function setLocalSkinSwitchState(input, enabled, waiting) {
+    if (!input) return;
+    input.checked = enabled;
+    input.disabled = false;
+    input.title = waiting ? "等待客户端就绪，点击取消" : enabled ? "关闭本地皮肤并恢复游戏原皮肤" : "开启本地皮肤";
   }
 
-  function enableLocalSkinFromButton(switchEl) {
-    if (isLocalSkinLocked()) {
-      setLocalSkinSwitchState(switchEl, true);
-      notifyLocalSkinInfo(
-        "\u672c\u5730\u76ae\u80a4\u5df2\u5f00\u542f\uff0c\u5f53\u524d\u8fdb\u7a0b\u5185\u4e0d\u53ef\u5173\u95ed",
-        "green",
-      );
-      return;
+  // One preference for this client. Account-specific outfits remain with the skin extension.
+  const localSkinSwitch = (function () {
+    const key = "xcLocalSkinEnabled";
+    let control, enabled = false, mounted = false, retry = null, generation = 0;
+    function report(message) {
+      appendLocalSkinDebugLine("[本地皮肤] " + message, false, "debug");
     }
-
-    if (window.__localSkinEnableLoading) return;
-    window.__localSkinEnableLoading = true;
-    switchEl.disabled = true;
-
-    setTimeout(function () {
+    function render() {
+      setLocalSkinSwitchState(control, enabled, enabled && !window.__localSkinDebug?.started);
+    }
+    function cancel() {
+      generation++;
+      if (retry !== null) clearTimeout(retry);
+      retry = null;
+    }
+    function activate(attempt = 0) {
+      if (!mounted || !enabled || retry !== null || window.__localSkinDebug?.started) return;
+      const token = generation;
       try {
-        window.__localSkinEnableLoaded = true;
-        runLocalSkinEnableInline();
-        window.__localSkinButtonLocked = true;
-        setLocalSkinSwitchState(switchEl, true);
+        const manager = window.__xcLayaFacade?.("WindowManager");
+        const holder = manager?.GetWindow && nativeSkinLink.getHolder();
+        if (!Array.isArray(window.SGSMODULE) || !holder?.GetOnlineSKinList || !holder.SendClientGeneralSkinReq) {
+          if (attempt >= 120) {
+            // A long login may outlive this budget. setProto and panel rebuilds can resume.
+            report("等待超时，保留偏好，登录或重建面板时重试");
+            render();
+            return;
+          }
+          retry = setTimeout(function () {
+            if (generation !== token) return;
+            retry = null;
+            activate(attempt + 1);
+          }, 500);
+          render();
+          return;
+        }
+        if (!runLocalSkinEnableInline()) throw Error("原生选肤组件挂接失败");
+        report("已启用");
       } catch (error) {
-        window.__localSkinEnableLoaded = false;
-        window.__localSkinButtonLocked = false;
-        switchEl.checked = false;
-        switchEl.disabled = false;
+        window.__localSkinDebug?.stop?.();
+        enabled = false;
+        report("启动失败 " + error.message);
         notifyLocalSkinError(error);
-      } finally {
-        window.__localSkinEnableLoading = false;
       }
-    }, 0);
-  }
+      render();
+    }
+    function change(event) {
+      event.stopPropagation();
+      if (event.target !== control || !mounted || !control.isConnected) return;
+      cancel();
+      enabled = control.checked;
+      if (enabled) {
+        activate();
+        if (enabled) notifyLocalSkinInfo(retry !== null ? "本地皮肤等待客户端就绪" : "本地皮肤已开启");
+      } else {
+        window.__localSkinDebug?.stop?.();
+        report("已关闭");
+        notifyLocalSkinInfo("本地皮肤已关闭");
+      }
+      render();
+      try { window.localStorage.setItem(key, JSON.stringify(enabled)); }
+      catch (error) {
+        report("保存失败 " + error.message);
+        notifyLocalSkinInfo("本地皮肤开关仅本次生效，无法保存设置", "red");
+      }
+    }
+    function bind(input) {
+      if (input !== control) {
+        control?.removeEventListener("change", change);
+        control = input;
+        control?.addEventListener("change", change);
+      }
+      render();
+    }
+    function start() {
+      if (!mounted) {
+        mounted = true;
+        try { enabled = window.localStorage.getItem(key) === "true"; }
+        catch (error) { enabled = false; report("读取偏好失败 " + error.message); }
+      }
+      activate();
+      render();
+    }
+    function dispose() {
+      mounted = false;
+      cancel();
+      bind(null);
+      window.__localSkinDebug?.stop?.();
+    }
+    return { bind, start, dispose };
+  })();
 
   function findLocalSkinLayoutParent(source, column) {
     var sourceRect = source.getBoundingClientRect();
@@ -44032,7 +44128,8 @@
   }
 
   function insertLocalSkinButton(cardBackSwitch) {
-    if (document.getElementById(LOCAL_SKIN_SWITCH_ID)) return;
+    const existing = document.getElementById(LOCAL_SKIN_SWITCH_ID);
+    if (existing) return localSkinSwitch.bind(existing);
 
     var source = findSwitchContainer(cardBackSwitch);
     var row = source.cloneNode(true);
@@ -44058,24 +44155,7 @@
     }
 
     setLocalSkinLabel(row);
-    setLocalSkinSwitchState(switchEl, isLocalSkinLocked());
-
-    switchEl.addEventListener("click", function (event) {
-      if (isLocalSkinLocked()) {
-        event.preventDefault();
-        setLocalSkinSwitchState(switchEl, true);
-      }
-    });
-
-    switchEl.addEventListener("change", function () {
-      if (isLocalSkinLocked()) {
-        setLocalSkinSwitchState(switchEl, true);
-        return;
-      }
-
-      if (!switchEl.checked) return;
-      enableLocalSkinFromButton(switchEl);
-    });
+    localSkinSwitch.bind(switchEl);
 
     if (source.parentNode) {
       source.parentNode.insertBefore(row, source.nextSibling);
@@ -44103,6 +44183,7 @@
     window.XC.isDebug = !!switchEl.checked;
     if (window.XC.isDebug) {
       ensureLocalSkinDebugPanel();
+      getLocalSkinDebugState().debugListener = true;
       installLocalSkinDebugResponseHook();
       appendLocalSkinDebugLine(
         "[调试窗口] 调试窗口已打开",
@@ -44264,7 +44345,8 @@
 
     setLocalSkinLabel(row);
     setDebugSwitchState(switchEl);
-    switchEl.addEventListener("change", function () {
+    switchEl.addEventListener("change", function (event) {
+      event.stopPropagation();
       openDebugFromButton(switchEl);
     });
 
@@ -44735,7 +44817,7 @@
       const own = Object.getOwnPropertyDescriptor(holder, 'GetGeneralSkinIncludeHide');
       const wrapper = function (generalID, a, b, c) {
         const base = original.call(this, generalID, a, b, c);
-        if (!enabled || singleDepth > 0) return base;
+        if (!enabled || hook?.wrapper !== wrapper || singleDepth > 0) return base;
         const row = groupOf(generalID);
         if (!row) return base;
         const self = Number(generalID), out = Array.isArray(base) ? base.slice() : [];
@@ -44804,7 +44886,11 @@
         return;
       }
       attempts++;
-      timer = window.setTimeout(function () { timer = null; install(); }, 500);
+      const pending = window.setTimeout(function () {
+        if (timer !== pending || !enabled) return;
+        timer = null; install();
+      }, 500);
+      timer = pending;
     }
     // Called by the local-skin switch when it unlocks: the panel button is gone, so the state is
     // driven directly instead of through a control.
@@ -47557,7 +47643,7 @@
   // BEGIN GENERATED MODULE: ten-year-native
   // Source: src/features/ten-year-native.js; run npm run build:userscript. Do not edit this block.
   const createTenYearNative = function createTenYearNative({ window, storage, catalog, getContext, getAvatars,
-    loadImage, mobile = null, dynamicCatalog = [], dynamic = null, canSendNative = () => false, notify = () => {}, log = () => {} }) {
+    beforeLocalRefresh = () => {}, loadImage, mobile = null, dynamicCatalog = [], dynamic = null, canSendNative = () => false, notify = () => {}, log = () => {} }) {
     const STORAGE = 'xcTenYearMergedSkins.v1', BASE = 'https://web.sanguosha.com/10/pc/res/assets/runtime/general/';
     const SCALE_STORAGE = 'xcTenYearDisplayScale.v1';
     const percent = value => typeof value === 'number' && Number.isFinite(value) ?
@@ -47798,8 +47884,10 @@
     function refresh(gid, skinID = 0, dynamic = 0) {
       sync();
       const c = context(), seat = c.selfSeat;
-      if (seat && typeof seat.SetGeneralSkin === 'function' && [Number(seat.GeneralId), Number(seat.General2Id)].includes(Number(gid)))
+      if (active && seat && typeof seat.SetGeneralSkin === 'function' && [Number(seat.GeneralId), Number(seat.General2Id)].includes(Number(gid))) {
+        beforeLocalRefresh(Number(gid));
         seat.SetGeneralSkin(Number(gid), skinID, !!dynamic);
+      }
     }
     function cancelView(view) {
       const state=views.get(view);
@@ -48142,7 +48230,7 @@
         else {dynamic?.stop(avatar); mobile?.motion?.stop(avatar);}
       }
     }
-    function detach() {
+    function detach(restoring) {
       active = false; clearForms();
       unmountSettings();
       dynamic?.detach(); mobile?.motion?.reset(); mobile?.clear(); failed.clear();
@@ -48156,13 +48244,20 @@
       boundViews.clear();
       for (const records of avatarHooks.values()) for (const release of [...records.values()].reverse()) release();
       avatarHooks.clear();
+      const c = context(), sameScene = c.scene === avatarScene && account(c) === avatarAccount;
       avatarScene = null; avatarAccount = null;
       for (const avatar of renderedAvatars) {
+        const overridden = requests.has(avatar) || avatar.__xcTenYearFitted;
         requests.delete(avatar);
         resetFit(avatar);
-        if (avatar.destroyed || avatar.seat !== context().selfSeat) continue;
-        const reload = avatar.QuickSetSkin || avatar.SetSkin;
-        reload?.call(avatar, Number(avatar.skinItemID) || 0);
+        if (!overridden || !sameScene || avatar.destroyed || avatar.seat !== c.selfSeat ||
+            !renderAvatars(c).includes(avatar) || restoring?.(avatar.seat, avatar.generalCard?.CardId)) continue;
+        const id = Number(avatar.generalCard?.SkinId ?? avatar.skinItemID) || 0;
+        // SetSkin short-circuits for the same ID without the native form argument.
+        try {
+          if (avatar.SetSkin) avatar.SetSkin(id, c.scene?.SelfSeatUi?.seatX, "", 0, avatar.generalCard?.DySkinType || 1);
+          else avatar.QuickSetSkin?.(id);
+        } catch (error) { log('恢复原生头像失败 ' + error.message); }
       }
       renderedAvatars.clear();
     }
@@ -48388,6 +48483,7 @@
   const tenYearNative = createTenYearNative({ window, storage: localStorage, catalog: getTenYearStaticCatalog(),
     mobile: mobileSkins,
     canSendNative: (...args) => localSkinSelections.canSendNative(...args),
+    beforeLocalRefresh: gid => localSkinSelections.rememberPortrait(gid),
     dynamicCatalog: getTenYearDynamicCatalog(),
     dynamic: createTenYearDynamic({ window,
       log: text => appendLocalSkinDebugLine("[十周年动态] " + text, false, "debug") }),
@@ -50242,21 +50338,31 @@
       log(ready ? '分页已接入原生开窗入口' : '分页未接入：WindowManager.GetWindow 不可用');
       return ready;
     }
-    function detach() {
+    function detach(restoring) {
       if (!active) return false;
       active = false;
-      voice?.detach?.();
-      extension?.detach();
+      try { voice?.detach?.(); } catch (error) { failure('停止配音失败', error); }
+      try { extension?.detach(restoring); } catch (error) { failure('停止外部皮肤失败', error); }
       if (managerUndo) { managerUndo(); managerUndo = null; }
       if (listUndo) { listUndo(); listUndo = null; }
       if (eligibilityUndo) { eligibilityUndo(); eligibilityUndo = null; }
       for (const page of Array.from(pages.values())) {
-        releasePage(page, 'detach');
-        if (!page.win.destroyed && !page.win.closeing && !page.view.destroyed) {
-          page.view.initSkinListData(); page.view.calculateSize();
-          page.win.calculateSize((page.view.list?.length || 0) + 1); page.view.updateContent();
-          page.win.updateSkinNum?.();
-        }
+        const {win, view} = page;
+        const closed = () => win.destroyed || win.closeing || view.destroyed || win.selectView !== view;
+        try {
+          releasePage(page, 'detach');
+          if (closed()) continue;
+          // The native empty-list path can synchronously close and destroy the picker.
+          view.clickCheck = false;
+          view.initSkinListData();
+          if (closed()) continue;
+          view.calculateSize();
+          if (closed()) continue;
+          win.calculateSize((view.list?.length || 0) + 1);
+          if (closed()) continue;
+          view.updateContent();
+          win.updateSkinNum?.();
+        } catch (error) { failure('恢复原生列表失败', error, { name: win.name }); }
       }
       for (const win of Array.from(windows.keys())) unbindWindow(win);
       return true;
@@ -50312,16 +50418,29 @@
     log: appendLocalSkinTabDebugLine });
   window.__xcNativeSkinTabs = nativeSkinTabs;
 
+  let skinPanelTimer = null;
+  window.__xcLocalSkinSwitch = {
+    start: localSkinSwitch.start,
+    mount: () => waitForCardBackSwitch(0),
+    dispose() {
+      if (skinPanelTimer !== null) clearTimeout(skinPanelTimer);
+      skinPanelTimer = null;
+      localSkinSwitch.dispose();
+    },
+  };
   function waitForCardBackSwitch(attempt) {
+    if (skinPanelTimer !== null) clearTimeout(skinPanelTimer);
+    skinPanelTimer = null;
     var cardBackSwitch = document.getElementById("cardBackThemeSwitch");
     if (cardBackSwitch && document.body) {
+      localSkinSwitch.start();
       insertLocalSkinButton(cardBackSwitch);
       insertDebugButton(cardBackSwitch);
       return;
     }
 
     if (attempt < 240) {
-      setTimeout(function () {
+      skinPanelTimer = setTimeout(function () {
         waitForCardBackSwitch(attempt + 1);
       }, 250);
     }
@@ -50329,22 +50448,21 @@
 
   function runLocalSkinEnableInline() {
     (function () {
-      var state = (window.__localSkinDebug = window.__localSkinDebug || {
-        hookedMethods: new WeakSet(),
-        timers: [],
-        moduleHook: null,
-        showHooked: false,
-        bootstrapTimer: null,
-        pendingSkin: null,
-      });
-
-      if (state.started) {
-        return;
-      }
-
+      var state = getLocalSkinDebugState();
+      if (state.started) return;
       state.started = true;
       state.loadedAt = Date.now();
       state.loadCount = (state.loadCount || 0) + 1;
+      const run = state.loadCount, timers = new Set(), releases = [];
+      const current = () => state.started && state.loadCount === run;
+      function later(callback, ms) {
+        if (!current()) return;
+        const timer = setTimeout(function () {
+          timers.delete(timer);
+          if (current()) callback();
+        }, ms);
+        timers.add(timer);
+      }
 
       function log() {
         try {
@@ -50355,247 +50473,18 @@
         } catch (error) {}
       }
 
-      function notifyLoaded(attempt) {
-        attempt = attempt || 0;
-        try {
-          var text = "\u672c\u5730\u76ae\u80a4\u529f\u80fd\u5df2\u89e3\u9501";
-          if (window.XC && typeof window.XC.addTooltip === "function") {
-            window.XC.addTooltip(text, "acTooltip", 3000, "green");
-            return;
-          }
-
-          if (attempt < 30) {
-            setTimeout(function () {
-              notifyLoaded(attempt + 1);
-            }, 200);
-            return;
-          }
-
-          var tip = document.createElement("div");
-          tip.textContent = text;
-          tip.style.cssText =
-            "position:fixed;left:12px;top:48px;z-index:2147483647;padding:8px 12px;background:#1b7f4c;color:#fff;font-size:14px;border-radius:4px;pointer-events:none";
-          document.body.appendChild(tip);
-          setTimeout(function () {
-            if (tip.parentNode) tip.parentNode.removeChild(tip);
-          }, 2000);
-        } catch (error) {}
-      }
-
-      notifyLoaded();
-
-      window.XC = window.XC || {};
-      if (typeof window.XC.isDebug === "undefined") window.XC.isDebug = false;
-
-      function ensureDebugPanel() {
-        return ensureLocalSkinDebugPanel();
-        if (state.panelEl) return state.panelEl;
-        var panel = document.createElement("div");
-        panel.id = "xcDebugPanel";
-        panel.style.cssText =
-          "position:fixed;left:12px;top:80px;width:440px;max-height:60vh;z-index:2147483647;background:#1f1f2e;color:#eee;font-family:Consolas,monospace;font-size:12px;border:1px solid #4a4a6a;border-radius:6px;box-shadow:0 4px 16px rgba(0,0,0,.5);display:flex;flex-direction:column;overflow:hidden;resize:both";
-        var header = document.createElement("div");
-        header.style.cssText =
-          "padding:6px 10px;background:#2a2a40;cursor:move;user-select:none;font-weight:bold;display:flex;justify-content:space-between;align-items:center";
-        var title = document.createElement("span");
-        title.textContent = "调试日志";
-        var btns = document.createElement("span");
-        var copyBtn = document.createElement("span");
-        copyBtn.textContent = "\u590d\u5236";
-        copyBtn.style.cssText = "margin-left:8px;cursor:pointer;color:#8ab4f8";
-        var clearBtn = document.createElement("span");
-        clearBtn.textContent = "\u6e05\u7a7a";
-        clearBtn.style.cssText = "margin-left:8px;cursor:pointer;color:#f88";
-        var minBtn = document.createElement("span");
-        minBtn.textContent = "\u2014";
-        minBtn.style.cssText = "margin-left:8px;cursor:pointer;color:#ccc";
-        btns.appendChild(copyBtn);
-        btns.appendChild(clearBtn);
-        btns.appendChild(minBtn);
-        header.appendChild(title);
-        header.appendChild(btns);
-        var body = document.createElement("div");
-        body.style.cssText =
-          "padding:8px 10px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;flex:1;max-height:50vh;min-height:60px";
-        panel.appendChild(header);
-        panel.appendChild(body);
-        document.body.appendChild(panel);
-        state.panelEl = panel;
-        state.panelBody = body;
-        state.panelMinimized = false;
-
-        var dragging = false,
-          sx = 0,
-          sy = 0,
-          ox = 0,
-          oy = 0;
-        header.addEventListener("mousedown", function (e) {
-          if (
-            e.target === copyBtn ||
-            e.target === clearBtn ||
-            e.target === minBtn
-          )
-            return;
-          dragging = true;
-          sx = e.clientX;
-          sy = e.clientY;
-          var rect = panel.getBoundingClientRect();
-          ox = rect.left;
-          oy = rect.top;
-          panel.style.right = "auto";
-          panel.style.bottom = "auto";
-          e.preventDefault();
-        });
-        document.addEventListener("mousemove", function (e) {
-          if (!dragging) return;
-          panel.style.left = ox + e.clientX - sx + "px";
-          panel.style.top = oy + e.clientY - sy + "px";
-        });
-        document.addEventListener("mouseup", function () {
-          dragging = false;
-        });
-
-        copyBtn.addEventListener("click", function () {
-          var txt = body.textContent || "";
-          try {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(txt);
-            } else {
-              var ta = document.createElement("textarea");
-              ta.value = txt;
-              ta.style.cssText =
-                "position:fixed;top:-9999px;left:-9999px;opacity:0";
-              document.body.appendChild(ta);
-              ta.select();
-              document.execCommand("copy");
-              document.body.removeChild(ta);
-            }
-          } catch (e) {}
-          copyBtn.textContent = "\u5df2\u590d\u5236";
-          setTimeout(function () {
-            copyBtn.textContent = "\u590d\u5236";
-          }, 800);
-        });
-        clearBtn.addEventListener("click", function () {
-          body.textContent = "";
-        });
-        minBtn.addEventListener("click", function () {
-          state.panelMinimized = !state.panelMinimized;
-          body.style.display = state.panelMinimized ? "none" : "";
-          minBtn.textContent = state.panelMinimized ? "+" : "\u2014";
-        });
-        return panel;
-      }
-
       function appendDebugLine(text) {
         appendLocalSkinDebugLine(text);
       }
 
-      if (window.XC && window.XC.isDebug) ensureDebugPanel();
-
-      function toast(text, id, duration, cls) {
-        try {
-          var toastId = id || "skinToast";
-          var dur = duration || 4000;
-
-          if (window.XC && typeof window.XC.addTooltip === "function") {
-            window.XC.addTooltip(text, toastId, dur, cls);
-          } else {
-            var old = document.getElementById(toastId);
-            if (old) old.remove();
-            var tip = document.createElement("div");
-            tip.id = toastId;
-            tip.textContent = String(text);
-            tip.style.cssText =
-              "position:fixed;left:50%;top:20px;transform:translateX(-50%);z-index:2147483647;padding:8px 16px;min-width:360px;max-width:90vw;background-color:#fdf6ec;border-left:5px solid #F44336;color:#F44336;font-size:14px;border-radius:4px;box-shadow:0 2px 12px 0 #0000001a;white-space:pre-wrap;word-break:break-all";
-            document.body.appendChild(tip);
-            setTimeout(function () {
-              if (tip.parentNode) tip.parentNode.removeChild(tip);
-            }, dur);
-          }
-
-          if (window.XC && window.XC.isDebug) {
-            try {
-              appendDebugLine(String(text));
-            } catch (e) {}
-          }
-        } catch (e) {}
-      }
-
-      function shallowDump(obj) {
-        try {
-          var parts = [];
-          for (var k in obj) {
-            if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
-            var v = obj[k];
-            var tv = typeof v;
-            if (tv === "function" || tv === "undefined") continue;
-            if (v === null) {
-              parts.push(k + "=null");
-              continue;
-            }
-            if (tv === "object") {
-              var inner = {};
-              for (var k2 in v) {
-                if (Object.prototype.hasOwnProperty.call(v, k2)) {
-                  var v2 = v[k2];
-                  var tv2 = typeof v2;
-                  if (tv2 === "string" || tv2 === "number" || tv2 === "boolean")
-                    inner[k2] = v2;
-                }
-              }
-              parts.push(k + "=" + JSON.stringify(inner));
-            } else {
-              parts.push(k + "=" + JSON.stringify(v));
-            }
-          }
-          var s = parts.join(" ");
-          return s.length > 400 ? s.slice(0, 400) + "…" : s;
-        } catch (e) {
-          try {
-            return String(obj).slice(0, 400);
-          } catch (e2) {
-            return "";
-          }
-        }
-      }
-
-      function deepDump(obj) {
-        try {
-          var seen = [];
-          var s = JSON.stringify(
-            obj,
-            function (k, v) {
-              if (typeof v === "object" && v !== null) {
-                if (seen.indexOf(v) >= 0) return "[Circular]";
-                seen.push(v);
-              }
-              if (typeof v === "function") return "[Function]";
-              return v;
-            },
-            2,
-          );
-          return s;
-        } catch (e) {
-          try {
-            return shallowDump(obj);
-          } catch (e2) {
-            return String(obj);
-          }
-        }
-      }
-
       function hookMethod(target, name, before, after, around) {
-        if (!target || typeof target[name] !== "function") return false;
-
+        if (!current() || !target || typeof target[name] !== "function") return false;
+        const own = Object.getOwnPropertyDescriptor(target, name);
         var original = target[name];
-        if (
-          state.hookedMethods.has(original) ||
-          original.__localSkinDebugHooked
-        )
-          return true;
+        if (original.__localSkinDebugHooked) return true;
 
         function hookedMethod() {
+          if (!current()) return original.apply(this, arguments);
           var beforeData;
 
           try {
@@ -50608,6 +50497,7 @@
 
           try {
             if (after) {
+              if (!current()) return result;
               var afterResult = after.call(this, result, arguments, beforeData);
               if (afterResult !== undefined) result = afterResult;
             }
@@ -50618,9 +50508,15 @@
 
         hookedMethod.__localSkinDebugHooked = true;
         hookedMethod.__localSkinDebugOriginal = original;
-        state.hookedMethods.add(original);
-        state.hookedMethods.add(hookedMethod);
-        target[name] = hookedMethod;
+        try {
+          Object.defineProperty(target, name, own && !own.configurable ? { value: hookedMethod } :
+            { value: hookedMethod, configurable: true, writable: true, enumerable: !!own?.enumerable });
+        } catch (_) { return false; }
+        releases.push(function () {
+          if (target[name] !== hookedMethod) return;
+          if (own) Object.defineProperty(target, name, own);
+          else delete target[name];
+        });
         return true;
       }
 
@@ -50672,7 +50568,7 @@
       }
 
       function hookSelectView(view) {
-        if (!view) return false;
+        if (!current() || !view || view.destroyed) return false;
         localSkinSelections.installSender();
         var registered = localSkinSelections.attach(view);
 
@@ -50759,7 +50655,7 @@
       }
 
       function hookItems(view) {
-        if (!view || !view.itemList || !view.itemList.length) return;
+        if (!current() || !view || view.destroyed || !view.itemList?.length) return;
 
         view.itemList.forEach(hookItem);
       }
@@ -50832,7 +50728,7 @@
             if (value) return resolve(value);
             elapsed += interval;
             if (elapsed >= timeout) return resolve(null);
-            setTimeout(tick, interval);
+            later(tick, interval);
           }
 
           tick();
@@ -50841,12 +50737,12 @@
 
       function sleep(ms) {
         return new Promise(function (resolve) {
-          setTimeout(resolve, ms);
+          later(resolve, ms);
         });
       }
 
       function patchChangeSkinWindow(win) {
-        if (!win) return;
+        if (!current() || !win || win.destroyed) return;
         log("patch: start, resName =", win.resName);
 
         wait(
@@ -50856,6 +50752,7 @@
           50,
           2000,
         ).then(function (selectView) {
+          if (!current() || win.destroyed || win.selectView !== selectView) return;
           if (!selectView) {
             log("patch: wait timed out, no selectView");
             return;
@@ -50880,7 +50777,7 @@
               return;
             }
             sleep(50).then(function () {
-              hookItems(readyView);
+              if (current() && !win.destroyed && win.selectView === readyView) hookItems(readyView);
             });
           });
         });
@@ -50927,7 +50824,7 @@
       }
 
       function bootstrapWindow(first) {
-        if (state.showHooked) return true;
+        if (!current() || state.showHooked) return true;
 
         var win = resolveWindowFromEvent(first) || findChangeSkinWindow();
         if (!win) {
@@ -50948,6 +50845,7 @@
         if (!Array.isArray(window.SGSMODULE)) return;
 
         state.moduleHook = function () {
+          if (!current()) return;
           var first = arguments[0];
           if (
             first ===
@@ -50958,18 +50856,7 @@
             log("sgs signal: ChangeSkinWindow open event");
             if (state.showHooked) return;
             if (!bootstrapWindow(first)) {
-              setTimeout(function () {
-                bootstrapWindow(first);
-              }, 0);
-              setTimeout(function () {
-                bootstrapWindow(first);
-              }, 100);
-              setTimeout(function () {
-                bootstrapWindow(first);
-              }, 300);
-              setTimeout(function () {
-                bootstrapWindow(first);
-              }, 700);
+              for (const ms of [0, 100, 300, 700]) later(() => bootstrapWindow(first), ms);
             }
           }
         };
@@ -50994,54 +50881,54 @@
         return info;
       };
       state.stop = function () {
-        localSkinSelections.stopSender();
-        nativeSkinTabs.detach();
-        state.bindSelectView = null;
-        localSkinSelections.reset();
-        state.timers.forEach(function (timer) {
-          clearTimeout(timer);
-          clearInterval(timer);
-        });
-        state.timers.length = 0;
-
-        if (state.moduleHook && Array.isArray(window.SGSMODULE)) {
-          var index = window.SGSMODULE.indexOf(state.moduleHook);
-          if (index >= 0) window.SGSMODULE.splice(index, 1);
-        }
-        if (state.respHook && Array.isArray(window.SGSMODULE)) {
-          var rIndex = window.SGSMODULE.indexOf(state.respHook);
-          if (rIndex >= 0) window.SGSMODULE.splice(rIndex, 1);
-        }
-
-        state.showHooked = false;
-        state.bootstrapTimer = null;
+        if (!current()) return;
         state.started = false;
+        state.bindSelectView = state.patch = state.scan = null;
+        function cleanup(fn) {
+          try { return fn(); }
+          catch (error) { appendLocalSkinDebugLine("[本地皮肤] 清理失败 " + error.message, false, "debug"); }
+        }
+        const restore = cleanup(localSkinSelections.prepareRestore);
+        for (const timer of timers) clearTimeout(timer);
+        timers.clear();
+        if (state.bootstrapTimer != null) clearInterval(state.bootstrapTimer);
+        state.bootstrapTimer = null;
+        state.showHooked = false;
+        const listeners = window.SGSMODULE;
+        if (Array.isArray(listeners)) {
+          const index = listeners.indexOf(state.moduleHook);
+          if (index >= 0) listeners.splice(index, 1);
+          if (!state.debugListener && !window.XC?.isDebug) {
+            const response = listeners.indexOf(state.respHook);
+            if (response >= 0) listeners.splice(response, 1);
+            state.respListenerPushed = false;
+          }
+        }
+        state.moduleHook = null;
+        for (const release of releases.reverse()) cleanup(release);
+        releases.length = 0;
+        cleanup(localSkinSelections.stopSender);
+        // Rebuild visible pickers only after native ownership and the original buckets are back.
+        cleanup(() => window.__xcNativeSkinLink?.detach());
+        cleanup(() => nativeSkinTabs.detach(restore?.covers));
+        localSkinSelections.reset();
+        if (restore) cleanup(restore.apply);
       };
 
       installSgsModuleHook();
       bootstrapWindow(null);
-      log("started; bootstrap polling until Show hook installed");
-
-      state.bootstrapTimer = setInterval(function () {
-        if (state.showHooked) {
+      let attempts = 0;
+      if (!state.showHooked) state.bootstrapTimer = setInterval(function () {
+        if (!current()) return;
+        if (bootstrapWindow(null) || ++attempts >= 120) {
           clearInterval(state.bootstrapTimer);
-          var index = state.timers.indexOf(state.bootstrapTimer);
-          if (index >= 0) state.timers.splice(index, 1);
           state.bootstrapTimer = null;
-          log("bootstrap: Show hook installed, polling stopped");
-          return;
         }
-        bootstrapWindow(null);
       }, 500);
-      state.timers.push(state.bootstrapTimer);
     })();
-    // 本地皮肤链路就位后一并启用皮肤互通与选肤分页（原独立开关已移除）。
-    try {
-      nativeSkinTabs.attach();
-      localSkinSelections.installSender();
-    } catch (error) {
-      appendLocalSkinTabDebugLine("启用失败：" + error.message);
-    }
+    const attached = nativeSkinTabs.attach();
+    const senderReady = localSkinSelections.installSender();
+    return attached && senderReady && window.__xcNativeSkinLink?.status().hooked;
   }
 
   function requestEightIdentityRecordProbe(source, attempt) {

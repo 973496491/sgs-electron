@@ -75,6 +75,7 @@ function setup(options = {}) {
   const extensionWindow = {AbortController};
   const extension = create({ window: extensionWindow, mobile:options.mobile, storage, catalog: options.catalog || catalog,
     canSendNative: (...args) => boot?.localSkinSelections.canSendNative(...args) || false,
+    beforeLocalRefresh: gid => boot.localSkinSelections.rememberPortrait(gid),
     dynamicCatalog: options.dynamicCatalog || [], dynamic: options.dynamic || null,
     getContext: () => ctx, getAvatars: () => avatars,
     loadImage: options.loadImage || (async () => ({ width: 876, height: 632 })), log: text => logs.push(text) });
@@ -96,6 +97,7 @@ function setup(options = {}) {
     { I: () => ({ GetGeneralSkinBySkinID: () => null }) }, { DATA_XINMO: 1 });
   ctx.scene = new Scene(seat);
   h.window.__xcGetLocalSkinScene = () => ctx;
+  h.window.__xcNativeSkinLink = h.link;
   h.window.__xcGetServerSkinDefault = () => ({ skinID: 88, isDynamic: 0 });
   // 88/777 are this fixture's original server defaults, independent of the art catalog's IDs.
   h.window.__xcNativeSkinTabs = {...h.tabs,canUseNativeSkin:(gid,sid)=>sid===88||sid===777||h.tabs.canUseNativeSkin(gid,sid)};
@@ -118,14 +120,38 @@ function setup(options = {}) {
     state.respHook(response); ctx.scene.generalSkinUpdateRep(response); return entry;
   }
   return { h, state, avatar, other, extension, ctx, seat, requests, data, logs, receive, storageReads,
+    enable: boot.runLocalSkinEnableInline,
     legacyAccesses: () => legacyAccesses,
     setAvatars(value) { avatars=value; },
     open(id=8, name='ChangeSkinWindow', loading=false) { seat.GeneralId=id;avatar.generalCard.CardId=id;return h.open(id,true,name,loading); } };
 }
 
 module.exports = {setup};
+async function testSkinToggle() {
+  const switchEnv=setup(), switchPicker=switchEnv.open(8);
+  switchEnv.seat.general={SkinId:88,IsDynamic:true};
+  switchEnv.h.tabs.selectTab('peer:226');
+  await switchPicker.view.itemList.find(i=>i.skinData?.__xcTenYearEntry==='522401').click();
+  switchEnv.extension.setDisplaySettings({staticX:23});
+  const outside=switchEnv.requests.at(-1), skinCountBefore=switchEnv.requests.length;
+  const prefs=[...switchEnv.data];
+  switchEnv.state.stop();
+  check(switchEnv.requests.length===skinCountBefore+1 && switchEnv.requests.at(-1).url==='OL/88' &&
+    switchEnv.seat.dynamic && !switchEnv.extension.choice(8),'stop restores original OL once before first acknowledgement');
+  switchEnv.requests.at(-1).resolve();outside.resolve();
+  check(switchEnv.avatar.skinTex.texture.url==='OL/88','late external texture cannot repaint after stop');
+  assert.deepEqual([...switchEnv.data],prefs);
+  switchEnv.enable();
+  check(switchEnv.extension.choice(8)[0]===522401 && switchEnv.extension.getDisplaySettings().staticX===23,
+    're-enable restores previous source and placement');
+  switchEnv.receive(8,777);
+  switchEnv.state.stop();
+  check(switchEnv.requests.at(-1).url==='OL/777','persisted override without a fresh click restores the latest native skin');
+}
+
 if (require.main === module) (async () => {
   const wornKey='xcTenYearMergedSkins.v1';
+  await testSkinToggle();
   const legacyPages=setup({catalog:{...catalog,skins:catalog.skins.map(row=>row[0]===500201?
     [...row.slice(0,8),[['关羽','关羽'],['关羽','武关羽']]]:row)},
     data:new Map([[wornKey,JSON.stringify({123:{300:'500201',8:'522401'}})]])});

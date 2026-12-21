@@ -34843,6 +34843,18 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "真实官方InitBaseData/getters/itemClick摘录固化tests/fixtures/local-skin-native-20261110.json，修前失败、修后17项行为检查通过；后续响应/发送隔离见localSkinSelectionOrder。未游戏内实测。"
     ]
   },
+  localSkinToggle: {
+    title: "本地皮肤双向开关与状态记忆 / 关闭恢复主副将",
+    verifiedAt: "2026-12-21",
+    sourceFile: "electron-next/resources/daxiaochao.user.js",
+    searchKeywords: ["本地皮肤", "localSkinThemeSwitch", "xcLocalSkinEnabled", "__xcLocalSkinSwitch", "state.stop", "prepareRestore", "respHook", "停用重开"],
+    decodedIndexes: {},
+    chain: [
+      "第二 IIFE 明文。waitForCardBackSwitch / setProto / addFrame 复用 localSkinSwitch，客户端共用 xcLocalSkinEnabled，默认关。Exit 和关闭同走清理，仅手动切换写入。",
+      "runLocalSkinEnableInline → nativeSkinTabs.attach / installSender。停用使旧任务失效，按归属撤包装与监听，保留调试，先撤互通再恢复分页窗口，避免 Show 重开复活发送挂钩。",
+      "beforeLocalRefresh / 原始回包 → rememberPortrait → prepareRestore → 本人 SetGeneralSkin。保留已存选肤与调整，不发送换肤请求。旧锁定行为见 localSkinPluginAssessment 历史记录。"
+    ]
+  },
   localSkinPluginAssessment: {
     title: "本地皮肤插件化评估 / 停用后重开窗口（仅调查，暂不迁移）",
     verifiedAt: "2026-12-20",

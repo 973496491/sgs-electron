@@ -1,6 +1,6 @@
 // Shared external entries in native OL picker pages. Source IDs never become protocol skin IDs.
 module.exports = function createTenYearNative({ window, storage, catalog, getContext, getAvatars,
-  loadImage, mobile = null, dynamicCatalog = [], dynamic = null, canSendNative = () => false, notify = () => {}, log = () => {} }) {
+  beforeLocalRefresh = () => {}, loadImage, mobile = null, dynamicCatalog = [], dynamic = null, canSendNative = () => false, notify = () => {}, log = () => {} }) {
   const STORAGE = 'xcTenYearMergedSkins.v1', BASE = 'https://web.sanguosha.com/10/pc/res/assets/runtime/general/';
   const SCALE_STORAGE = 'xcTenYearDisplayScale.v1';
   const percent = value => typeof value === 'number' && Number.isFinite(value) ?
@@ -241,8 +241,10 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   function refresh(gid, skinID = 0, dynamic = 0) {
     sync();
     const c = context(), seat = c.selfSeat;
-    if (seat && typeof seat.SetGeneralSkin === 'function' && [Number(seat.GeneralId), Number(seat.General2Id)].includes(Number(gid)))
+    if (active && seat && typeof seat.SetGeneralSkin === 'function' && [Number(seat.GeneralId), Number(seat.General2Id)].includes(Number(gid))) {
+      beforeLocalRefresh(Number(gid));
       seat.SetGeneralSkin(Number(gid), skinID, !!dynamic);
+    }
   }
   function cancelView(view) {
     const state=views.get(view);
@@ -585,7 +587,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       else {dynamic?.stop(avatar); mobile?.motion?.stop(avatar);}
     }
   }
-  function detach() {
+  function detach(restoring) {
     active = false; clearForms();
     unmountSettings();
     dynamic?.detach(); mobile?.motion?.reset(); mobile?.clear(); failed.clear();
@@ -599,13 +601,20 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     boundViews.clear();
     for (const records of avatarHooks.values()) for (const release of [...records.values()].reverse()) release();
     avatarHooks.clear();
+    const c = context(), sameScene = c.scene === avatarScene && account(c) === avatarAccount;
     avatarScene = null; avatarAccount = null;
     for (const avatar of renderedAvatars) {
+      const overridden = requests.has(avatar) || avatar.__xcTenYearFitted;
       requests.delete(avatar);
       resetFit(avatar);
-      if (avatar.destroyed || avatar.seat !== context().selfSeat) continue;
-      const reload = avatar.QuickSetSkin || avatar.SetSkin;
-      reload?.call(avatar, Number(avatar.skinItemID) || 0);
+      if (!overridden || !sameScene || avatar.destroyed || avatar.seat !== c.selfSeat ||
+          !renderAvatars(c).includes(avatar) || restoring?.(avatar.seat, avatar.generalCard?.CardId)) continue;
+      const id = Number(avatar.generalCard?.SkinId ?? avatar.skinItemID) || 0;
+      // SetSkin short-circuits for the same ID without the native form argument.
+      try {
+        if (avatar.SetSkin) avatar.SetSkin(id, c.scene?.SelfSeatUi?.seatX, "", 0, avatar.generalCard?.DySkinType || 1);
+        else avatar.QuickSetSkin?.(id);
+      } catch (error) { log('恢复原生头像失败 ' + error.message); }
     }
     renderedAvatars.clear();
   }

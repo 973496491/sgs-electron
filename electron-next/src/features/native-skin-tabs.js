@@ -535,21 +535,31 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
     log(ready ? '分页已接入原生开窗入口' : '分页未接入：WindowManager.GetWindow 不可用');
     return ready;
   }
-  function detach() {
+  function detach(restoring) {
     if (!active) return false;
     active = false;
-    voice?.detach?.();
-    extension?.detach();
+    try { voice?.detach?.(); } catch (error) { failure('停止配音失败', error); }
+    try { extension?.detach(restoring); } catch (error) { failure('停止外部皮肤失败', error); }
     if (managerUndo) { managerUndo(); managerUndo = null; }
     if (listUndo) { listUndo(); listUndo = null; }
     if (eligibilityUndo) { eligibilityUndo(); eligibilityUndo = null; }
     for (const page of Array.from(pages.values())) {
-      releasePage(page, 'detach');
-      if (!page.win.destroyed && !page.win.closeing && !page.view.destroyed) {
-        page.view.initSkinListData(); page.view.calculateSize();
-        page.win.calculateSize((page.view.list?.length || 0) + 1); page.view.updateContent();
-        page.win.updateSkinNum?.();
-      }
+      const {win, view} = page;
+      const closed = () => win.destroyed || win.closeing || view.destroyed || win.selectView !== view;
+      try {
+        releasePage(page, 'detach');
+        if (closed()) continue;
+        // The native empty-list path can synchronously close and destroy the picker.
+        view.clickCheck = false;
+        view.initSkinListData();
+        if (closed()) continue;
+        view.calculateSize();
+        if (closed()) continue;
+        win.calculateSize((view.list?.length || 0) + 1);
+        if (closed()) continue;
+        view.updateContent();
+        win.updateSkinNum?.();
+      } catch (error) { failure('恢复原生列表失败', error, { name: win.name }); }
     }
     for (const win of Array.from(windows.keys())) unbindWindow(win);
     return true;
