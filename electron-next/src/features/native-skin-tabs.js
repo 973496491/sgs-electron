@@ -11,6 +11,22 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
   }
   let active = false, mounted = null, listUndo = null, managerUndo = null, eligibilityUndo = null;
   const windows = new Map(), pages = new Map(), scopes = [];
+  const pendingCatalogs = [];
+  function flushCatalogs() {
+    if (!active || pages.size) return;
+    while (pendingCatalogs.length) {
+      const changes=pendingCatalogs.shift();
+      try { extension.updateCatalog(changes); }
+      catch (error) { failure('目录切换失败',error); }
+    }
+  }
+  function stageCatalog(changes) {
+    if (!active) return;
+    // Each source is atomic and independent; do not let a failed mobile
+    // refresh suppress the matching ten-year art and voice generation.
+    for (const name of ['ten','mobile']) if (changes[name]) pendingCatalogs.push({[name]:changes[name]});
+    flushCatalogs();
+  }
   const diagnosticIDs = new WeakMap();
   let nextDiagnosticID = 0, sequence = 0, lastEvent = '', lastError = '';
 
@@ -189,6 +205,7 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
     const holder = link.getHolder();
     if (extension && !eligibilityUndo && typeof holder?.HaveOnlineByGeneralId === 'function') {
       eligibilityUndo = wrap(holder, 'HaveOnlineByGeneralId', function (original, args) {
+        flushCatalogs();
         if (original.apply(this, args)) return true;
         return extension.pages(Number(args[0])).some(page => extension.entries(Number(args[0]), page.label).length > 0 ||
           page.ids.some(id => (link.withBucket(() => this.getOnlineSKinListByGeneralId(id, false, false)) || []).length > 0));
@@ -298,6 +315,7 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
     trace('释放分页', { reason, ...snapshot(page.win) });
     if (page.diagnosticFrame != null) window.cancelAnimationFrame?.(page.diagnosticFrame);
     pages.delete(page.win);
+    if (active && !pages.size && pendingCatalogs.length) Promise.resolve().then(flushCatalogs);
     if (mounted === page) mounted = Array.from(pages.values()).find(current) || null;
     for (const undo of page.undo.reverse()) undo();
     if (page.bar) page.bar.destroy(true);
@@ -309,6 +327,7 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
   }
   function startPage(win, generalID) {
     if (pages.has(win)) releasePage(pages.get(win), 'new-enter');
+    flushCatalogs();
     const view = win.selectView, Laya = namespace();
     const diagnostic = { windowID: idOf(win), viewID: idOf(view), name: win.name, generalID: Number(generalID) || 0 };
     if (!view || view.destroyed || !Number(generalID)) {
@@ -525,6 +544,7 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
     if (active) return true;
     trace('启用分页', { groups: groups.length, generals: byId.size });
     active = true;
+    flushCatalogs();
     extension?.attach();
     voice?.attach?.();
     const linked = link.attach();
@@ -579,6 +599,6 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
     return buildTabs(id, mounted?.view || { isShareSkin: false }).map(tab => ({ key: tab.key, label: tab.label, ids: tab.ids.slice() }));
   }
   window.__xcSkinTabsStatus = status; window.__xcSkinTabsPlan = plan;
-  return { attach, detach, status, plan, selectTab, ensureMounted, diagnose, canUseNativeSkin,
+  return { attach, detach, stageCatalog, status, plan, selectTab, ensureMounted, diagnose, canUseNativeSkin,
     get active() { return active; }, get tabs() { return mounted?.tabs || []; } };
 };

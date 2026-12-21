@@ -1,6 +1,6 @@
 // Shared external entries in native OL picker pages. Source IDs never become protocol skin IDs.
 module.exports = function createTenYearNative({ window, storage, catalog, getContext, getAvatars,
-  beforeLocalRefresh = () => {}, loadImage, mobile = null, dynamicCatalog = [], dynamic = null, canSendNative = () => false, notify = () => {}, log = () => {} }) {
+  installVoiceCatalog, beforeLocalRefresh = () => {}, loadImage, mobile = null, dynamicCatalog = [], dynamic = null, canSendNative = () => false, notify = () => {}, log = () => {} }) {
   const STORAGE = 'xcTenYearMergedSkins.v1', BASE = 'https://web.sanguosha.com/10/pc/res/assets/runtime/general/';
   const SCALE_STORAGE = 'xcTenYearDisplayScale.v1';
   const percent = value => typeof value === 'number' && Number.isFinite(value) ?
@@ -49,6 +49,42 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   function context() { try { return getContext() || {}; } catch (_) { return {}; } }
   function account(c = context()) { return String(c.account || c.selfClientID || ''); }
   const failed = new Set(), formChoices = new Map(), formJobs = new Map();
+  // Only retain rows currently rendered on our own seat. An update changes
+  // the next picker, never the texture or pending callback already on screen.
+  const worn = new Map();
+  let versions = catalog.versions, tenVoiceRevision = 0;
+  let staticCount = catalog.skins.length, dynamicCount = dynamicCatalog.length;
+  function updateCatalog({ten, mobile: hand}) {
+    const c = context();
+    const missing = active ? renderAvatars(c).filter(avatar=>!targetFor(avatar)) : [];
+    for (const avatar of renderedAvatars) {
+      const target = requests.get(avatar);
+      if (target && sameTarget(target,targetFor(avatar)) && target.scene===c.scene)
+        worn.set(target.gid,target);
+    }
+    if (ten?.voice) {
+      installVoiceCatalog(ten.voice);
+      tenVoiceRevision++;
+    }
+    if (hand) {
+      if (!mobile?.updateCatalog) throw Error('手杀目录未加载');
+      mobile.updateCatalog(hand);
+      mediaRevision++;
+    }
+    if (ten) {
+      for (const key of ten.remove) rows.delete(String(key));
+      for (const row of ten.rows) rows.set(String(row[0]),row);
+      versions=ten.versions;
+      dynamicCount=0;
+      for (const row of rows.values()) if (row[9]) dynamicCount++;
+      staticCount=rows.size-dynamicCount;
+      checked.clear();
+    }
+    // Existing bindings observe the same revision as both picker and library.
+    // Do not redraw a still-valid worn portrait or send a skin request.
+    if (missing.some(avatar=>targetFor(avatar))) onSeatReady();
+    else if (active && (ten?.voice || hand)) voiceObserver?.();
+  }
   function clearForms() {
     for (const job of formJobs.values()) job.abort();
     formJobs.clear(); formChoices.clear();
@@ -74,6 +110,9 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     const form=formChoices.get(gid);
     if (active && form && c.scene===form.scene && c.selfSeat===form.seat && account(c)===form.owner) return form.row;
     const id = saved[account(c)]?.[String(gid)];
+    const pin = worn.get(gid);
+    if (active && pin && pin.scene===c.scene && pin.seat===c.selfSeat && pin.owner===account(c) &&
+        !pin.avatar.destroyed && requests.get(pin.avatar)===pin && String(pin.row[0])===String(id)) return pin.row;
     if (failed.size && failed.has(JSON.stringify([account(c),gid,id]))) return null;
     return active && id != null ? rowFor(id) || null : null;
   }
@@ -91,7 +130,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     const key=String(row[0]), page=saved[account(c)]?.__voicePages?.[gid], form=formChoices.get(gid);
     const preferred=form?.row===row && form.scene===c.scene && form.seat===c.selfSeat && form.owner===account(c)
       ? form.label : page?.key===key ? page.label : '';
-    return {key,label:sourceLabel(gid,row,preferred),revision:row[10] ? mediaRevision : 0};
+    return {key,label:sourceLabel(gid,row,preferred),revision:row[10] ? mediaRevision : tenVoiceRevision};
   }
   // Keep legacy [account][gid] strings readable. Commit the associated page in the same write.
   function setChoice(gid, row, label, restoreForm) {
@@ -105,6 +144,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     if (Object.keys(pages).length) next[owner].__voicePages=pages;
     else delete next[owner].__voicePages;
     storage.setItem(STORAGE, JSON.stringify(next)); saved = next;
+    worn.delete(gid);
     if (restoreForm) formChoices.set(gid,restoreForm);
     else formChoices.delete(gid);
     formJobs.get(gid)?.abort();
@@ -153,7 +193,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   function pages(gid) {
     const general = generals.get(Number(gid));
     if (!general) return [];
-    const labels = new Set((catalog.versions || []).filter(p => p[0] === general.family).map(p => p[1]));
+    const labels = new Set((versions || []).filter(p => p[0] === general.family).map(p => p[1]));
     for (const row of rows.values()) for (const [family, label] of row[8]) if (family === general.family) labels.add(label);
     for (const label of mobile?.pages.get(general.family)?.keys() || []) labels.add(label);
     // Same-name OL members are also candidates when this family has no ten-year art.
@@ -455,7 +495,11 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     if (!active) return;
     const current = context();
     if (avatarScene!==current.scene || avatarAccount!==account(current)) {
-      clearForms(); failed.clear();
+      clearForms(); failed.clear(); worn.clear();
+    }
+    for (const [gid,pin] of worn) {
+      if (pin.avatar.destroyed || pin.seat!==current.selfSeat || requests.get(pin.avatar)!==pin ||
+          Number(pin.avatar.generalCard?.CardId)!==gid) worn.delete(gid);
     }
     for (const [gid,form] of formChoices) {
       if (form.seat!==current.selfSeat || ![Number(form.seat.GeneralId),Number(form.seat.General2Id)].includes(gid)) formChoices.delete(gid);
@@ -572,7 +616,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     mobile?.offline?.attach().then(()=>{
       if (active && token===lifecycle) { mediaRevision++; onSeatReady(); }
     });
-    log('已启用全表同名合页：' + catalog.skins.length + '条静态/' + dynamicCatalog.length + '条SK动态候选，选择时验证');
+    log('已启用全表同名合页：' + staticCount + '条静态/' + dynamicCount + '条SK动态候选，选择时验证');
   }
   function onSeatReady() {
     sync();
@@ -588,7 +632,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     }
   }
   function detach(restoring) {
-    active = false; clearForms();
+    active = false; clearForms(); worn.clear();
     unmountSettings();
     dynamic?.detach(); mobile?.motion?.reset(); mobile?.clear(); failed.clear();
     for (const cancel of [...pendingImages]) cancel();
@@ -816,12 +860,12 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       if (active && token===lifecycle) { mediaRevision++; onSeatReady(); done(); }
     });
   } : null;
-  return { attach, detach, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
+  return { attach, detach, updateCatalog, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
     unmountSettings, setScales, getScales: () => {
       const { static, dynamic } = displayFor(targetFor()); return { static, dynamic };
     },
     setDisplaySettings, getDisplaySettings: () => displayFor(targetFor()), resetDisplaySettings: () => commitDisplay(targetFor(), null),
     label: gid => generals.get(Number(gid))?.label,
-    voiceSource, choice: gid => choice(gid), status: () => ({ active, staticRecords: catalog.skins.length,
-      dynamicRecords: dynamicCatalog.length, dynamic: dynamic?.status(), avatarOwners: avatarHooks.size }) };
+    voiceSource, choice: gid => choice(gid), status: () => ({ active, staticRecords: staticCount,
+      dynamicRecords: dynamicCount, dynamic: dynamic?.status(), avatarOwners: avatarHooks.size }) };
 };

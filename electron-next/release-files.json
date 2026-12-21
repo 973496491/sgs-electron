@@ -158,6 +158,56 @@
     },
     {
       "sourceRoot": "repo",
+      "source": "electron-next/src/electron/skin-catalog-format.js",
+      "target": "modules/runtime/skin-catalog-format.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/skin-catalog-voice.js",
+      "target": "modules/runtime/skin-catalog-voice.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/skin-catalog-reader.js",
+      "target": "modules/runtime/skin-catalog-reader.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/skin-catalog-seed.json",
+      "target": "modules/runtime/skin-catalog-seed.json"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/skin-catalog-ten.js",
+      "target": "modules/runtime/skin-catalog-ten.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/skin-catalog-mobile.js",
+      "target": "modules/runtime/skin-catalog-mobile.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/skin-catalog-official.js",
+      "target": "modules/runtime/skin-catalog-official.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/skin-catalog-worker.js",
+      "target": "modules/runtime/skin-catalog-worker.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/skin-catalog-bootstrap.js",
+      "target": "modules/runtime/skin-catalog-bootstrap.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/skin-catalog-store.js",
+      "target": "modules/runtime/skin-catalog-store.js"
+    },
+    {
+      "sourceRoot": "repo",
       "source": "electron-next/src/electron/release-bootstrap.js",
       "target": "modules/runtime/release-bootstrap.js"
     },
@@ -445,6 +495,11 @@
       "sourceRoot": "repo",
       "source": "electron-next/src/features/native-skin-labels.js",
       "target": "modules/features/native-skin-labels.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/features/skin-catalog-client.js",
+      "target": "modules/features/skin-catalog-client.js"
     },
     {
       "sourceRoot": "repo",

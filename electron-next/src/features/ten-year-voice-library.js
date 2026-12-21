@@ -1,17 +1,36 @@
 // The generated payload is never loaded when the player only changes skins.
 module.exports = function createTenYearVoiceLibrary({ window, getData, mobile }) {
-  let pending;
-  async function unpack() {
-    const bytes = Uint8Array.from(window.atob(getData()), c => c.charCodeAt(0));
+  let pending, installed;
+  function install(packet) {
+    if (!packet?.version || typeof packet.packed!=='string' || !packet.packed) throw Error('台词更新缺少数据');
+    installed=packet;
+    pending=null;
+  }
+  async function unpack(packet) {
+    const raw = window.atob(packet ? packet.packed : getData());
+    const bytes = new Uint8Array(raw.length);
+    for (let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
     const stream = new window.Blob([bytes]).stream().pipeThrough(new window.DecompressionStream('gzip'));
     const data = await new window.Response(stream).json();
-    if (data?.schema !== 1 || !data.records || !data.owners || !data.titles || !data.fallback ||
+    if ((packet && data?.version !== packet.version) || data?.schema !== 1 || !data.records || !data.owners || !data.titles || !data.fallback ||
         !Array.isArray(data.files) || !Array.isArray(data.texts)) throw Error('台词目录格式错误');
     return data;
   }
-  function load() {
-    if (!pending) pending = unpack().catch(error => { pending = null; throw error; });
-    return pending;
+  async function load() {
+    // An earlier decompression may settle after a catalog switch. Neither its
+    // result nor its failure belongs to the new generation.
+    for (;;) {
+      if (!pending) pending=unpack(installed);
+      const reading=pending;
+      try {
+        const data=await reading;
+        if (pending===reading) return data;
+      } catch (error) {
+        if (pending!==reading) continue;
+        pending=null;
+        throw error;
+      }
+    }
   }
 
   async function query(key, label) {
@@ -54,5 +73,5 @@ module.exports = function createTenYearVoiceLibrary({ window, getData, mobile })
     const hasRows = !!(data.records[id]?.length || (other && data.records[other]?.length));
     return { lines, unresolved: unresolved || (hasRows && !lines.length), version: data.version };
   }
-  return { query };
+  return { query, install };
 };

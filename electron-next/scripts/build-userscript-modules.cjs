@@ -34,6 +34,7 @@ const definitions = [
   { id: "ten-year-voice-client", file: "src/adapters/ten-year-voice-client.js", name: "createTenYearVoiceClient" },
   { id: "ten-year-voice-bindings", file: "src/features/ten-year-voice-bindings.js", name: "createTenYearVoiceBindings" },
   { id: "ten-year-voice", file: "src/features/ten-year-voice.js", name: "createTenYearVoice" },
+  { id: "skin-catalog-client", file: "src/features/skin-catalog-client.js", name: "createSkinCatalogClient" },
   { id: "native-skin-tabs", file: "src/features/native-skin-tabs.js", name: "createNativeSkinTabs" },
   { id: "xushao-client", file: "src/adapters/xushao-client.js", name: "createXuShaoClient" },
   { id: "xushao-assist", file: "src/features/xushao-assist.js", name: "createXuShaoAssist" },

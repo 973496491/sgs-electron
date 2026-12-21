@@ -68,6 +68,47 @@ function currentSelect(e,key){
 const clips=e=>e.body.all('button').filter(b=>b.attributes['aria-label']);
 function state(view) {return [view.clickCheck,view.closeSelectSkinId,view.closeSelectDynamicState,view.commits,...view.sent];}
 
+async function pairedPicker(){
+  const {readCatalog,pack}=require('./skin-catalog-voice.cjs');
+  const data=readCatalog(),e=environment();
+  let install;
+  const wired=new Function('window','document','tenYearNative','nativeSkinLink','getNativeSkinGroups','getNativeSkinLabels',
+    'appendLocalSkinDebugLine','appendLocalSkinTabDebugLine','mobileSkins','connect',
+    modules+inject+'\nconnect(tenYearVoiceLibrary);return nativeSkinTabs;');
+  const fg=n=>require(root?path.join(root,'modules/features',n):'../src/features/'+n);
+  const h=harness({skins:{688:[{skinID:68801,generalID:688,skinname:'原生'}]},createTabs(args){
+    Object.assign(args.window,e.window);
+    args.window.__xcLayaFacade=n=>e.manager(n)||args.laya(n);
+    args.window.XC={initMap:{voiceTargets:{688:[{id:101,name:'惩魄'}]}}};
+    args.window.localStorage={getItem(){return null;},setItem(){throw Error('unexpected preference change')}};
+    const extension=fg('ten-year-native')({window:args.window,storage:args.window.localStorage,
+      getContext:()=>e.context,getAvatars:()=>[],catalog:fg('ten-year-static-catalog')(),
+      dynamicCatalog:fg('ten-year-dynamic-catalog')(),dynamic:{prepare(){},attach(){},detach(){},reset(){}},
+      installVoiceCatalog:payload=>install(payload)});
+    return wired(args.window,e.document,extension,args.link,()=>args.groups,()=>args.labels,()=>{},args.log,null,
+      lib=>{install=lib.install});
+  }});
+  h.tabs.attach();
+  const first=h.open(688,true,'ChangeSkinWindow');
+  assert(!h.tabs.status().tabs.some(x=>x.label==='冥赵云'));
+  h.tabs.stageCatalog({ten:{rows:[...data.catalog.skins,...data.dynamicCatalog],remove:[],
+    versions:data.catalog.versions,voice:pack(data.voice)}});
+  assert(!h.tabs.status().tabs.some(x=>x.label==='冥赵云'),'freeze active window');
+  first.win.Close();await wait();
+  const {win,view}=h.open(688,true,'ChangeSkinWindow');
+  const tab=h.tabs.status().tabs.find(t=>t.label==='冥赵云');assert(tab);
+  h.tabs.selectTab(tab.key);
+  const button=win.children.find(x=>x.name==='xcSkinTabs').children.find(x=>x.name==='xcTenYearVoiceButton');
+  button.click();
+  for(const key of ['1256101','dynamic:8256101']){
+    currentSelect(e,key);
+    await until(()=>clips(e).length===7);
+    for(const skill of ['惩魄','冥袭','黯击','阵亡'])assert(e.body.textContent.includes(skill));
+    assert(!e.body.textContent.includes('本皮肤暂无台词记录'));
+  }
+  assert.deepEqual(view.sent,[]);
+  h.tabs.detach();
+}
 async function integration(){
   const e=environment(), writes=[], logs=[];
   const fg = n => require('../src/features/'+n);
@@ -398,6 +439,6 @@ async function handMobile() {
   assert.equal(e.body.children.length,0);
   assert.equal(e.errors.length+e.timers.size+e.listeners.size,0);
 }
-(async()=>{await integration();await races();await handMobile();
+(async()=>{await integration();await races();await handMobile();await pairedPicker();
   process.stdout.write('PASS assembled picker, read-only voice controls, M10-M12, lifecycle, playback failures, mobile panel\n')})()
   .catch(error=>{process.stderr.write(error.stack);process.exitCode=1;});

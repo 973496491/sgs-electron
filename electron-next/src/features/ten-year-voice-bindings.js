@@ -186,15 +186,15 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
       return false;
     }
     function bound(line,file,target) {
-      return current().manual[target?.id]?.clips.some(c => c.clip === clipId(line,file) &&
-        c.label === label && c.version === result.version);
+      return current().manual[target?.id]?.clips.some(c => c.label===label &&
+        matchesReference(result,c,target.id,line,file));
     }
     function toggle(line,file,target) {
       if (!allowed(line,target)) throw Error('请选择相应的技能、阵亡或卡牌');
       const state = current(), manual = {...state.manual};
       const old = manual[target.id]?.clips || [];
       const remove = bound(line,file,target);
-      const clips = remove ? old.filter(c => c.clip !== clipId(line,file) || c.label !== label || c.version !== result.version)
+      const clips = remove ? old.filter(c => c.label!==label || !matchesReference(result,c,target.id,line,file))
         : [...old, ref(line,file)];
       if (clips.length) manual[target.id] = { name:target.name, clips };
       else delete manual[target.id];
@@ -227,8 +227,8 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
         for (const {id,name,kind} of options) {
           const entry = entries.get(id);
           if (entry.binding) entry.invalid = entry.binding.clips.filter(ref =>
-            kind==='missing' || entry.binding.name !== name || ref.version !== result.version ||
-            (ref.label === label && !referencedFile(result,ref,id))).length;
+            kind==='missing' || entry.binding.name !== name ||
+            (ref.label===label ? !referencedFile(result,ref,id) : !compatibleVersion(result,ref))).length;
         }
         return entries;
       },
@@ -290,15 +290,38 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     return sound;
   }
 
-  function referencedFile(result,ref,id) {
-    if (!result || result.version !== ref.version) return;
-    const kind = targetKind(id);
+  // A release can renumber ConfID even when the original file, skin, skill,
+  // form and slot have not changed. Keep the stored reference untouched.
+  function compatibleVersion(result,ref) {
+    if (result.version===ref.version) return true;
+    const ten=/^[a-f0-9]{1,32}:[a-f0-9]{1,32}$/i, mobile=/^\d{6,12}$/;
+    return [ten,mobile].some(pattern=>pattern.test(ref.version) && pattern.test(result.version));
+  }
+  function resolveReference(result,ref,id) {
+    if (!result || !compatibleVersion(result,ref)) return;
+    const kind=targetKind(id), previous=safe(()=>JSON.parse(ref.clip));
+    if (!Array.isArray(previous) || previous.length!==6) return;
+    const [source,conf,skill,form,slot,path]=previous;
+    let match;
     for (const line of result.lines) {
-      if (lineKind(line) !== kind) continue;
-      if (kind === 'card' && cardTarget(line.title) !== id) continue;
-      const file = line.clips.find(f=>clipId(line,f) === ref.clip);
-      if (file) return file[0];
+      if (lineKind(line)!==kind || line.source!==source || line.skill!==skill ||
+          line.form!==form || line.slot!==slot || (kind==='card' && cardTarget(line.title)!==id)) continue;
+      const file=line.clips.find(f=>f[0]===path);
+      if (!file) continue;
+      if (line.conf===conf) return {line,file};
+      if (result.version!==ref.version && typeof source==='number') {
+        if (match) return;
+        match={line,file};
+      }
     }
+    return match;
+  }
+  function matchesReference(result,ref,id,line,file) {
+    const resolved=resolveReference(result,ref,id);
+    return resolved?.line===line && resolved.file[0]===file[0];
+  }
+  function referencedFile(result,ref,id) {
+    return resolveReference(result,ref,id)?.file[0];
   }
 
   async function prepare(s,item) {

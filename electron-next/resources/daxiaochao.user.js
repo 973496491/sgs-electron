@@ -43985,6 +43985,7 @@
           return;
         }
         if (!runLocalSkinEnableInline()) throw Error("原生选肤组件挂接失败");
+        if (window.electron?.ipcRenderer) skinCatalogClient.start();
         report("已启用");
       } catch (error) {
         window.__localSkinDebug?.stop?.();
@@ -47336,21 +47337,29 @@
     const cancelled = () => Error('读取已取消');
     function describe(id) {
       const [path,size] = assets[id] || [];
+      const sound=!offline && /^gallery-audio\/([a-f0-9]{32})\/([\w-]+\.(wav|mp3|ogg))$/.exec(path);
+      if(sound && Number.isSafeInteger(size) && size>0 && size<=4*1048576) {
+        return {path,size,hash:sound[1],type:sound[3],galleryUrl:'https://sjwx-oss.sanguosha.cn/skins/skins/'+sound[2]};
+      }
+      const gallery=!offline && /^gallery\/([a-f0-9]{32})\/([\w-]+\.(png|jpg))$/.exec(path);
+      if (gallery && Number.isSafeInteger(size) && size>0 && size<=12*1048576) {
+        return {path,size,hash:gallery[1],type:gallery[3],galleryUrl:'https://sjwx-oss.sanguosha.cn/skins/image/'+gallery[2]};
+      }
       const match = /^(?:ui|audio)(?:\/\w+)+\/([a-f0-9]{32})\.(png|jpg|mp3|zip)$/.exec(path);
       if (!match || !Number.isSafeInteger(size) || size <= 0 ||
           size > ({png:12,jpg:12,mp3:4,zip:64})[match[2]] * 1048576) throw Error('无效的手杀资源');
       return {path,size,hash:match[1],type:match[2]};
     }
     function url(id) {
-      const {path}=describe(id);
-      return offline ? offline.url(path) : root+path;
+      const {path,galleryUrl}=describe(id);
+      return offline ? offline.url(path) : galleryUrl || root+path;
     }
     async function download(info,signal) {
       const {path,size,hash}=info;
       let data;
       if (offline) data = await offline.bytes(path);
       else {
-        const response=await window.fetch(root+path,{signal,credentials:'omit',redirect:'error'});
+        const response=await window.fetch(info.galleryUrl || root+path,{signal,credentials:'omit',redirect:'error'});
         const length=response.headers.get('content-length');
         if (!response.ok || (length!=null && Number(length)!==size)) {
           await response.body?.cancel();
@@ -47507,16 +47516,36 @@
   // Source: src/features/mobile-skins.js; run npm run build:userscript. Do not edit this block.
   const createMobileSkins = function createMobileSkins({window,catalog,assets,motion,log,offline}) {
     const rows=[], byId=new Map(), pages=new Map();
-    for (const [id,title,owners,seat,art,motion,form,layout,voices,root,transitions,head] of catalog.entries) {
+    function index([id,title,owners,seat,art,motion,form,layout,voices,root,transitions,head]) {
       const meta={seat,art,motion,form,layout,voices,root,transitions,head};
       const row=[id,catalog.assets[seat][0],title,1,'',0,'','',owners,null,meta];
       rows.push(row); byId.set(id,row);
+      addPages(row,owners);
+    }
+    function addPages(row,owners) {
       for (const [family,label] of owners) {
         if (!pages.has(family)) pages.set(family,new Map());
         const group=pages.get(family);
         if (!group.has(label)) group.set(label,[]);
         group.get(label).push(row);
       }
+    }
+    for (const entry of catalog.entries) index(entry);
+    function updateCatalog(patch) {
+      if (offline || catalog.assets.length!==patch.offset) throw Error('手杀资源表基线不匹配');
+      // Keep the same array used by the asset adapter. Old audio and motion jobs
+      // retain their original offsets. Appended entries never reuse an offset.
+      const retired=new Set([...patch.remove,...patch.rows.map(row=>row[0])]);
+      for (const asset of patch.assets) catalog.assets.push(asset);
+      for (const key of retired) byId.delete(key);
+      rows.length=0;
+      pages.clear();
+      for (const row of byId.values()) {
+        rows.push(row);
+        addPages(row,row[8]);
+      }
+      for (const entry of patch.rows) index(entry);
+      catalog.version=patch.version;
     }
     const ready=row=>!offline || (offline.has(row[10].seat) && offline.has(row[10].art));
     function urls(row) {
@@ -47538,10 +47567,10 @@
       for (const [skill,title,kind,files,texts] of row[10].voices) {
         files.forEach((index,i)=>{
           const text=typeof texts?.[i]==='string'?texts[i]:'';
-          if (offline && !offline.has(index)) {
+          if (index<0 || (offline && !offline.has(index))) {
             // Keep the line visible so offline import gaps are explicit instead of silently dropped.
             lines.push({source:id,conf:skill,skill,title,form:0,slot:i+1,text,clips:[],
-              refs:[[row[0],skill]],fallback:false,kind,missingAudio:true});
+              refs:[[row[0],skill]],fallback:false,kind,missingAudio:index>=0});
             return;
           }
           const file='mobile/'+catalog.assets[index][0];
@@ -47637,13 +47666,13 @@
       if(section.children.length>1) dialog.appendChild(section);
     }
     function clear() { unwatch(); audio.clear(); assets.clear(); offline?.clear(); }
-    return {rows,byId,pages,urls,validate,motion,query,ready,offline,audioUrl,audioBytes,clear,settings,profile,connect,watch};
+    return {updateCatalog,rows,byId,pages,urls,validate,motion,query,ready,offline,audioUrl,audioBytes,clear,settings,profile,connect,watch};
   };
   // END GENERATED MODULE: mobile-skins
   // BEGIN GENERATED MODULE: ten-year-native
   // Source: src/features/ten-year-native.js; run npm run build:userscript. Do not edit this block.
   const createTenYearNative = function createTenYearNative({ window, storage, catalog, getContext, getAvatars,
-    beforeLocalRefresh = () => {}, loadImage, mobile = null, dynamicCatalog = [], dynamic = null, canSendNative = () => false, notify = () => {}, log = () => {} }) {
+    installVoiceCatalog, beforeLocalRefresh = () => {}, loadImage, mobile = null, dynamicCatalog = [], dynamic = null, canSendNative = () => false, notify = () => {}, log = () => {} }) {
     const STORAGE = 'xcTenYearMergedSkins.v1', BASE = 'https://web.sanguosha.com/10/pc/res/assets/runtime/general/';
     const SCALE_STORAGE = 'xcTenYearDisplayScale.v1';
     const percent = value => typeof value === 'number' && Number.isFinite(value) ?
@@ -47692,6 +47721,42 @@
     function context() { try { return getContext() || {}; } catch (_) { return {}; } }
     function account(c = context()) { return String(c.account || c.selfClientID || ''); }
     const failed = new Set(), formChoices = new Map(), formJobs = new Map();
+    // Only retain rows currently rendered on our own seat. An update changes
+    // the next picker, never the texture or pending callback already on screen.
+    const worn = new Map();
+    let versions = catalog.versions, tenVoiceRevision = 0;
+    let staticCount = catalog.skins.length, dynamicCount = dynamicCatalog.length;
+    function updateCatalog({ten, mobile: hand}) {
+      const c = context();
+      const missing = active ? renderAvatars(c).filter(avatar=>!targetFor(avatar)) : [];
+      for (const avatar of renderedAvatars) {
+        const target = requests.get(avatar);
+        if (target && sameTarget(target,targetFor(avatar)) && target.scene===c.scene)
+          worn.set(target.gid,target);
+      }
+      if (ten?.voice) {
+        installVoiceCatalog(ten.voice);
+        tenVoiceRevision++;
+      }
+      if (hand) {
+        if (!mobile?.updateCatalog) throw Error('手杀目录未加载');
+        mobile.updateCatalog(hand);
+        mediaRevision++;
+      }
+      if (ten) {
+        for (const key of ten.remove) rows.delete(String(key));
+        for (const row of ten.rows) rows.set(String(row[0]),row);
+        versions=ten.versions;
+        dynamicCount=0;
+        for (const row of rows.values()) if (row[9]) dynamicCount++;
+        staticCount=rows.size-dynamicCount;
+        checked.clear();
+      }
+      // Existing bindings observe the same revision as both picker and library.
+      // Do not redraw a still-valid worn portrait or send a skin request.
+      if (missing.some(avatar=>targetFor(avatar))) onSeatReady();
+      else if (active && (ten?.voice || hand)) voiceObserver?.();
+    }
     function clearForms() {
       for (const job of formJobs.values()) job.abort();
       formJobs.clear(); formChoices.clear();
@@ -47717,6 +47782,9 @@
       const form=formChoices.get(gid);
       if (active && form && c.scene===form.scene && c.selfSeat===form.seat && account(c)===form.owner) return form.row;
       const id = saved[account(c)]?.[String(gid)];
+      const pin = worn.get(gid);
+      if (active && pin && pin.scene===c.scene && pin.seat===c.selfSeat && pin.owner===account(c) &&
+          !pin.avatar.destroyed && requests.get(pin.avatar)===pin && String(pin.row[0])===String(id)) return pin.row;
       if (failed.size && failed.has(JSON.stringify([account(c),gid,id]))) return null;
       return active && id != null ? rowFor(id) || null : null;
     }
@@ -47734,7 +47802,7 @@
       const key=String(row[0]), page=saved[account(c)]?.__voicePages?.[gid], form=formChoices.get(gid);
       const preferred=form?.row===row && form.scene===c.scene && form.seat===c.selfSeat && form.owner===account(c)
         ? form.label : page?.key===key ? page.label : '';
-      return {key,label:sourceLabel(gid,row,preferred),revision:row[10] ? mediaRevision : 0};
+      return {key,label:sourceLabel(gid,row,preferred),revision:row[10] ? mediaRevision : tenVoiceRevision};
     }
     // Keep legacy [account][gid] strings readable. Commit the associated page in the same write.
     function setChoice(gid, row, label, restoreForm) {
@@ -47748,6 +47816,7 @@
       if (Object.keys(pages).length) next[owner].__voicePages=pages;
       else delete next[owner].__voicePages;
       storage.setItem(STORAGE, JSON.stringify(next)); saved = next;
+      worn.delete(gid);
       if (restoreForm) formChoices.set(gid,restoreForm);
       else formChoices.delete(gid);
       formJobs.get(gid)?.abort();
@@ -47796,7 +47865,7 @@
     function pages(gid) {
       const general = generals.get(Number(gid));
       if (!general) return [];
-      const labels = new Set((catalog.versions || []).filter(p => p[0] === general.family).map(p => p[1]));
+      const labels = new Set((versions || []).filter(p => p[0] === general.family).map(p => p[1]));
       for (const row of rows.values()) for (const [family, label] of row[8]) if (family === general.family) labels.add(label);
       for (const label of mobile?.pages.get(general.family)?.keys() || []) labels.add(label);
       // Same-name OL members are also candidates when this family has no ten-year art.
@@ -48098,7 +48167,11 @@
       if (!active) return;
       const current = context();
       if (avatarScene!==current.scene || avatarAccount!==account(current)) {
-        clearForms(); failed.clear();
+        clearForms(); failed.clear(); worn.clear();
+      }
+      for (const [gid,pin] of worn) {
+        if (pin.avatar.destroyed || pin.seat!==current.selfSeat || requests.get(pin.avatar)!==pin ||
+            Number(pin.avatar.generalCard?.CardId)!==gid) worn.delete(gid);
       }
       for (const [gid,form] of formChoices) {
         if (form.seat!==current.selfSeat || ![Number(form.seat.GeneralId),Number(form.seat.General2Id)].includes(gid)) formChoices.delete(gid);
@@ -48215,7 +48288,7 @@
       mobile?.offline?.attach().then(()=>{
         if (active && token===lifecycle) { mediaRevision++; onSeatReady(); }
       });
-      log('已启用全表同名合页：' + catalog.skins.length + '条静态/' + dynamicCatalog.length + '条SK动态候选，选择时验证');
+      log('已启用全表同名合页：' + staticCount + '条静态/' + dynamicCount + '条SK动态候选，选择时验证');
     }
     function onSeatReady() {
       sync();
@@ -48231,7 +48304,7 @@
       }
     }
     function detach(restoring) {
-      active = false; clearForms();
+      active = false; clearForms(); worn.clear();
       unmountSettings();
       dynamic?.detach(); mobile?.motion?.reset(); mobile?.clear(); failed.clear();
       for (const cancel of [...pendingImages]) cancel();
@@ -48459,14 +48532,14 @@
         if (active && token===lifecycle) { mediaRevision++; onSeatReady(); done(); }
       });
     } : null;
-    return { attach, detach, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
+    return { attach, detach, updateCatalog, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
       unmountSettings, setScales, getScales: () => {
         const { static, dynamic } = displayFor(targetFor()); return { static, dynamic };
       },
       setDisplaySettings, getDisplaySettings: () => displayFor(targetFor()), resetDisplaySettings: () => commitDisplay(targetFor(), null),
       label: gid => generals.get(Number(gid))?.label,
-      voiceSource, choice: gid => choice(gid), status: () => ({ active, staticRecords: catalog.skins.length,
-        dynamicRecords: dynamicCatalog.length, dynamic: dynamic?.status(), avatarOwners: avatarHooks.size }) };
+      voiceSource, choice: gid => choice(gid), status: () => ({ active, staticRecords: staticCount,
+        dynamicRecords: dynamicCount, dynamic: dynamic?.status(), avatarOwners: avatarHooks.size }) };
   };
   // END GENERATED MODULE: ten-year-native
   const mobileSkins = (() => {
@@ -48484,6 +48557,7 @@
     mobile: mobileSkins,
     canSendNative: (...args) => localSkinSelections.canSendNative(...args),
     beforeLocalRefresh: gid => localSkinSelections.rememberPortrait(gid),
+    installVoiceCatalog: packet => tenYearVoiceLibrary.install(packet),
     dynamicCatalog: getTenYearDynamicCatalog(),
     dynamic: createTenYearDynamic({ window,
       log: text => appendLocalSkinDebugLine("[十周年动态] " + text, false, "debug") }),
@@ -48505,18 +48579,37 @@
   // BEGIN GENERATED MODULE: ten-year-voice-library
   // Source: src/features/ten-year-voice-library.js; run npm run build:userscript. Do not edit this block.
   const createTenYearVoiceLibrary = function createTenYearVoiceLibrary({ window, getData, mobile }) {
-    let pending;
-    async function unpack() {
-      const bytes = Uint8Array.from(window.atob(getData()), c => c.charCodeAt(0));
+    let pending, installed;
+    function install(packet) {
+      if (!packet?.version || typeof packet.packed!=='string' || !packet.packed) throw Error('台词更新缺少数据');
+      installed=packet;
+      pending=null;
+    }
+    async function unpack(packet) {
+      const raw = window.atob(packet ? packet.packed : getData());
+      const bytes = new Uint8Array(raw.length);
+      for (let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
       const stream = new window.Blob([bytes]).stream().pipeThrough(new window.DecompressionStream('gzip'));
       const data = await new window.Response(stream).json();
-      if (data?.schema !== 1 || !data.records || !data.owners || !data.titles || !data.fallback ||
+      if ((packet && data?.version !== packet.version) || data?.schema !== 1 || !data.records || !data.owners || !data.titles || !data.fallback ||
           !Array.isArray(data.files) || !Array.isArray(data.texts)) throw Error('台词目录格式错误');
       return data;
     }
-    function load() {
-      if (!pending) pending = unpack().catch(error => { pending = null; throw error; });
-      return pending;
+    async function load() {
+      // An earlier decompression may settle after a catalog switch. Neither its
+      // result nor its failure belongs to the new generation.
+      for (;;) {
+        if (!pending) pending=unpack(installed);
+        const reading=pending;
+        try {
+          const data=await reading;
+          if (pending===reading) return data;
+        } catch (error) {
+          if (pending!==reading) continue;
+          pending=null;
+          throw error;
+        }
+      }
     }
 
     async function query(key, label) {
@@ -48559,7 +48652,7 @@
       const hasRows = !!(data.records[id]?.length || (other && data.records[other]?.length));
       return { lines, unresolved: unresolved || (hasRows && !lines.length), version: data.version };
     }
-    return { query };
+    return { query, install };
   };
   // END GENERATED MODULE: ten-year-voice-library
   // BEGIN GENERATED MODULE: ten-year-voice-client
@@ -49055,15 +49148,15 @@
         return false;
       }
       function bound(line,file,target) {
-        return current().manual[target?.id]?.clips.some(c => c.clip === clipId(line,file) &&
-          c.label === label && c.version === result.version);
+        return current().manual[target?.id]?.clips.some(c => c.label===label &&
+          matchesReference(result,c,target.id,line,file));
       }
       function toggle(line,file,target) {
         if (!allowed(line,target)) throw Error('请选择相应的技能、阵亡或卡牌');
         const state = current(), manual = {...state.manual};
         const old = manual[target.id]?.clips || [];
         const remove = bound(line,file,target);
-        const clips = remove ? old.filter(c => c.clip !== clipId(line,file) || c.label !== label || c.version !== result.version)
+        const clips = remove ? old.filter(c => c.label!==label || !matchesReference(result,c,target.id,line,file))
           : [...old, ref(line,file)];
         if (clips.length) manual[target.id] = { name:target.name, clips };
         else delete manual[target.id];
@@ -49096,8 +49189,8 @@
           for (const {id,name,kind} of options) {
             const entry = entries.get(id);
             if (entry.binding) entry.invalid = entry.binding.clips.filter(ref =>
-              kind==='missing' || entry.binding.name !== name || ref.version !== result.version ||
-              (ref.label === label && !referencedFile(result,ref,id))).length;
+              kind==='missing' || entry.binding.name !== name ||
+              (ref.label===label ? !referencedFile(result,ref,id) : !compatibleVersion(result,ref))).length;
           }
           return entries;
         },
@@ -49159,15 +49252,38 @@
       return sound;
     }
 
-    function referencedFile(result,ref,id) {
-      if (!result || result.version !== ref.version) return;
-      const kind = targetKind(id);
+    // A release can renumber ConfID even when the original file, skin, skill,
+    // form and slot have not changed. Keep the stored reference untouched.
+    function compatibleVersion(result,ref) {
+      if (result.version===ref.version) return true;
+      const ten=/^[a-f0-9]{1,32}:[a-f0-9]{1,32}$/i, mobile=/^\d{6,12}$/;
+      return [ten,mobile].some(pattern=>pattern.test(ref.version) && pattern.test(result.version));
+    }
+    function resolveReference(result,ref,id) {
+      if (!result || !compatibleVersion(result,ref)) return;
+      const kind=targetKind(id), previous=safe(()=>JSON.parse(ref.clip));
+      if (!Array.isArray(previous) || previous.length!==6) return;
+      const [source,conf,skill,form,slot,path]=previous;
+      let match;
       for (const line of result.lines) {
-        if (lineKind(line) !== kind) continue;
-        if (kind === 'card' && cardTarget(line.title) !== id) continue;
-        const file = line.clips.find(f=>clipId(line,f) === ref.clip);
-        if (file) return file[0];
+        if (lineKind(line)!==kind || line.source!==source || line.skill!==skill ||
+            line.form!==form || line.slot!==slot || (kind==='card' && cardTarget(line.title)!==id)) continue;
+        const file=line.clips.find(f=>f[0]===path);
+        if (!file) continue;
+        if (line.conf===conf) return {line,file};
+        if (result.version!==ref.version && typeof source==='number') {
+          if (match) return;
+          match={line,file};
+        }
       }
+      return match;
+    }
+    function matchesReference(result,ref,id,line,file) {
+      const resolved=resolveReference(result,ref,id);
+      return resolved?.line===line && resolved.file[0]===file[0];
+    }
+    function referencedFile(result,ref,id) {
+      return resolveReference(result,ref,id)?.file[0];
     }
 
     async function prepare(s,item) {
@@ -49801,6 +49917,56 @@
     return { open, close, attach: () => bindings?.attach(), detach: () => { close(); bindings?.detach(); } };
   };
   // END GENERATED MODULE: ten-year-voice
+  // BEGIN GENERATED MODULE: skin-catalog-client
+  // Source: src/features/skin-catalog-client.js; run npm run build:userscript. Do not edit this block.
+  const createSkinCatalogClient = function createSkinCatalogClient({window, apply, log}) {
+    const channel='xc:skin-catalog:v1', delivered=new Set();
+    let generation=0, active=false, port;
+    function describe(event,ms) {
+      const source=({ten:'十周年',mobile:'手杀',manifest:'清单',worker:'后台任务'})[event.name] || '未知';
+      const status=({cache:'读取缓存',current:'无变化',updated:'更新就绪',timeout:'超时，保留旧目录',
+        fallback:'沿用旧目录','cache-invalid':'缓存损坏','cache-incompatible':'缓存版本不兼容',
+        'cache-index-invalid':'缓存索引异常'})[event.status] || '检查失败';
+      const info=[source,status];
+      if (event.priorVersion) info.push('原版本='+event.priorVersion);
+      if (event.version) info.push('版本='+event.version);
+      if (event.count) info.push('条目='+(event.before?event.before+'→':'')+event.count);
+      if (event.bytes!=null) info.push('读取='+event.bytes+'B');
+      if (ms!=null) info.push('本轮='+ms+'ms');
+      if (event.audit) info.push('目录核对='+JSON.stringify(event.audit));
+      if (event.reason) info.push('原因='+String(event.reason).slice(0,80));
+      log(info.join(' '));
+    }
+    async function start() {
+      const remote=window.electron?.remote, ipc=window.electron?.ipcRenderer;
+      if (active || !ipc?.invoke || !remote?.require || !remote.app || delivered.has('done')) return;
+      active=true;
+      const token=++generation;
+      try {
+        const path=remote.require('path');
+        remote.require(path.join(remote.app.getPath('userData'),'modules/runtime/skin-catalog-bootstrap.js')).install();
+        port=ipc;
+        for (const phase of ['cache','done']) {
+          const result=await ipc.invoke(channel,phase);
+          if (token!==generation || !active) return;
+          if (!result) throw Error('目录服务已退出');
+          if (delivered.has(phase)) continue;
+          if (result.changes && Object.keys(result.changes).length) apply(result.changes);
+          delivered.add(phase);
+          for (const event of result.events) describe(event,result.ms);
+        }
+      } catch (error) {
+        if (active && token===generation) log('目录检查失败，保留现有数据 '+error.message);
+      }
+    }
+    function stop() {
+      active=false; generation++;
+      if (port) port.invoke(channel,'stop').catch(()=>{});
+      port=null;
+    }
+    return {start,stop};
+  };
+  // END GENERATED MODULE: skin-catalog-client
   // BEGIN GENERATED MODULE: native-skin-tabs
   // Source: src/features/native-skin-tabs.js; run npm run build:userscript. Do not edit this block.
   const createNativeSkinTabs = function createNativeSkinTabs({ window, laya, groups = [], labels = {}, link, prepareView = () => {}, extension = null, voice = null, log = () => {} }) {
@@ -49814,6 +49980,22 @@
     }
     let active = false, mounted = null, listUndo = null, managerUndo = null, eligibilityUndo = null;
     const windows = new Map(), pages = new Map(), scopes = [];
+    const pendingCatalogs = [];
+    function flushCatalogs() {
+      if (!active || pages.size) return;
+      while (pendingCatalogs.length) {
+        const changes=pendingCatalogs.shift();
+        try { extension.updateCatalog(changes); }
+        catch (error) { failure('目录切换失败',error); }
+      }
+    }
+    function stageCatalog(changes) {
+      if (!active) return;
+      // Each source is atomic and independent; do not let a failed mobile
+      // refresh suppress the matching ten-year art and voice generation.
+      for (const name of ['ten','mobile']) if (changes[name]) pendingCatalogs.push({[name]:changes[name]});
+      flushCatalogs();
+    }
     const diagnosticIDs = new WeakMap();
     let nextDiagnosticID = 0, sequence = 0, lastEvent = '', lastError = '';
 
@@ -49992,6 +50174,7 @@
       const holder = link.getHolder();
       if (extension && !eligibilityUndo && typeof holder?.HaveOnlineByGeneralId === 'function') {
         eligibilityUndo = wrap(holder, 'HaveOnlineByGeneralId', function (original, args) {
+          flushCatalogs();
           if (original.apply(this, args)) return true;
           return extension.pages(Number(args[0])).some(page => extension.entries(Number(args[0]), page.label).length > 0 ||
             page.ids.some(id => (link.withBucket(() => this.getOnlineSKinListByGeneralId(id, false, false)) || []).length > 0));
@@ -50101,6 +50284,7 @@
       trace('释放分页', { reason, ...snapshot(page.win) });
       if (page.diagnosticFrame != null) window.cancelAnimationFrame?.(page.diagnosticFrame);
       pages.delete(page.win);
+      if (active && !pages.size && pendingCatalogs.length) Promise.resolve().then(flushCatalogs);
       if (mounted === page) mounted = Array.from(pages.values()).find(current) || null;
       for (const undo of page.undo.reverse()) undo();
       if (page.bar) page.bar.destroy(true);
@@ -50112,6 +50296,7 @@
     }
     function startPage(win, generalID) {
       if (pages.has(win)) releasePage(pages.get(win), 'new-enter');
+      flushCatalogs();
       const view = win.selectView, Laya = namespace();
       const diagnostic = { windowID: idOf(win), viewID: idOf(view), name: win.name, generalID: Number(generalID) || 0 };
       if (!view || view.destroyed || !Number(generalID)) {
@@ -50328,6 +50513,7 @@
       if (active) return true;
       trace('启用分页', { groups: groups.length, generals: byId.size });
       active = true;
+      flushCatalogs();
       extension?.attach();
       voice?.attach?.();
       const linked = link.attach();
@@ -50382,7 +50568,7 @@
       return buildTabs(id, mounted?.view || { isShareSkin: false }).map(tab => ({ key: tab.key, label: tab.label, ids: tab.ids.slice() }));
     }
     window.__xcSkinTabsStatus = status; window.__xcSkinTabsPlan = plan;
-    return { attach, detach, status, plan, selectTab, ensureMounted, diagnose, canUseNativeSkin,
+    return { attach, detach, stageCatalog, status, plan, selectTab, ensureMounted, diagnose, canUseNativeSkin,
       get active() { return active; }, get tabs() { return mounted?.tabs || []; } };
   };
   // END GENERATED MODULE: native-skin-tabs
@@ -50417,6 +50603,10 @@
       log: voiceLog }),
     log: appendLocalSkinTabDebugLine });
   window.__xcNativeSkinTabs = nativeSkinTabs;
+  const skinCatalogClient = createSkinCatalogClient({
+    window, apply: changes => nativeSkinTabs.stageCatalog(changes),
+    log: message => appendLocalSkinDebugLine("[本地皮肤] " + message, false, "debug"),
+  });
 
   let skinPanelTimer = null;
   window.__xcLocalSkinSwitch = {
@@ -50888,6 +51078,7 @@
           try { return fn(); }
           catch (error) { appendLocalSkinDebugLine("[本地皮肤] 清理失败 " + error.message, false, "debug"); }
         }
+        if (window.electron?.ipcRenderer) cleanup(() => skinCatalogClient.stop());
         const restore = cleanup(localSkinSelections.prepareRestore);
         for (const timer of timers) clearTimeout(timer);
         timers.clear();

@@ -32911,6 +32911,18 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "2026-12-19 V01～V09 台词补充：build-mobile-skins 输出 kind（skill/death/card/victory/unidentified）并恢复24条缺省技能；mobile-skins.query只追加 kind/missingAudio；ten-year-voice-bindings 按 kind 限流并新增 card:<卡牌名>/victory 手动目标，仍用 xcTenYearVoiceBindings.v2；ten-year-voice-client 识别 PlaySkillSound(skill,'card',event)（U9t.IsGeneral===false、SkillName||Name、dF.Card=card）并新增 watchVictory 包装 GameMvpWindow(WTs).showMvpEgg/playRandomSound（MvpResult.SeatID/GeneralId，保留彩蛋优先、同结果去重、mobile 音量键、通道/挂起加载清理）；面板按 kind 分组、未识别仅试听、离线缺音提示、audioUrl 移入 try。原生契约取自 tmp/ten-year-mingzhaoyun-20261212/ol/main.js，真实出牌/结算触发待现场，详见迁移任务列表 V 组。"
     ]
   },
+  tenYearVoiceCatalogGap: {
+    title: "闪赵云换冥赵云 / 十周年皮肤与台词联合更新（已修复）",
+    verifiedAt: "2026-12-21",
+    sourceFile: "electron-next/src/electron/skin-catalog-voice.js",
+    docFile: "doc/十周年台词获取与迁移分析.md",
+    searchKeywords: ["联合更新", "official-v2", "tenVoiceRevision", "withVoices", "闪赵云", "688", "冥赵云", "2561", "镇狱冥王", "1256101", "6256101", "dynamic:8256101", "DialogConf", "本皮肤暂无台词记录"],
+    decodedIndexes: {},
+    chain: [
+      "原先仅更新皮肤。现在用 projectTen 的同批全表生成 withVoices，技能名、DialogConf、文件和静动态配对随 official-v2 提交。旧缓存即使版本相同也会重新取数。",
+      "stageCatalog → updateCatalog → tenYearVoiceLibrary.install → tenVoiceRevision → bindings.sync。面板和预载共用新版索引，冥赵云三个键各 7 句。见专项第 18 节和目录任务第七节。"
+    ]
+  },
   tenYearVoiceInvestigation: {
     title: "十周年台词 / 一将成名皮肤配音（查词试听及局内绑定已接入）",
     verifiedAt: "2026-12-15",
@@ -34841,6 +34853,20 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "首次发现选择器时条目已执行原生InitData/InitBaseData，旧hookItem只安装原型后置钩子，没有立即解锁当前实例；hasSkin=false及bg.mouseEnabled=false导致首次不可选，再次初始化才生效。",
       "修复在hookItem末尾applyHasSkin(item)，复用原规则补hasSkin/背景鼠标/黑罩/使用中显示，保留isUsing/dynamicState/skinId。原生HasSkin getter读取hasSkin，早绑定旧itemClick也能正确选择。",
       "真实官方InitBaseData/getters/itemClick摘录固化tests/fixtures/local-skin-native-20261110.json，修前失败、修后17项行为检查通过；后续响应/发送隔离见localSkinSelectionOrder。未游戏内实测。"
+    ]
+  },
+  localSkinCatalogAudit: {
+    title: "本地皮肤目录自动更新 / Electron 客户端直连官方与离线回退",
+    verifiedAt: "2026-12-21",
+    sourceFile: "electron-next/resources/daxiaochao.user.js",
+    docFile: "doc/本地皮肤目录自动更新任务列表.md",
+    searchKeywords: ["本地皮肤目录自动更新", "直连官方", "skin-catalog-official", "skin-catalog-reader", "skin-catalog-mobile", "cloud-gallery-", "skin-catalog-source", "skin-catalog-cache", "xc:skin-catalog:v1", "stageCatalog", "updateCatalog", "手杀", "十周年", "getMobileSkinCatalog", "getTenYearStaticCatalog", "getTenYearDynamicCatalog", "bootstrapLocalReleaseUpdates", "3 秒"],
+    decodedIndexes: {},
+    chain: [
+      "第二 IIFE 直接读取三个装配目录，nativeSkinTabs.attach 恢复功能，pages / entries 组合本地候选，validate 和 onSeatReady 可触发已知素材请求。",
+      "bootstrapLocalReleaseUpdates 只检查整包。skinCatalogClient.start → xc:skin-catalog:v1 → 低优先级 Electron 子进程，先读缓存，延迟约 3 秒直连官方，整轮 60 秒。文件源仅测试。",
+      "十周年 versionConf.js → skin-catalog-ten，手杀 cloud.php 与公开画廊 → skin-catalog-mobile。稳定路径更新已知素材，画廊补全可归组静态图，配置与台词边界见 docFile 第六节。",
+      "缓存和更新差异 → nativeSkinTabs.stageCatalog → tenYearNative.updateCatalog / mobile.updateCatalog。在用选肤窗口不换表，停用或退出时取消订阅。实验和回退见 docFile。"
     ]
   },
   localSkinToggle: {

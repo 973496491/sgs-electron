@@ -1,4 +1,4 @@
-// Resolve only paths in the frozen mobile manifest. No account credentials or remote code.
+// Resolve only validated paths from the mobile manifest or official gallery.
 module.exports = function createMobileSkinAssets({window, assets, md5, offline = null}) {
   const root = 'https://mres.sanguosha.cn/update_cloud/public/';
   const jobs = new Map(), cache = new Map();
@@ -6,21 +6,29 @@ module.exports = function createMobileSkinAssets({window, assets, md5, offline =
   const cancelled = () => Error('读取已取消');
   function describe(id) {
     const [path,size] = assets[id] || [];
+    const sound=!offline && /^gallery-audio\/([a-f0-9]{32})\/([\w-]+\.(wav|mp3|ogg))$/.exec(path);
+    if(sound && Number.isSafeInteger(size) && size>0 && size<=4*1048576) {
+      return {path,size,hash:sound[1],type:sound[3],galleryUrl:'https://sjwx-oss.sanguosha.cn/skins/skins/'+sound[2]};
+    }
+    const gallery=!offline && /^gallery\/([a-f0-9]{32})\/([\w-]+\.(png|jpg))$/.exec(path);
+    if (gallery && Number.isSafeInteger(size) && size>0 && size<=12*1048576) {
+      return {path,size,hash:gallery[1],type:gallery[3],galleryUrl:'https://sjwx-oss.sanguosha.cn/skins/image/'+gallery[2]};
+    }
     const match = /^(?:ui|audio)(?:\/\w+)+\/([a-f0-9]{32})\.(png|jpg|mp3|zip)$/.exec(path);
     if (!match || !Number.isSafeInteger(size) || size <= 0 ||
         size > ({png:12,jpg:12,mp3:4,zip:64})[match[2]] * 1048576) throw Error('无效的手杀资源');
     return {path,size,hash:match[1],type:match[2]};
   }
   function url(id) {
-    const {path}=describe(id);
-    return offline ? offline.url(path) : root+path;
+    const {path,galleryUrl}=describe(id);
+    return offline ? offline.url(path) : galleryUrl || root+path;
   }
   async function download(info,signal) {
     const {path,size,hash}=info;
     let data;
     if (offline) data = await offline.bytes(path);
     else {
-      const response=await window.fetch(root+path,{signal,credentials:'omit',redirect:'error'});
+      const response=await window.fetch(info.galleryUrl || root+path,{signal,credentials:'omit',redirect:'error'});
       const length=response.headers.get('content-length');
       if (!response.ok || (length!=null && Number(length)!==size)) {
         await response.body?.cancel();

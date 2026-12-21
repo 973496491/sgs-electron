@@ -2,16 +2,36 @@
 // Mobile rows keep the native extension tuple at [0..9] and typed metadata at [10].
 module.exports = function createMobileSkins({window,catalog,assets,motion,log,offline}) {
   const rows=[], byId=new Map(), pages=new Map();
-  for (const [id,title,owners,seat,art,motion,form,layout,voices,root,transitions,head] of catalog.entries) {
+  function index([id,title,owners,seat,art,motion,form,layout,voices,root,transitions,head]) {
     const meta={seat,art,motion,form,layout,voices,root,transitions,head};
     const row=[id,catalog.assets[seat][0],title,1,'',0,'','',owners,null,meta];
     rows.push(row); byId.set(id,row);
+    addPages(row,owners);
+  }
+  function addPages(row,owners) {
     for (const [family,label] of owners) {
       if (!pages.has(family)) pages.set(family,new Map());
       const group=pages.get(family);
       if (!group.has(label)) group.set(label,[]);
       group.get(label).push(row);
     }
+  }
+  for (const entry of catalog.entries) index(entry);
+  function updateCatalog(patch) {
+    if (offline || catalog.assets.length!==patch.offset) throw Error('手杀资源表基线不匹配');
+    // Keep the same array used by the asset adapter. Old audio and motion jobs
+    // retain their original offsets. Appended entries never reuse an offset.
+    const retired=new Set([...patch.remove,...patch.rows.map(row=>row[0])]);
+    for (const asset of patch.assets) catalog.assets.push(asset);
+    for (const key of retired) byId.delete(key);
+    rows.length=0;
+    pages.clear();
+    for (const row of byId.values()) {
+      rows.push(row);
+      addPages(row,row[8]);
+    }
+    for (const entry of patch.rows) index(entry);
+    catalog.version=patch.version;
   }
   const ready=row=>!offline || (offline.has(row[10].seat) && offline.has(row[10].art));
   function urls(row) {
@@ -33,10 +53,10 @@ module.exports = function createMobileSkins({window,catalog,assets,motion,log,of
     for (const [skill,title,kind,files,texts] of row[10].voices) {
       files.forEach((index,i)=>{
         const text=typeof texts?.[i]==='string'?texts[i]:'';
-        if (offline && !offline.has(index)) {
+        if (index<0 || (offline && !offline.has(index))) {
           // Keep the line visible so offline import gaps are explicit instead of silently dropped.
           lines.push({source:id,conf:skill,skill,title,form:0,slot:i+1,text,clips:[],
-            refs:[[row[0],skill]],fallback:false,kind,missingAudio:true});
+            refs:[[row[0],skill]],fallback:false,kind,missingAudio:index>=0});
           return;
         }
         const file='mobile/'+catalog.assets[index][0];
@@ -132,5 +152,5 @@ module.exports = function createMobileSkins({window,catalog,assets,motion,log,of
     if(section.children.length>1) dialog.appendChild(section);
   }
   function clear() { unwatch(); audio.clear(); assets.clear(); offline?.clear(); }
-  return {rows,byId,pages,urls,validate,motion,query,ready,offline,audioUrl,audioBytes,clear,settings,profile,connect,watch};
+  return {updateCatalog,rows,byId,pages,urls,validate,motion,query,ready,offline,audioUrl,audioBytes,clear,settings,profile,connect,watch};
 };
