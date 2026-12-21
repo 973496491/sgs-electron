@@ -30,6 +30,7 @@ async function browserChecks(model,code,lifecycle,tables,fixed){
     w._0x41a3d0=n=>tables._0x871b.all[n];w._0xcbf83c=w._0xe558=n=>tables._0xe558.all[n];
     w._0x4efae6=n=>tables._0x3911.all[n];w._0x47c207=n=>tables._0x3812.all[n];
     w.SystemContext={gameScale:1};w.XC={isDebug:false,RAND:65282};
+    w.gameClientInitialization={describe(){return {};}};w.cardEffectsFeature=null;w.peiXiuAssist={resume(){}};w.shiXiTags={wake(){}};
     w.selfGeneralNameVertical={request(){}};w.shaCountDisplay={onSceneReady(){}};
     w.Qcard={query:new Set(),draw(){}};w._0x537542=()=>{};
     w.game={turn:1,round:1,phase:4,isGameStart:true,isPassed:false};

@@ -75,6 +75,7 @@ function setup(options = {}) {
   const extensionWindow = {AbortController};
   const extension = create({ window: extensionWindow, mobile:options.mobile, storage, catalog: options.catalog || catalog,
     canSendNative: (...args) => boot?.localSkinSelections.canSendNative(...args) || false,
+    getSkin: options.getSkin, onPortraitChange: options.onPortraitChange,
     beforeLocalRefresh: gid => boot.localSkinSelections.rememberPortrait(gid),
     dynamicCatalog: options.dynamicCatalog || [], dynamic: options.dynamic || null,
     getContext: () => ctx, getAvatars: () => avatars,
@@ -165,10 +166,40 @@ if (require.main === module) (async () => {
     const {view}=wear.open(300);
     wear.h.tabs.selectTab(wear.h.tabs.status().tabs.find(t=>t.label===label).key);
     const item=view.itemList.find(i=>i.skinData?.__xcTenYearEntry==='500201');
+    const before=wear.extension.portraitSource(wear.avatar)?.label;
     assert.ok(item);await item.click();
     assert.equal(wear.extension.voiceSource(300).label,label);
+    assert.equal(wear.extension.portraitSource(wear.avatar)?.label,before,'pending same-key page');
+    wear.requests.at(-1).resolve();
+    assert.equal(wear.extension.portraitSource(wear.avatar)?.label,label,'visible same-key page');
   }
   wear.extension.detach();
+  assert.equal(wear.extension.portraitSource(wear.avatar),null);
+  for (const action of ['scene','account','avatar','card','seat','reset','stop','general']) {
+    const env=setup({data:shared});
+    env.open(300);env.extension.onSeatReady();
+    const late=env.requests.at(-1);
+    const {avatar,seat,ctx,extension}=env;
+    if (action==='scene') ctx.scene={};
+    if (action==='account') ctx.account++;
+    if (action==='avatar') env.setAvatars([{...avatar}]);
+    if (action==='card') avatar.generalCard={...avatar.generalCard};
+    if (action==='seat') ctx.selfSeat=avatar.seat={...seat};
+    if (action==='reset') extension.resetPortrait();
+    if (action==='stop') env.state.stop();
+    if (action==='general') seat.GeneralId=2;
+    late.resolve();late.fail();
+    check(!avatar.skinTex.texture&&!extension.portraitSource(avatar),'reject stale portrait '+action);
+    extension.detach();
+  }
+  const validating=setup({loadImage:async()=>({width:876,height:632})});
+  const chooser=validating.open(8);
+  validating.h.tabs.selectTab('peer:226');
+  const selection=chooser.view.itemList.find(i=>i.skinData?.__xcTenYearEntry==='522401').click();
+  validating.avatar.generalCard={CardId:8};
+  await selection;
+  check(!validating.extension.choice(8)&&!validating.requests.length,'stale validation after card replacement');
+  validating.extension.detach();
   const again=setup({data:shared});
   assert.equal(again.extension.voiceSource(300).label,'关羽');
   assert.equal(JSON.parse(shared.get(wornKey))[123][300],'500201');

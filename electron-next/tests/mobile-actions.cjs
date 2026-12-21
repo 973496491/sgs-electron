@@ -39,12 +39,16 @@ async function run(){
   await item.click();
   assert.equal(env.extension.choice(27)[0],'cloud-83502');
   assert.equal(env.extension.voiceSource(27).label,'势魏延');
+  env.requests.at(-1).resolve();
+  assert.equal(env.extension.portraitSource(env.avatar).label,'势魏延');
   const action={ID:11,IsGeneral:true,Seat:seat};
   const ignore=client.attach(seat,()=>null);
   assert.equal(seat.PlaySkillSound(action),7);
   await flush();
   assert.equal(env.extension.choice(27)[0],'cloud-83502#1');
   assert.equal(env.extension.voiceSource(27).key,'cloud-83502#1');
+  env.requests.at(-1).resolve();
+  assert.equal(env.extension.portraitSource(env.avatar).label,'势魏延');
   assert.equal(env.extension.voiceSource(27).label,'势魏延');
   assert.equal(JSON.parse(env.data.get('xcTenYearMergedSkins.v1'))[123][27],'cloud-83502');
   ignore();

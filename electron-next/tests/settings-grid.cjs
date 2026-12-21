@@ -94,22 +94,57 @@ async function browserChecks() {
     }
   }
   localStorage.removeItem('xcLocalSkinEnabled');
+  localStorage.removeItem('xcVerticalNameEnabled');
+  localStorage.removeItem('xcLocalOptimization.v1');
+  const settings = () => document.getElementById('xcLocalOptimizationDialog');
+  const prefs = () => JSON.parse(localStorage.getItem('xcLocalOptimization.v1'));
+  let nameState;
+  window.__xcLocalSkinSwitch.updateName=(vertical,skinName)=>{nameState={vertical,skinName};};
   mount();await next();
   check('actual local skin toggle is bidirectional, persisted and independent of the card theme',()=>{
     const button=document.getElementById('localSkinThemeSwitch'), card=document.getElementById('cardBackThemeSwitch'), before=card.checked;
     assert(!button.checked&&!button.disabled&&!starts,'default off');
     button.click();waitForCardBackSwitch(0);
-    assert(button.checked&&!button.disabled&&starts===1&&localStorage.xcLocalSkinEnabled==='true');
+    assert(button.checked&&!button.disabled&&starts===1&&prefs().enabled);
     window.__xcLocalSkinSwitch.dispose();window.__xcLocalSkinSwitch.mount();
     assert(button.checked&&starts===2&&stops===1,'enabled restored');
-    button.click();assert(!button.checked&&!button.disabled&&stops===2&&localStorage.xcLocalSkinEnabled==='false');
+    button.click();assert(!button.checked&&!button.disabled&&stops===2&&!prefs().enabled);
     window.__xcLocalSkinSwitch.dispose();window.__xcLocalSkinSwitch.mount();
     assert(!button.checked&&starts===2&&card.checked===before,'disabled restored');
   });
-  check('caption is inert and the seat gear opens independent live controls',()=>{
+  check('optimization gear and seat adjustments open separate dialogs',()=>{
     const input=document.getElementById('localSkinThemeSwitch'),caption=document.getElementById('localSkinThemeLabel'),before=input.checked;
-    caption.click();caption.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
-    assert(!caption.querySelector('.xc-settings-gear')&&!dialogNode()&&input.checked===before);
+    assert(caption.textContent==='本地优化'&&caption.querySelectorAll('.xc-settings-gear').length===1);
+    assert(!document.querySelector('#xcVerticalNameToggle,#xcVerticalNameControl,#localSkinDebugLabel .xc-settings-gear'));
+    caption.querySelector('.xc-settings-gear').dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));
+    assert(settings().open&&!dialogNode()&&input.checked===before);
+    const items=Array.from(settings().querySelectorAll('input'));
+    assert(items.map(n=>n.getAttribute('aria-label')).join(',')==='本地皮肤,竖向名字,皮肤名字');
+    assert(items.map(n=>+n.checked).join('')==='100');
+    const switches=Array.from(settings().querySelectorAll('label.switch'));
+    assert(switches.length===3,'three global switches in optimization dialog');
+    assert(settings().getBoundingClientRect().bottom-switches[2].getBoundingClientRect().bottom<48,'dialog fits its rows');
+    for (const [i,toggle] of switches.entries()) {
+      const track=toggle.querySelector('input[role=switch] + .slider'),status=toggle.querySelector('.slider + .status');
+      assert(track&&status&&items[i].parentNode===toggle&&getComputedStyle(items[i]).opacity==='0','no visible checkbox');
+      assert(track.offsetWidth===56&&track.offsetHeight===26,'global switch dimensions');
+      assert(getComputedStyle(status,'::before').content===(items[i].checked?'"开"':'"关"'),'global on/off text');
+      assert(toggle.getBoundingClientRect().right<=settings().getBoundingClientRect().right,'switch stays in dialog');
+    }
+    switches[0].querySelector('.slider').click();
+    settings().querySelector('label[for="'+items[2].id+'"]').click();
+    assert(getComputedStyle(switches[0].querySelector('.status'),'::before').content==='"关"');
+    assert(getComputedStyle(switches[2].querySelector('.status'),'::before').content==='"开"');
+    assert(!settings().querySelector('[data-dependency]').hidden&&items[2].checked&&prefs().skinName&&!prefs().skin);
+    settings().querySelector('button').click();
+    assert(!settings()&&!input.checked&&starts===2);
+    items[0].click();assert(!prefs().skin,'detached input cannot save');
+    caption.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+    assert(settings().querySelector('[name=skinName]').checked);
+    settings().querySelector('[name=skinName]').click();
+    settings().querySelector('[name=skin]').click();
+    settings().dispatchEvent(new Event('cancel'));
+    assert(!settings());
     clickGear();const dialog=dialogNode();
     const range=document.getElementById('xcTenYearScale-static'),number=document.getElementById('xcTenYearScale-dynamic-number');
     range.value='150';range.dispatchEvent(new Event('input',{bubbles:true}));
@@ -125,11 +160,12 @@ async function browserChecks() {
     assert(alerts===2&&range.value==='150'&&number.value==='80','failed save/reset restores controls');
     dialog.querySelector('[data-close]').click();assert(!dialogNode()&&input.checked===before,'close preserves local skin state');
   });
-  check('delayed layout never restores old gear or keyboard entry',()=>{
+  check('delayed layout keeps exactly one active local optimization gear',()=>{
     const input=document.getElementById('localSkinThemeSwitch'),caption=document.getElementById('localSkinThemeLabel');
     layoutLocalSkinButton(input.closest('label.switch'),document.getElementById('cardBackThemeSwitch'));
     caption.click();caption.dispatchEvent(new KeyboardEvent('keydown',{key:' ',bubbles:true}));
-    assert(!caption.querySelector('.xc-settings-gear')&&!dialogNode());
+    assert(caption.querySelectorAll('.xc-settings-gear').length===1&&!dialogNode()&&settings().open);
+    settings().querySelector('button').click();
   });
   check('stationary hover, account, general, OL, seat rebuild, scene and stale events',()=>{
     clickGear();const stale=document.getElementById('xcTenYearScale-static'),snapshot=saved.get(displayKey);
@@ -181,7 +217,7 @@ async function browserChecks() {
       assert(Math.abs(after[0]-before[0]-3)<0.05&&Math.abs(before[2]-after[2]-3)<0.05,'outer buttons move inward 3px '+id);
     }
   });
-  const gearIds=['skinPaperSwitch','cardBackThemeSwitch','effectBlockSwitch','xcDeckVisibilityToggle'];
+  const gearIds=['localSkinThemeSwitch','skinPaperSwitch','cardBackThemeSwitch','effectBlockSwitch','xcDeckVisibilityToggle'];
   function assertGears(hitTest=false){
     for(const id of gearIds){
       const item=document.getElementById(id).closest('.xc-settings-flow-item'),caption=item.querySelector('.explanation');
@@ -324,7 +360,7 @@ async function browserChecks() {
   });
   function assertDescriptions(){
     for(const [id,text] of Object.entries({
-      localSkinThemeSwitch:'本地使用当前未拥有的皮肤, 打开后自动开启皮肤互通, 如:魔孙权通界孙权皮肤',
+      localSkinThemeSwitch:'点击齿轮设置本地皮肤、竖向名字和皮肤名字',
       xcTopMarqueeToggle:'关闭顶部烦人的公告跑马灯',
     })){
       const input=document.getElementById(id),item=input.closest('.xc-settings-flow-item,.switch-container[data-tooltip]');assert(item.getAttribute('data-tooltip')===text,id+' tooltip');
@@ -367,7 +403,7 @@ async function browserChecks() {
   check('repeated installs keep unique controls and stable normal-flow styles',()=>{
     assert(ordered(general()).map(n=>n.querySelector('input').id).join(',')===generalIDs&&ordered(blocking()).length===3);assert(styles===ordered(general()).concat(ordered(blocking())).map(n=>n.getAttribute('style')).join('|'));
     assertGears();
-    assert(!document.querySelector('#localSkinThemeLabel .xc-settings-gear')&&!dialogNode());
+    assert(document.querySelectorAll('#localSkinThemeLabel .xc-settings-gear').length===1&&!dialogNode());
     assertDescriptions();
     assertHoverDescriptions();
   });
@@ -396,7 +432,7 @@ async function browserChecks() {
     assertGrid(general());assertGrid(blocking());assert(ordered(general()).map(n=>n.querySelector('input').id).join(',')===generalIDs&&ordered(blocking()).length===3);
     const ids=Array.from(setting().querySelectorAll('input[id]'),n=>n.id);assert(ids.length===new Set(ids).size);
     assertGears();
-    assert(!document.querySelector('#localSkinThemeLabel .xc-settings-gear')&&!dialogNode());
+    assert(document.querySelectorAll('#localSkinThemeLabel .xc-settings-gear').length===1&&!dialogNode());
     assertDescriptions();
     assertHoverDescriptions();
   });
@@ -418,6 +454,26 @@ async function browserChecks() {
     document.getElementById('xcTenYearScaleDialog').querySelector('[data-reset]').click();
     assert(tenYear.getScales().static===100&&tenYear.getScales().dynamic===100&&tenYear.getDisplaySettings().staticX===0&&tenYear.getDisplaySettings().dynamicY===0,'reset restores zoom and pan defaults');
   });
+  check('all 16 preference combinations, effective branches and disabled presets',()=>{
+    const master=document.getElementById('localSkinThemeSwitch');
+    for (let mask=0;mask<16;mask++) {
+      const [enabled,skin,vertical,skinName]=[8,4,2,1].map(flag=>!!(flag&mask));
+      if (master.checked!==enabled) master.click();
+      document.getElementById('localSkinThemeLabel').click();
+      for(const input of settings().querySelectorAll('input')) {
+        if(input.checked!==({skin,vertical,skinName})[input.name])input.click();
+      }
+      const saved=prefs();
+      assert(saved.enabled===enabled&&saved.skin===skin&&saved.vertical===vertical&&saved.skinName===skinName,'saved '+mask);
+      assert(window.__localSkinDebug.started===(enabled&&skin)&&nameState.vertical===(enabled&&vertical)&&
+        nameState.skinName===(enabled&&skin&&skinName),'effective '+mask);
+      assert(settings().querySelector('[data-dependency]').hidden===skin);
+      settings().querySelector('button').click();
+    }
+    master.click();assert(!window.__localSkinDebug.started&&!nameState.vertical&&!nameState.skinName);
+    master.click();assert(window.__localSkinDebug.started&&nameState.vertical&&nameState.skinName);
+    assert(!localStorage.xcLocalSkinEnabled&&!localStorage.xcVerticalNameEnabled);
+  });
   check('old local skin layout callbacks cannot steal rebuilt captions',()=>{
     const caption=document.getElementById('localSkinThemeLabel'),parent=caption.parentNode;
     layoutLocalSkinButton(oldLocal,oldSource);
@@ -437,7 +493,7 @@ async function browserChecks() {
 const browser=['C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(fs.existsSync);assert(browser);
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'xc-settings-grid-test-')),file=path.join(dir,'test.html');
 const html=template.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/url\([^)]*\)/g,'none').replace(/\bsrc="https?:[^"]*"/g,'');
-const stubs='const LOCAL_SKIN_SWITCH_ID="localSkinThemeSwitch",LOCAL_SKIN_LABEL_ID="localSkinThemeLabel",LOCAL_SKIN_TEXT="本地皮肤",DEBUG_SWITCH_ID="localSkinDebugSwitch",DEBUG_LABEL_ID="localSkinDebugLabel",DEBUG_TEXT="打开调试",DEBUG_BUTTON_X_OFFSET=0;const nativeSkinLink={getHolder:()=>({GetOnlineSKinList(){},SendClientGeneralSkinReq(){}})};window.SGSMODULE=[];window.__xcLayaFacade=()=>({GetWindow(){}});let starts=0,stops=0;function runLocalSkinEnableInline(){starts++;window.__localSkinDebug={started:true,stop(){if(this.started)stops++;this.started=false;}};return true}function notifyLocalSkinError(e){throw e}function notifyLocalSkinInfo(){}function setDebugSwitchState(i){i.checked=false}function openDebugFromButton(){}const laya={gamescene:null};function _0x43fd79(){}function appendLocalSkinDebugLine(){}';
+const stubs='const LOCAL_SKIN_SWITCH_ID="localSkinThemeSwitch",LOCAL_SKIN_LABEL_ID="localSkinThemeLabel",LOCAL_SKIN_TEXT="本地优化",DEBUG_SWITCH_ID="localSkinDebugSwitch",DEBUG_LABEL_ID="localSkinDebugLabel",DEBUG_TEXT="打开调试",DEBUG_BUTTON_X_OFFSET=0;const nativeSkinLink={getHolder:()=>({GetOnlineSKinList(){},SendClientGeneralSkinReq(){}})};window.SGSMODULE=[];window.__xcLayaFacade=()=>({GetWindow(){}});let starts=0,stops=0;function runLocalSkinEnableInline(){starts++;window.__localSkinDebug={started:true,stop(){if(this.started)stops++;this.started=false;}};return true}function notifyLocalSkinError(e){throw e}function notifyLocalSkinInfo(){}function setDebugSwitchState(i){i.checked=false}function openDebugFromButton(){}const laya={gamescene:null};function _0x43fd79(){}function appendLocalSkinDebugLine(){}';
 const tables=require('../../doc/彩虹表.js').tables;
 const preferences=[
   'const settingsWrites=new Map(),recSetting=({settingKey,value})=>settingsWrites.set(settingKey,value),_0x2dd085=()=>{};',

@@ -38,6 +38,7 @@ async function exercise() {
   await pick(failed);
   failed.requests.at(-1).fail();
   assert(!failed.extension.choice(5));
+  assert.equal(failed.extension.portraitSource(failed.avatar),null);
   assert.equal(JSON.parse(failed.data.get('xcTenYearMergedSkins.v1'))[123][5],'cloud-505');
   assert(failed.requests.at(-1).url.startsWith('OL/'));
   const retry=setup({mobile,data:failed.data});
@@ -54,6 +55,7 @@ async function exercise() {
   assert.equal(env.extension.choice(5)[0],'cloud-505');
   assert.deepEqual(v.sent,[88]);
   env.requests.at(-1).resolve({width:138,height:253});
+  assert.equal(env.extension.portraitSource(env.avatar).label,'赵云');
   assert.equal(env.avatar.skinTex.width,146);
   assert(env.avatar.skinTex.y<0 && env.avatar.skinTex.y>-25);
   const fresh=setup({mobile,data:env.data});

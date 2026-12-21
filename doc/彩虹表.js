@@ -32814,13 +32814,29 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "同日普通/不计次数合并统计追查：合计应按实际使用杀每次+1，多目标不多计。PubGsCUseCard/108010(Gei，字符12941734)包含SeatID/CardID/spellID/fromZone/useType/useParam/DestSeatIDs/Params，原生ServerProxy_PubGsCUseCard整次建一条记录；PubGsCUseSpell还承载技能记录，转化/视为杀须核对最终使用、去重并排除仅响应打出，不能全部技能发动都加。状态55是否包含所有不计次数杀尚无实战证据，不承诺单字段全覆盖；不能总数减当前阶段Targets[0]推整局不计次数杀，useType/useParam无已核实统一分类语义，能力判断也不是事后分类。中途启用/断线无累计或完整回放只能统计已观察段。只补调查文档，未实现/部署。"
     ]
   },
+  skinNameSource: {
+    title: "本地优化 / 皮肤名字归属与本人姓名牌",
+    verifiedAt: "2026-12-21",
+    sourceFile: "electron-next/src/features/ten-year-native.js",
+    docFile: "doc/本地优化开发任务列表.md",
+    searchKeywords: ["本地优化", "xcLocalOptimization.v1", "xcLocalOptimizationDialog", "portraitSource", "onPortraitChange", "resetPortrait", "皮肤名字", "竖向名字", "魔孙权", "威孙权", "飞龙在天", "skinBaseVO", "generalID", "__xcVoicePage", "__voicePages", "voiceSource", "sourceLabel", "General_SkinChanged", "getGeneralName", "generalNameTxt", "layoutGeneralName"],
+    decodedIndexes: {},
+    chain: [
+      "现有十周年和手杀条目通过 entries → __xcVoicePage → itemClick → setChoice 记录来源。账号内 xcTenYearMergedSkins.v1 的 __voicePages[gid] 保存来源键与完整页名。voiceSource(gid) → sourceLabel 复核当前家族、条目和页名，临时形态另有 formChoices。",
+      "内存模拟中，魔孙权 711 使用 1220101 或 dynamic:7220101 均解析出威孙权。dynamic:700201 可来自关羽或界关羽页。条目标题、已保存来源键和正在浏览的分页均不能单独证明当前头像归属。",
+      "普通版 2026-12-13 快照中，General_SkinChanged → seatAvatar.SetSkin 读取 OL 皮肤配置 skinBaseVO.generalID。ShowCountry → getGeneralName → generalNameTxt.GeneralName → layoutGeneralName 另行取名、排版，保留强制名、士兵和无名分支。",
+      "loadSkin → beginPortrait → loadSkinComplete → finishPortrait 核对任务、账号、场景、座位、武将对象、头像和纹理。portraitSource 只读已生效跨端页名或同家族 OL 配置名，启动前已穿戴需核对座位图 URL。默认、失败回退、歧义保留原名。",
+      "onPortraitChange → localOptimization.updateName → __xcLocalSkinSwitch.updateName → selfGeneralNameVertical.configure。本人单将 layoutGeneralName 前 updateText，原生布局后按需竖排。特殊名、国战、观战、录像保留原生。换局 resetPortrait 和 reset，关闭与退出按归属撤销挂钩。"
+    ]
+  },
   generalNameOrientation: {
     title: "武将名字方向 / 本人单列竖排预览及原生调查",
-    verifiedAt: "2026-11-29",
+    verifiedAt: "2026-12-21",
     docFile: "doc/代码架构表.md",
     decodedIndexes: {},
     searchKeywords: ["武将名字方向", "势力残留", "隐藏链路", "powerIconEff", "effectSprite", "updatePowerIcon", "updatePowerIconPos", "isShowPowerIcon", "FactionType", "CountryIconPosGlobal", "syncPowerIcon", "restorePowerIcon", "竖向名字", "默认关闭", "xcVerticalNameEnabled", "xcVerticalNameToggle", "xcVerticalNameControl", "setEnabled", "恢复原生横排", "本人竖排预览", "3.png", "尖角对齐", "皮肤框左缘", "skinFrameLeft", "selfCover", "28逻辑宽", "姓名水平居中", "背景板太大", "势力随动", "原生竖版底板", "24×90", "countryNameRes", "PreventLayoutWidthWriteBack", "contextWidth", "底板未跟随", "背景一起向下", "countryBg.rotation", "applyRotationToMatrix", "restoreBackground", "selfGeneralNameVertical", "武将竖名", "本人横排", "他人竖排", "逐字换行", "非旋转", "CountryUI", "generalNameTxt", "layoutGeneralName", "wordWrap", "sLs", "Vgs"],
     chain: [
+      "2026-12-21 竖向名字移入本地优化设置，旧控件与独立写入撤下。总开关和 vertical 即可竖排，不依赖皮肤启用。skinName 有效时横竖排均能改名，关闭恢复原生姓名和势力位置。详 skinNameSource。下面为历次布局记录。",
       "2026-11-29局内切换旧势力残留链已复现：CountryUI.countryName静态字图之外，asi.updateCountry -> updatePowerIcon在effectSprite维护独立powerIconEff/pei势力SK。isShowPowerIcon检查账号FactionType匹配当前势力；仅魏蜀吴且无第二势力显示，其它原生分支visible=false/HideSameCountry。开关仅改静态图元并不进入SK隐藏/定位链，原动画仍在横排位置；不是需要再隐藏一张复制静态字图。真实原生方法/获取器摘录native-power.json，来源仍11月20日同哈希ES6，无新解包。",
       "本轮layout后syncPowerIcon按静态字图绘制中心经localToGlobal/globalToLocal定位原powerIconEff；当前座位updatePowerIconPos实例后置包装覆盖后创建/后刷新，原调用语义保留。entry.seatUI/powerIcon只记录本层最后x/y，release先恢复静态再restorePowerIcon归位，仅所有权仍在才写；不改visible/资源/播放，不重显原生隐藏效果，不重播，后装/外部定位保留。原24+8=32组复现/原生方法模拟、设置DOM25、实际Laya Sprite特效层替身/父层变换4组通过；不是实际SK或当前游戏验收。默认关/版本/发布路径不变，详架构表势力残留链/同步。",
       "2026-11-29新增常用设置竖向名字开关xcVerticalNameControl/xcVerticalNameToggle，描述精确为：开启后将武将名字的排放从横向改为竖向。addFrame -> selfGeneralNameVertical.start/mountControls真实接线，settingsLayout列本地皮肤之后；模块拥有xcVerticalNameEnabled布尔偏好，缺失/损坏/非true默认false，不自动写默认。打开使用当前28宽/尖角对齐皮肤框竖UI，关闭cancel+release恢复原生横名/横板/势力位置并停等待和本层挂钩；替代此前无开关直接启用策略。",
@@ -32847,7 +32863,8 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     decodedIndexes: {},
     searchKeywords: ["十周年动态", "SK动态待机", "ten-year-dynamic", "RelationSkinItemID", "dynamic:744001", "Templet", "buildArmature", "play", "103候选", "舐伤伴君", "静态回退", "xc-skin-effects-change", "模板取消", "静态544001", "gid346", "动态前置标识", "皮肤屏蔽保留待机", "同页动态项", "乐貂蝉", "1338", "7133801", "8133801", "月下翩跹", "锦年踏歌", "daiji2.sk", "553候选", "ShowFrame", "SmallStandByAnimateInfos", "GeneralAvatarSprite", "座位SK"],
     chain: [
-      "2026-11-21本地皮肤齿轮/平移最新实现：播放器setTransform({scale,x,y})维护当前根Sprite变换，resize在参考bounds居中后加x/y逻辑像素，不随图像倍率放大偏移；背景/人物/前景整体移动，scrollRect不改，越界裁切。原setScale仅代理scale补丁，不清偏移；native从xcTenYearDisplayScale.v1的dynamic/dynamicX/dynamicY显式传入，默认100/0/0，平移-200~200。加载中/换局/重复调整、旧场景清理与静态底图恢复沿原链。37播放器和Electron10.4.5双层/座位SK实际80%+右18上13像素通过，游戏内待验收，见报告21节。",
+      "2026-12-15 起缩放、平移由本人武将牌悬停齿轮 xcTenYearSeatGear 打开，见 tenYearMergedStaticSkins 和迁移报告第 24 节。本地优化齿轮只管理三个开关，见 skinNameSource。",
+      "2026-11-21 旧面板齿轮与平移。播放器setTransform({scale,x,y})维护当前根Sprite变换，resize在参考bounds居中后加x/y逻辑像素，不随图像倍率放大偏移；背景/人物/前景整体移动，scrollRect不改，越界裁切。原setScale仅代理scale补丁，不清偏移；native从xcTenYearDisplayScale.v1的dynamic/dynamicX/dynamicY显式传入，默认100/0/0，平移-200~200。加载中/换局/重复调整、旧场景清理与静态底图恢复沿原链。37播放器和Electron10.4.5双层/座位SK实际80%+右18上13像素通过，游戏内待验收，见报告21节。",
       "2026-11-21整体缩放设置已接入：ten-year-native保存xcTenYearDisplayScale.v1静态/动态百分比(50~200,步进5,默认100)，setScales经dynamic.setScale对根Sprite按固定bounds乘倍率居中重排，不重建或重下载。动态成功挂载且可见才临时隐藏skinTex.visible防缩小露底形成双层人物，visible(false)/stop/reset/detach/失败恢复原可见值，原本隐藏不误开启。118原生链/34播放器/27设置DOM及Electron10.4.5三套SK缩放/回退像素通过；游戏内待验收，架构表及迁移报告20节记录真实入口/状态所有权/部署。无新decoder索引。",
       "2026-11-24最新同名皮肤OL优先、十周年动态优先：nativeSkinTabs.appendExternal把本页OL list作为第三参nativeEntries传给ten-year-native.entries，skinname/row[2]去首尾空白和动态·展示前缀后完整匹配。seenNames预置OL名，dynamicNames隐藏十周年同名静态，dynamicStatics仍按官方row[1]隐藏对应素材/别名，artKey及名称共同去重；同名不同图不再分别展示。不跨页、不按包含猜名，空名按素材；无dynamic.prepare保留静态。集合仅属于本次取数，rows/choice/saved与默认0协议/静态回退不变，旧隐藏选择不自动替换；attach/detach/场景清理不变，无新decoder索引。修前复现跨端重复，148项含651页/三窗×OL静动/变体页/旧偏好/失败保留通过，部署及回退见报告23节；原111项只按配对素材、不按标题去重的19节规则已被取代，未游戏内实测。",
       "最新用户确认马云騄两款带动态字样的皮肤已游戏内成功，继而反馈乐貂蝉无动态。十周年1338月下翩跹5133801->7133801、锦年踏歌6133801->8133801物品关系明确；旧清单无大图daiji.sk导致首版整行未收，不是丢失同名家族。在线两款daiji.sk404、大图.skel4.0.56，但daiji2.sk为LAYAANIMATION1.6.0且真实引擎绘制两帧变化。",
@@ -34817,10 +34834,10 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     chain: [
       "客户端原生支持同武将多版本共用皮肤：character表GeneralSkinParent(分号分隔generalID，双向互指，如刘备1↔界刘备299)，Nt.Init赋值(偏移344108)，getter GeneralSkinParentIDs按分号拆分(341654)，选肤窗口initskinData(8080504/10241748)二次合并；389吴苋与528族吴苋该字段为空，故不互通。",
       "皮肤桶来自cha_gs_dbs_fs_skininfo的generalskin.items.item，GeneralSkinDict按generalID分桶(initSkinlist@11180446)；389有9张(38901-38904/38906-38910)、528有4张(52801-52804)。唯一读取闸门GetGeneralSkinIncludeHide(11170118)供两处initskinData、GetOnlineSKinList、addSkinsToVoiceList共用。",
-      "持有判断GetSkinListBySkinID(11160892)走全局selfSkinListDict不看generalID，局内渲染GetGeneralSkinBySkinID走全局skinIDDict也不校验归属，所以只差展示层。",
+      "持有判断 GetSkinListBySkinID(11160892) 查全局 selfSkinListDict，局内渲染 GetGeneralSkinBySkinID 查全局 skinIDDict。区分皮肤归属、实际出战武将和是否可向服务器提交。当前发送策略见 localSkinSelectionOrder，归属名核查见 skinNameSource。",
       "实现为幂等包装GetGeneralSkinIncludeHide：组内其他generalID结果按引用去重合并，参数原样透传，关闭开关返回原生结果，dispose恢复描述符；laya.class('GeneralSkinManager')返回单例或类都由pickManager处理，取不到500ms×240重试。分组表151组/427ID由character.sgs同名聚合，剔除Poker/New3V3/New1V1/GuoZhan/ShiBing/Race/DDZ/Boss/TEST、id>=60000、4000-4999、8000+。",
-      "面板按钮“皮肤互通：开/关”挂在cardBackSwitch之后，偏好xcNativeSkinLink.v1={enabled,off}默认开启，日志前缀[皮肤互通]。挂接由pickHolder定位：类→prototype、实例→原型链own descriptor、类I()→单例、兜底反射Laya.ClassUtils._classMap；首版包laya.class返回对象，若每次new新实例则包错野对象导致开关显示开却无效。按钮三态关/开·已接管/开·未接管。自检__xcNativeSkinLinkSelfTest(389)看verdict。测试17组；真实skininfo.json离线验证吴苋9→13、族吴苋4→13、刘备组26。服务端环节已查清：closeSelectSure(9749661)上报GeneralID=realGeneralID=当前武将、SkinID=对方皮肤；SaveUsingSkinID(11167763)纯本地KV写UsedGeneralSkinID，只校验GetSkinListBySkinID非空不校验归属；局内IsSkinGeneralId(21913367)比对座位GeneralId与协议GeneralID(都为389)直接通过。唯一变量是ServerProxy(11170747)局外收到回包后用服务端值覆盖本地。",
-      "本地皮肤链路可旁路服务端：localSkinSelections的send()发请求前把closeSelectSkinId换成__xcGetServerSkinDefault值(服务端必接受)、finally恢复；apply()回包时改回本地选择。SGSMODULE由base.js拦截console.log驱动。该段只在本地皮肤开关触发的runLocalSkinEnableInline()装配，默认不启用，且对所有选择回传默认值=本机专属。自检用__xcNativeSkinLinkProbe(389)，skinOwner=528即跨版本已落库。",
+      "早期独立按钮“皮肤互通：开/关”挂在cardBackSwitch之后，偏好xcNativeSkinLink.v1={enabled,off}默认开启，日志前缀[皮肤互通]。挂接由pickHolder定位：类→prototype、实例→原型链own descriptor、类I()→单例、兜底反射Laya.ClassUtils._classMap；首版包laya.class返回对象，若每次new新实例则包错野对象导致开关显示开却无效。按钮三态关/开·已接管/开·未接管。自检__xcNativeSkinLinkSelfTest(389)看verdict。测试17组；真实skininfo.json离线验证吴苋9→13、族吴苋4→13、刘备组26。原生 closeSelectSure(9749661) 取 GeneralID=realGeneralID 和所选 SkinID。SaveUsingSkinID(11167763) 校验持有后写本地 UsedGeneralSkinID。局内 IsSkinGeneralId(21913367) 比对座位与协议 GeneralID。ServerProxy(11170747) 在局外按回包更新本地值。",
+      "现行互通随本地皮肤启停，见 localSkinToggle。早期 localSkinSelections.send() 临时用 __xcGetServerSkinDefault 替换 closeSelectSkinId、finally 恢复、apply() 覆盖回包的全量回传方案已被替换。__xcNativeSkinLinkProbe(389) 仅供本地诊断，不能证明服务器接受跨版本组合。",
       "取不到管理器才是真正的坑：主脚本12879起的laya是自研门面，class(name)走内部caller表（表内登记GeneralSkinManager、GameGeneralManager等四十余项，返回真实例），而window.laya是引擎命名空间、class()只有注册语义，单参调用返回空。首版读window.laya导致名字查找/注册表/图扫描三步全落空，按钮长期“开·未接管”。修复为主脚本暴露window.__xcLayaFacade=name=>laya.class(name)，实例化处再用typeof laya 为 undefined 时传空兜底，模块runtime()依次取injected→__xcLayaFacade→window.laya。另补单元素数组展开、只读方法defineProperty覆盖。__xcNativeSkinLinkDiagnose()按facade/facadeClass/calls/registry/scanned/lastFail逐段定位。"
     ]
   },
@@ -34871,12 +34888,12 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   },
   localSkinToggle: {
     title: "本地皮肤双向开关与状态记忆 / 关闭恢复主副将",
-    verifiedAt: "2026-12-21",
+    verifiedAt: "2026-12-22",
     sourceFile: "electron-next/resources/daxiaochao.user.js",
     searchKeywords: ["本地皮肤", "localSkinThemeSwitch", "xcLocalSkinEnabled", "__xcLocalSkinSwitch", "state.stop", "prepareRestore", "respHook", "停用重开"],
     decodedIndexes: {},
     chain: [
-      "第二 IIFE 明文。waitForCardBackSwitch / setProto / addFrame 复用 localSkinSwitch，客户端共用 xcLocalSkinEnabled，默认关。Exit 和关闭同走清理，仅手动切换写入。",
+      "第二 IIFE 明文。waitForCardBackSwitch / setProto / addFrame → localOptimization。localSkinThemeSwitch 为本地优化总开关，localSkinThemeLabel 齿轮打开 xcLocalOptimizationDialog。三项复用全局 label.switch / slider / status，通用监听跳过弹窗，由 localOptimization.change 保存。xcLocalOptimization.v1 保存 enabled / skin / vertical / skinName。旧 xcLocalSkinEnabled 和 xcVerticalNameEnabled 只在没有新记录时迁移。写失败回滚，总开关关闭保留子项。",
       "runLocalSkinEnableInline → nativeSkinTabs.attach / installSender。停用使旧任务失效，按归属撤包装与监听，保留调试，先撤互通再恢复分页窗口，避免 Show 重开复活发送挂钩。",
       "beforeLocalRefresh / 原始回包 → rememberPortrait → prepareRestore → 本人 SetGeneralSkin。保留已存选肤与调整，不发送换肤请求。旧锁定行为见 localSkinPluginAssessment 历史记录。"
     ]
@@ -34889,8 +34906,8 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     searchKeywords: ["本地皮肤插件化", "local-skin-plugin", "停用残留", "state.stop", "nativeSkinTabs.detach", "installSender", "respHook", "P08"],
     decodedIndexes: {},
     chain: [
-      "本地皮肤开启后本页锁定。隔离模拟直接调用内部 state.stop()，分页卸载但互通与原型包装仍在。重开同类窗口经 Show → patchChangeSkinWindow → hookSelectView → installSender 再次挂接发送方法。",
-      "openDebugFromButton 和 installSgsModuleHook 共用 installLocalSkinDebugResponseHook。state.stop() 同时移除 SGSMODULE 中的 respHook。复验与目录体积见 docFile 的 #local-skin-plugin，未实施插件迁移。"
+      "2026-12-20 旧版开启后本页锁定。隔离模拟直接调用内部 state.stop()，分页卸载但互通与原型包装仍在。重开同类窗口经 Show → patchChangeSkinWindow → hookSelectView → installSender 再次挂接发送方法。",
+      "openDebugFromButton 和 installSgsModuleHook 共用 installLocalSkinDebugResponseHook。旧版 state.stop() 同时移除 SGSMODULE 中的 respHook。2026-12-21 已修复停用残留并保留调试所需监听，现行行为见 localSkinToggle。复验与目录体积见 docFile 的 #local-skin-plugin，未实施插件迁移。"
     ]
   },
   localSkinSelectionOrder: {

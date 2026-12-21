@@ -1,5 +1,6 @@
 // Shared external entries in native OL picker pages. Source IDs never become protocol skin IDs.
 module.exports = function createTenYearNative({ window, storage, catalog, getContext, getAvatars,
+  getSkin = () => null, onPortraitChange = () => {},
   installVoiceCatalog, beforeLocalRefresh = () => {}, loadImage, mobile = null, dynamicCatalog = [], dynamic = null, canSendNative = () => false, notify = () => {}, log = () => {} }) {
   const STORAGE = 'xcTenYearMergedSkins.v1', BASE = 'https://web.sanguosha.com/10/pc/res/assets/runtime/general/';
   const SCALE_STORAGE = 'xcTenYearDisplayScale.v1';
@@ -39,6 +40,8 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   const pendingImages = new Set();
   const fitMasks = new Map();
   const requests = new WeakMap();
+  // Keep a committed texture independent of a pending selection, the open tab and voice bindings.
+  let portrait = null, loadingPortrait = null;
   let active = false, saved = {}, avatarScene, avatarAccount;
   let voiceObserver = null, mediaRevision = 0, lifecycle = 0;
   function observeVoice(listener) {
@@ -347,6 +350,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       const row = rowFor(source);
       if (!row) return;
       const seat = c.selfSeat, page=item.skinData.__xcVoicePage;
+      const primary = portraitOwner(c.scene?.SelfSeatUi?.seatAvatar || getAvatars()?.[0]);
       const label=sourceLabel(gid,row,page);
       if (!label || (page && page!==label)) { log('皮肤来源页无法确认，请重新选择'); return; }
       const canApply=()=>c.scene && !c.scene.destroyed && !c.scene.IsViewer && !c.scene.IsReplay &&
@@ -361,6 +365,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
         if (!active || state.disposed || state.token !== token || now.scene !== c.scene || account(now) !== account(c)) return;
         if (Number(this.realGeneralID)!==gid || entryId(item.skinData)!==source ||
             item.skinData.__xcVoicePage!==page || !this.itemList?.includes(item)) return;
+        if (primary?.gid === gid && !samePortrait(primary, portraitOwner(primary.avatar))) return;
         if (row[10] && (now.selfSeat!==seat || !canApply() || !seated())) return;
         setChoice(gid, row, label);
         // The native close/destroy/send chain receives only the OL default ID and static state.
@@ -415,12 +420,80 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     const id = row?.[9]?.id ?? row?.[0];
     if (row?.[10] && (c.scene.IsViewer || c.scene.IsReplay || c.scene.replayBar || ui?.viewer)) return null;
     if (!row?.[10] && (!Number.isSafeInteger(id) || id <= 0)) return null;
-    return { scene: c.scene, owner, seat, ui, container, avatar, gid, row, id: String(id) };
+    return { scene: c.scene, owner, seat, ui, container, avatar, card: avatar.generalCard, gid, row, id: String(id) };
   }
   function avatarChoice(avatar) { return targetFor(avatar)?.row || null; }
   function sameTarget(a, b) {
     return !!a && !!b && a.scene === b.scene && a.owner === b.owner && a.seat === b.seat &&
-      a.ui === b.ui && a.container === b.container && a.avatar === b.avatar && a.gid === b.gid && a.row === b.row;
+      a.ui === b.ui && a.container === b.container && a.card === b.card && a.avatar === b.avatar && a.gid === b.gid && a.row === b.row;
+  }
+  function portraitOwner(avatar) {
+    const c = context(), ui = c.scene?.SelfSeatUi, seat = c.selfSeat, owner = account(c);
+    const card = avatar?.generalCard, gid = Number(card?.CardId);
+    if (!active || !owner || !c.scene || c.scene.destroyed || ui?.destroyed || !seat || seat.destroyed ||
+        seat.IsSelf === false || !avatar || avatar.destroyed || avatar.seat !== seat ||
+        (ui ? ui.seatAvatar : getAvatars()?.[0]) !== avatar || !gid || gid !== Number(seat.GeneralId)) return null;
+    return { scene: c.scene, owner, seat, ui, avatar, card, gid };
+  }
+  function samePortrait(a, b) {
+    return !!a && !!b && a.card === b.card && a.gid === b.gid && a.avatar === b.avatar &&
+      a.owner === b.owner && a.seat === b.seat && a.ui === b.ui && a.scene === b.scene;
+  }
+  function olSource(owner, skinID, vo) {
+    if (!(skinID > 0) || !vo || Number(vo.skinID) !== skinID || getSkin(skinID) !== vo) return null;
+    const source = generals.get(Number(vo.generalID));
+    return source?.label && source.family === generals.get(owner.gid)?.family ? { ...source } : null;
+  }
+  function portraitSource(avatar) {
+    const owner = portraitOwner(avatar), texture = avatar?.skinTex?.texture;
+    if (!owner || !texture || texture.destroyed || owner.scene.IsReplay || owner.scene.replayBar ||
+        owner.scene.IsViewer || owner.ui?.viewer || owner.card.IsShibing) return null;
+    if (portrait?.texture === texture) {
+      if (!samePortrait(portrait, owner)) return null;
+      if (portrait.row) return portrait.label ? { label: portrait.label, family: portrait.family } : null;
+      if (portrait.skinID !== Number(avatar.skinItemID) || portrait.vo !== avatar.skinBaseVO) return null;
+      return olSource(owner, portrait.skinID, portrait.vo);
+    }
+    // Already worn before attach. A surviving config alone does not identify the displayed image.
+    if (loadingPortrait || avatar.__xcTenYearFitted || !texture.url) return null;
+    const vo = avatar.skinBaseVO, source = olSource(owner, Number(avatar.skinItemID), vo);
+    if (!source) return null;
+    const url = vo.IsManyStateDyskin ? vo.SkinSeatUrlJueXing(owner.card.JueXingState) : vo.SkinSeatUrl;
+    return url && texture.url === url ? source : null;
+  }
+  function notifyPortrait() {
+    try { onPortraitChange(); } catch (error) { log('刷新姓名失败 ' + error.message); }
+  }
+  function resetPortrait() {
+    portrait = loadingPortrait = null;
+    clearForms();
+    worn.clear();
+    for (const avatar of renderedAvatars) requests.delete(avatar);
+    for (const view of boundViews) cancelView(view);
+  }
+  function beginPortrait(avatar, target, args) {
+    const owner = portraitOwner(avatar);
+    if (!owner) return null;
+    const job = { ...owner, row: target?.row, skinID: Number(avatar.skinItemID), vo: avatar.skinBaseVO };
+    if (target) {
+      job.label = voiceSource(owner.gid)?.label;
+      job.family = generals.get(owner.gid)?.family;
+    } else if (!job.vo || args[1] !== job.vo) {
+      // A default or unrelated load may leave skinBaseVO populated.
+      job.vo = null;
+    }
+    loadingPortrait = job;
+    if (!samePortrait(portrait, owner) || (!target && !job.skinID)) {
+      portrait = null;
+      notifyPortrait();
+    }
+    return job;
+  }
+  function finishPortrait(job, texture) {
+    if (!job || loadingPortrait !== job || !samePortrait(job, portraitOwner(job.avatar))) return;
+    loadingPortrait = null;
+    portrait = texture && texture === job.avatar.skinTex?.texture ? { ...job, texture } : null;
+    notifyPortrait();
   }
   function dynamicTransform(target) {
     const value = displayFor(target);
@@ -495,7 +568,12 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     if (!active) return;
     const current = context();
     if (avatarScene!==current.scene || avatarAccount!==account(current)) {
-      clearForms(); failed.clear(); worn.clear();
+      resetPortrait(); failed.clear();
+    }
+    if (loadingPortrait && !samePortrait(loadingPortrait, portraitOwner(loadingPortrait.avatar))) loadingPortrait = null;
+    if (portrait && !samePortrait(portrait, portraitOwner(portrait.avatar))) {
+      portrait = null;
+      notifyPortrait();
     }
     for (const [gid,pin] of worn) {
       if (pin.avatar.destroyed || pin.seat!==current.selfSeat || requests.get(pin.avatar)!==pin ||
@@ -535,24 +613,28 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
         if (this === hover?.avatar) refreshGear();
         dynamic?.stop(this); mobile?.motion?.stop(this);
         requests.delete(this);
-        if (!target) {
-          if (this.__xcTenYearFitted) resetFit(this);
-          return original.apply(this, args);
+        if (!target && this.__xcTenYearFitted) resetFit(this);
+        if (target) {
+          renderedAvatars.add(this);
+          const url = urls(target.row).big;
+          args[0] = url;
+          this.__xcTenYearIssuedURLs ||= new Set(); this.__xcTenYearIssuedURLs.add(url);
+          requests.set(this, target);
         }
-        renderedAvatars.add(this);
-        const url = urls(target.row).big;
-        args[0] = url;
-        this.__xcTenYearIssuedURLs ||= new Set(); this.__xcTenYearIssuedURLs.add(url);
-        requests.set(this, target);
-        // UP.loadSkin passes this.loadSkinComplete by reference to GetResByUrl.
-        // Capture this invocation, including cache hits, without changing native arguments.
+        const job = beginPortrait(this, target, args);
+        if (!job && !target) return original.apply(this, args);
+        // UP.loadSkin passes the callback by reference, including for synchronous cache hits.
         const restore = wrap(this, 'loadSkinComplete', function (complete, result) {
-          if (requests.get(this) !== target || !sameTarget(target, targetFor(this))) return;
-          return complete.apply(this, result);
+          if (job && (loadingPortrait !== job || !samePortrait(job, portraitOwner(this)))) return;
+          if (target && (requests.get(this) !== target || !sameTarget(target, targetFor(this)))) return;
+          const value = complete.apply(this, result);
+          finishPortrait(job, result[0]);
+          return value;
         }, true);
         try { return original.apply(this, args); }
         catch (error) {
           if (requests.get(this) === target) requests.delete(this);
+          finishPortrait(job, null);
           throw error;
         } finally { restore?.(); }
       });
@@ -588,6 +670,8 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       }, true);
       for (const name of ['removeSkeleton', 'clearSkin', 'Reset', 'destroy', 'SetGray']) add(name, function (original, args) {
         if (name === 'clearSkin' || name === 'Reset' || name === 'destroy') {
+          if (loadingPortrait?.avatar === this) loadingPortrait = null;
+          if (portrait?.avatar === this) portrait = null;
           requests.delete(this);
           renderedAvatars.delete(this);
           if (this.__xcTenYearFitted) resetFit(this);
@@ -596,7 +680,12 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
             else { hover.pressed = null; hover.gear.visible = false; closeSettings(); }
           }
         }
-        dynamic?.stop(this); mobile?.motion?.stop(this); return original.apply(this, args);
+        dynamic?.stop(this); mobile?.motion?.stop(this);
+        const result = original.apply(this, args);
+        if (name === 'clearSkin' || name === 'Reset' || name === 'destroy') {
+          if (context().scene?.SelfSeatUi?.seatAvatar === this) notifyPortrait();
+        }
+        return result;
       });
       add('ShowSkeleton', function (original, args) {
         const result = original.apply(this, args); dynamic?.visible(this, args[0]); mobile?.motion?.visible(this,args[0]); return result;
@@ -632,7 +721,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     }
   }
   function detach(restoring) {
-    active = false; clearForms(); worn.clear();
+    active = false; portrait = loadingPortrait = null; clearForms(); worn.clear();
     unmountSettings();
     dynamic?.detach(); mobile?.motion?.reset(); mobile?.clear(); failed.clear();
     for (const cancel of [...pendingImages]) cancel();
@@ -865,7 +954,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       const { static, dynamic } = displayFor(targetFor()); return { static, dynamic };
     },
     setDisplaySettings, getDisplaySettings: () => displayFor(targetFor()), resetDisplaySettings: () => commitDisplay(targetFor(), null),
-    label: gid => generals.get(Number(gid))?.label,
+    portraitSource, resetPortrait, label: gid => generals.get(Number(gid))?.label,
     voiceSource, choice: gid => choice(gid), status: () => ({ active, staticRecords: staticCount,
       dynamicRecords: dynamicCount, dynamic: dynamic?.status(), avatarOwners: avatarHooks.size }) };
 };

@@ -44,12 +44,12 @@ function setup(storage) {
     'isLocalSkinDebugResponsePrintIgnored', 'queueLocalSkinDebugResponseDump', 'setTimeout', 'clearTimeout',
     'setInterval', 'clearInterval', 'nativeSkinTabs', 'nativeSkinLink', 'notifyLocalSkinError','notifyLocalSkinInfo',
     source.slice(a, b) + source.slice(c, d) + controls +
-    'return {runLocalSkinEnableInline,localSkinSelections,localSkinSwitch};')(
+    'return {runLocalSkinEnableInline,localSkinSelections,localOptimization};')(
       h.window, h.window.Laya, {}, () => state, text => h.logs.push(text), () => {},
       o => o.className || '', () => {}, () => true, () => {}, h.window.setTimeout,
       h.window.clearTimeout, () => 0, () => {}, h.tabs,h.link,e=>{throw e},()=>{});
   const input=Object.assign(new EventTarget(),{isConnected:true});
-  function mount() { boot.localSkinSwitch.start();boot.localSkinSwitch.bind(input); }
+  function mount() { boot.localOptimization.start();boot.localOptimization.bind(input); }
   function toggle(value) { input.checked=value;input.dispatchEvent(new Event('change')); }
   let wireDefault = 88;
   function receive(gid, skinID = 88) {
@@ -95,16 +95,16 @@ function choose(env, windowName, gid = 6, tabKey = 'peer:107', skinID = 10702, l
 
 (async () => {
   let count = 0;
-  const key='xcLocalSkinEnabled', page=setup(), disk=page.h.storage;
+  const key='xcLocalOptimization.v1', page=setup(), disk=page.h.storage;
   disk.setItem('xcNativeSkinLink.v1','{"enabled":true}');
   page.mount();assert.equal(page.input.checked,false);assert.equal(disk.getItem(key),null);
   page.toggle(true);page.mount();
-  assert.equal(page.state.loadCount,1);assert.equal(disk.getItem(key),'true');
-  page.boot.localSkinSwitch.dispose();assert.equal(disk.getItem(key),'true');
+  assert.equal(page.state.loadCount,1);assert.equal(JSON.parse(disk.getItem(key)).enabled,true);
+  page.boot.localOptimization.dispose();assert.equal(JSON.parse(disk.getItem(key)).enabled,true);
   const restart=setup(disk);
   restart.h.window.XC.userID=77;
   restart.mount();assert.ok(restart.state.started && restart.input.checked);
-  restart.toggle(false);assert.equal(disk.getItem(key),'false');assert.equal(restart.h.tabs.active,false);
+  restart.toggle(false);assert.equal(JSON.parse(disk.getItem(key)).enabled,false);assert.equal(restart.h.tabs.active,false);
   const off=setup(disk);off.mount();assert.ok(!off.state.started && !off.input.checked); count++;
   disk.setItem(key,'corrupt');
   const waiting=setup(disk);waiting.mount();assert.ok(!waiting.input.checked);
@@ -116,15 +116,15 @@ function choose(env, windowName, gid = 6, tabKey = 'peer:107', skinID = 10702, l
   waiting.h.window.__xcLayaFacade=wm;waiting.h.flush();assert.equal(waiting.state.loadCount,1);
   waiting.toggle(false);count++;
   const deferred=setup(disk);
-  disk.setItem(key,'true');deferred.h.window.__xcLayaFacade=()=>null;
+  disk.setItem(key,JSON.stringify({enabled:true,skin:true,vertical:false,skinName:false}));deferred.h.window.__xcLayaFacade=()=>null;
   deferred.mount();deferred.h.flush();
   assert.ok(deferred.input.checked && !deferred.h.tabs.active);
   deferred.h.window.__xcLayaFacade=()=>deferred.h.wm;
-  deferred.boot.localSkinSwitch.start();
+  deferred.boot.localOptimization.start();
   assert.ok(deferred.h.tabs.active,'login resumes after the initial wait budget');
   deferred.toggle(false);count++;
   const quota=setup({getItem(){throw Error('unavailable')},setItem(){throw Error('quota')}});
-  quota.mount();quota.toggle(true);assert.equal(quota.h.tabs.active,true);
+  quota.mount();quota.toggle(true);assert.ok(!quota.h.tabs.active && !quota.input.checked);
   quota.toggle(false);assert.ok(!quota.input.checked && !quota.state.started);count++;
   const dual=setup(), changes=[];
   Object.assign(dual.seat,{general:{SkinId:601,IsDynamic:true,DySkinType:2},General2Id:107,

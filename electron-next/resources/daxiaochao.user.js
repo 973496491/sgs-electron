@@ -19874,7 +19874,7 @@
 
   async function setProto() {
     gameClientInitialization.note("setProto:entered");
-    window.__xcLocalSkinSwitch?.start();
+    window.__xcLocalSkinSwitch?.start?.();
     peiXiuAssist.start();
     try { _0x37c403(laya.scene); } catch (_) {}
     eightPlayerGeneralPool.start();
@@ -27126,18 +27126,18 @@
   }
   // 本人武将名竖排预览：仅包装当前 CountryUI 实例，姓名内容仍由原生维护。
   const selfGeneralNameVertical = (() => {
-    const preferenceKey = "xcVerticalNameEnabled";
-    const description = "开启后将武将名字的排放从横向改为竖向";
-    let entry = null, timer = null, attempts = 0, active = true, enabled = false, control = null;
-    try { enabled = JSON.parse(localStorage.getItem(preferenceKey) ?? "null") === true; } catch (_) {}
+    let entry = null, timer = null, attempts = 0, active = true, vertical = false, skinName = false;
     const log = (event, error) => appendLocalSkinDebugLine("[武将竖名] " + event +
       (error ? " " + String(error.message || error) : ""), false, "debug");
     function current() {
-      const context = laya.class("GameContext"), seatUI = laya.gamescene?.SelfSeatUi;
+      const context = laya.class("GameContext"), scene = laya.gamescene, seatUI = scene?.SelfSeatUi;
       const ui = seatUI?.CountryUI;
+      if (!scene || scene.destroyed || scene.IsReplay || scene.IsViewer || scene.replayBar ||
+          seatUI?.viewer || seatUI?.destroyed || !seatUI?.seat || seatUI.seat.destroyed ||
+          context?.IsReplay || (context?.SelfSeat && context.SelfSeat !== seatUI?.seat)) return null;
       if (room.isGuoZhan || room.isRoguelike1v1 || context?.IsCountryWar ||
           context?.IsViewer || context?.IsMatchOB || context?.IsViewerOrReplay?.() ||
-          seatUI?.seat?.IsSelf === false || !ui || ui.destroyed || ui.generalFuNameTxt ||
+          seatUI?.seat?.IsSelf === false || !ui || ui.destroyed || ui.generalFuNameTxt || ui.generalNameTxt?.destroyed ||
           ui.bgResBase !== "general_name_bg_{0}_s" || !ui.generalNameTxt?.style) return null;
       return ui;
     }
@@ -27247,45 +27247,93 @@
         icon.width * unit, icon.height * unit, country.Gray);
       syncPowerIcon(record);
     }
+    const plain = value => String(value || "").replace(/<[^>]*>/g, "");
+    function versionName(ui, avatar) {
+      const source = window.__xcTenYearNative?.portraitSource?.(avatar);
+      if (!source?.label || !source.family || /[<>&]/.test(source.label)) return "";
+      const { label, family } = source;
+      const prefix = label.endsWith(family) ? label.slice(0, -family.length) : "";
+      if (!prefix) return label;
+      // The client colors SpecifyName and adjusts SP font size in the self-seat getter.
+      const style = prefix.includes("SP") ? " style='font:18px simhei'" : "";
+      return ui.getGeneralName({ SpecifyName: "<font" + style + " color='#ffcc00'>" + prefix + "</font>" + family });
+    }
+    function updateText(record, allow) {
+      const { ui, seatUI } = record, text = ui.generalNameTxt;
+      if (!text?.style || text.destroyed || (!allow && !record.replacement)) return;
+      const applied = record.replacement, owns = applied?.node === text && text.Txt === applied.value;
+      if (!allow && !owns) { record.replacement = null; return; }
+      const seat = seatUI.seat, avatar = seatUI.seatAvatar, card = avatar?.generalCard;
+      const native = card && typeof ui.getGeneralName === "function" ? ui.getGeneralName(card) : "";
+      record.replacement = null;
+      let name = "";
+      if (allow && seat && seat.IsSelf !== false && avatar?.seat === seat && card && !card.IsShibing &&
+          !seat.GeneralNameOverride && !seat.IsNameless && !seat.General2Id && !ui.overrideName &&
+          (!seat.General || seat.General === card) && (!ui.seat || ui.seat === seat) &&
+          ui.visible !== false && text.visible !== false && plain(native) && plain(native) === plain(card.SpecifyName) &&
+          (owns || plain(text.Txt) === plain(native))) {
+        try { name = versionName(ui, avatar); }
+        catch (error) { log("读取皮肤归属失败", error); }
+      }
+      if (plain(name) === plain(native)) name = "";
+      if (!name && !owns) return;
+      const desired = name || native;
+      if (owns && name && applied.name === name && applied.card === card) {
+        record.replacement = applied;
+        return;
+      }
+      text.GeneralName = desired;
+      text.layout();
+      if (name) record.replacement = { node: text, value: text.Txt, card, name };
+    }
     function release(redraw = true) {
       const old = entry;
       entry = null;
       if (!old) return;
-      restoreBackground(old);
-      restorePowerIcon(old);
       for (const hook of old.hooks) {
         if (hook.target[hook.name] !== hook.wrapper) continue;
         if (hook.descriptor) Object.defineProperty(hook.target, hook.name, hook.descriptor);
         else delete hook.target[hook.name];
       }
-      if (redraw && !old.ui.destroyed && old.ui.generalNameTxt?.style) old.ui.layoutGeneralName();
+      restoreBackground(old);
+      restorePowerIcon(old);
+      if (redraw && !old.ui.destroyed && old.ui.generalNameTxt?.style) {
+        try { updateText(old, false); old.ui.layoutGeneralName(); }
+        catch (error) { log("恢复原生姓名失败", error); }
+      }
     }
-    function sync() {
-      if (!active || !enabled) return false;
-      const ui = current();
-      if (entry?.ui === ui && ui) {
-        if (entry.missingTexture) ui.layoutGeneralName();
-        return !entry.missingTexture;
+    function sync(force = false) {
+      if (!active || !(vertical || skinName)) return false;
+      const ui = current(), seatUI = laya.gamescene?.SelfSeatUi;
+      if (ui && entry?.ui === ui && entry.seatUI === seatUI) {
+        if (force || entry.missingTexture) ui.layoutGeneralName();
+        return !entry?.missingTexture;
       }
       release();
       if (!ui || typeof ui.layoutGeneralName !== "function" || typeof ui.clear !== "function") return false;
-      const seatUI = laya.gamescene?.SelfSeatUi;
       const record = entry = { ui, seatUI, hooks: [] };
       for (const [target, name] of [[ui, "layoutGeneralName"], [ui, "UpdateCountryTex"], [ui, "clear"],
         [seatUI, "updatePowerIconPos"]]) {
         if (typeof target?.[name] !== "function") continue;
         const descriptor = Object.getOwnPropertyDescriptor(target, name), original = target[name];
         const wrapper = function (...args) {
-          if (name === "clear" && entry === record) release(false);
-          if (target === ui && name !== "clear" && entry === record) restoreBackground(record);
+          if (entry !== record || this !== target) return original.apply(this, args);
+          const clear = name === "clear";
+          if (clear) release(false);
+          else if (target === ui) {
+            try {
+              restoreBackground(record);
+              if (name === "layoutGeneralName") updateText(record, skinName && current() === ui);
+            } catch (error) { log("更新姓名失败", error); }
+          }
           const result = original.apply(this, args);
-          if (name === "clear") request();
-          else if (active && enabled && entry === record) {
+          if (clear) request();
+          else if (active && vertical && entry === record) {
             try {
               if (current() === ui) {
                 if (target === ui) layout(ui, record);
                 else syncPowerIcon(record);
-              }
+              } else restorePowerIcon(record);
             }
             catch (error) { log("布局失败", error); }
           }
@@ -27295,92 +27343,48 @@
         record.hooks.push({ target, name, descriptor, wrapper });
       }
       ui.layoutGeneralName();
-      if (!record.missingTexture) log("已应用原生竖底板，姓名与势力居中");
       return !record.missingTexture;
     }
     function cancel() {
       if (timer !== null) clearTimeout(timer);
       timer = null;
     }
+    function schedule(delay) {
+      const id = timer = setTimeout(() => { if (timer === id) run(); }, delay);
+    }
     function run() {
       timer = null;
-      if (!active || !enabled) return;
-      try { if (sync()) return; }
+      if (!active || !(vertical || skinName)) return;
+      try { if (sync(true)) return; }
       catch (error) { release(false); log("接入失败", error); }
-      if (++attempts < 40) timer = setTimeout(run, 250);
+      if (++attempts < 40) schedule(250);
     }
     function request() {
-      if (!active || !enabled || timer !== null) return;
+      if (!active || !(vertical || skinName) || timer !== null) return;
       attempts = 0;
-      timer = setTimeout(run, 0);
+      schedule(0);
     }
-    function setEnabled(value) {
-      if (!active) return false;
-      const next = !!value;
-      if (next === enabled) return true;
-      try { localStorage.setItem(preferenceKey, JSON.stringify(next)); }
-      catch (error) { log("设置保存失败", error); return false; }
-      enabled = next;
-      if (control) control.input.checked = enabled;
-      if (enabled) request();
-      else { cancel(); release(); }
-      log("开关 " + (enabled ? "开启" : "关闭，已恢复原生横排"));
-      return true;
-    }
-    function cleanupControls() {
-      if (!control) return;
-      control.input.removeEventListener("change", control.onChange);
-      control.container.remove();
-      control = null;
-    }
-    function mountControls() {
-      if (!active) return false;
-      const grid = document.getElementById("xcSettingsGeneral");
-      if (!grid?.isConnected) { cleanupControls(); return false; }
-      if (control?.container.isConnected && control.container.parentNode === grid) {
-        control.input.checked = enabled;
-        settingsLayout.place(control.container);
-        return true;
-      }
-      cleanupControls();
-      document.getElementById("xcVerticalNameControl")?.remove();
-      const container = document.createElement("div"), caption = document.createElement("label");
-      container.id = "xcVerticalNameControl";
-      container.className = "switch-container";
-      container.setAttribute("data-tooltip", description);
-      caption.className = "explanation";
-      caption.htmlFor = "xcVerticalNameToggle";
-      caption.textContent = "竖向名字";
-      const label = document.createElement("label"), input = document.createElement("input");
-      label.className = "switch";
-      input.type = "checkbox";
-      input.id = "xcVerticalNameToggle";
-      input.checked = enabled;
-      input.setAttribute("aria-label", "竖向名字");
-      input.setAttribute("aria-description", description);
-      const slider = document.createElement("span"), status = document.createElement("span");
-      slider.className = "slider";
-      status.className = "status";
-      label.append(input, slider, status);
-      container.append(caption, label);
-      const owner = control = { container, input, onChange(event) {
-        event.stopImmediatePropagation();
-        if (!active || control !== owner || !container.isConnected) return;
-        if (!setEnabled(input.checked)) input.checked = enabled;
-      } };
-      input.addEventListener("change", owner.onChange);
-      grid.appendChild(container);
-      settingsLayout.place(container);
-      _0x3f649d();
-      return true;
+    function configure(nextVertical, nextName, refresh) {
+      if (!active) return;
+      const changed = vertical !== nextVertical || skinName !== nextName;
+      if (!changed && !(refresh && skinName)) return;
+      cancel();
+      if (vertical && !nextVertical) release();
+      vertical = nextVertical;
+      skinName = nextName;
+      if (!vertical && !skinName) release();
+      else { attempts = 0; run(); }
     }
     return {
-      request, setEnabled, isEnabled: () => enabled, mountControls,
+      request, configure,
       start() { active = true; },
       reset() { cancel(); release(); },
-      dispose() { active = false; cancel(); release(); cleanupControls(); },
+      dispose() { active = vertical = skinName = false; cancel(); release(); },
     };
   })();
+  window.__xcLocalSkinSwitch = Object.assign(window.__xcLocalSkinSwitch || {}, {
+    updateName: selfGeneralNameVertical.configure,
+  });
   // BEGIN GENERATED MODULE: sha-count
   // Source: src/features/sha-count.js; run npm run build:userscript. Do not edit this block.
   const createShaCountDisplay = function createShaCountDisplay({ getScene, getCurrentScene = () => null, getEngine, setTimeout, clearTimeout,
@@ -36287,7 +36291,7 @@
   // 布局只维护分组与顺序；开关状态、事件及释放责任仍属于各功能。
   const settingsLayout = (() => {
     const groups = Object.freeze({
-      xcSettingsGeneral: ["skinPaperSwitch", "cardLabelSwitch", "xcPeiXiuToggle", "autoSQKSwitch", "tianshuSwitch", "CDKNotificationSwitch", "cardBackThemeSwitch", "localSkinThemeSwitch", "xcVerticalNameToggle", "xcDeckVisibilityToggle"],
+      xcSettingsGeneral: ["skinPaperSwitch", "cardLabelSwitch", "xcPeiXiuToggle", "autoSQKSwitch", "tianshuSwitch", "CDKNotificationSwitch", "cardBackThemeSwitch", "localSkinThemeSwitch", "xcDeckVisibilityToggle"],
       xcSettingsBlocking: ["generalSwitch", "xcQuanYuDisplayToggle", "effectBlockSwitch"],
       xcSettingsDaily: ["skipProbWindowSwitch", "countDownSwitch", "seatUISwitch", "xcSecKillPanelToggle", "autoBotSwitch", "autoHGSwitch", "quedingSwitch"],
       xcSettingsTrailing: ["localSkinDebugSwitch"],
@@ -36296,7 +36300,7 @@
       xcSettingsDaily: '普通设置', xcSettingsTrailing: '调试' });
     const descriptions = Object.freeze({
       autoSQKSwitch: '斗地主使用, 自动使用手气卡定向刷到选中的牌',
-      localSkinThemeSwitch: '本地使用当前未拥有的皮肤, 打开后自动开启皮肤互通, 如:魔孙权通界孙权皮肤',
+      localSkinThemeSwitch: '点击齿轮设置本地皮肤、竖向名字和皮肤名字',
       xcPeiXiuToggle: '地图连线、城市技能和完成地图效果提示；沿用裴秀高级功能/试用权限',
     });
     function ensureSections(panel) {
@@ -36355,7 +36359,7 @@
       if (description && item.getAttribute('data-tooltip') !== description) item.setAttribute('data-tooltip', description);
       if (description && control !== item && control.hasAttribute('data-tooltip') && control.getAttribute('data-tooltip') !== description)
         control.setAttribute('data-tooltip', description);
-      if (["skinPaperSwitch", "cardLabelSwitch", "cardBackThemeSwitch", "effectBlockSwitch", "xcDeckVisibilityToggle", "xcPeiXiuToggle"].includes(input.id)) {
+      if (["skinPaperSwitch", "cardLabelSwitch", "cardBackThemeSwitch", "effectBlockSwitch", "xcDeckVisibilityToggle", "xcPeiXiuToggle", "localSkinThemeSwitch"].includes(input.id)) {
         const label = item.querySelector('.explanation');
         if (label) {
           if (!label.classList.contains("xc-settings-gear-caption")) label.classList.add("xc-settings-gear-caption");
@@ -36699,7 +36703,6 @@
     builtinPlugins.start();
     builtinPlugins.mount(document.getElementById("xcPluginList"));
     selfGeneralNameVertical.start();
-    selfGeneralNameVertical.mountControls();
     topMarquee.start();
     installTopMarqueeBlocker();
     if (typeof window.__xcInstallTopMarqueeButton === "function")
@@ -36709,7 +36712,7 @@
       window.__xcInstallSkinEffectButton();
     gameClientInitialization.mount();
     gameClientInitialization.note("panel:ready");
-    window.__xcLocalSkinSwitch?.mount();
+    window.__xcLocalSkinSwitch?.mount?.();
     seatOverlay.start();
     deckVisibilityPanel.mountControls();
     quanYuDisplay.mountControls();
@@ -36972,7 +36975,7 @@
     0 == window[n(118)]) && (t = document[n(259)](n(618)))[n(289)]();
     window[n(205)](new Event(n(657))),
       document.querySelectorAll(".switch").forEach(label => {
-        if (!label.closest("#blockEffectContainer, #blockEffectDialog")) label.addEventListener("change", e);
+        if (!label.closest("#blockEffectContainer, #blockEffectDialog, #xcLocalOptimizationDialog")) label.addEventListener("change", e);
       }),
       (document[n(259)](n(441))[n(593)] = debounce(act, 300)),
       _0x1f427a(),
@@ -41730,7 +41733,7 @@
   window.__localSkinManualBootstrapInstalled = true;
 
   var LOCAL_SKIN_SWITCH_ID = "localSkinThemeSwitch";
-  var LOCAL_SKIN_TEXT = "本地皮肤";
+  var LOCAL_SKIN_TEXT = "本地优化";
   var LOCAL_SKIN_LABEL_ID = "localSkinThemeLabel";
   var LOCAL_SKIN_COLUMN_STEP = 72;
   var DEBUG_SWITCH_ID = "localSkinDebugSwitch";
@@ -43804,7 +43807,10 @@
     return { attach: attach, record: record, send: send, apply: apply, reset: reset, canSendNative, isServerSelection,
       installSender, stopSender, rememberPortrait, prepareRestore };
   })();
-  window.__xcResetLocalSkinSelections = localSkinSelections.reset;
+  window.__xcResetLocalSkinSelections = () => {
+    localSkinSelections.reset();
+    window.__xcTenYearNative?.resetPortrait?.();
+  };
 
   function installLocalSkinDebugResponseHook(attempt) {
     var state = getLocalSkinDebugState();
@@ -43926,7 +43932,7 @@
       row.parentNode.insertBefore(label, row.nextSibling);
     }
 
-    label.textContent = text;
+    if (label.textContent !== text) label.textContent = text;
     label.style.cssText =
       "position:absolute;display:block;text-align:center;white-space:nowrap;line-height:16px;pointer-events:none;color:#f2de9c;font-size:14px;font-weight:400;visibility:visible;opacity:1;z-index:2147483647";
 
@@ -43934,7 +43940,14 @@
   }
 
   function ensureLocalSkinLabel(row) {
-    return ensureFloatingLabel(row, LOCAL_SKIN_LABEL_ID, LOCAL_SKIN_TEXT);
+    const caption = ensureFloatingLabel(row, LOCAL_SKIN_LABEL_ID, LOCAL_SKIN_TEXT);
+    caption.classList.add("explanation");
+    caption.tabIndex = 0;
+    caption.setAttribute("role", "button");
+    caption.setAttribute("aria-label", "本地优化设置");
+    caption.setAttribute("aria-haspopup", "dialog");
+    caption.style.pointerEvents = "auto";
+    return caption;
   }
 
   function ensureDebugButtonLabel(row) {
@@ -43945,18 +43958,190 @@
     if (!input) return;
     input.checked = enabled;
     input.disabled = false;
-    input.title = waiting ? "等待客户端就绪，点击取消" : enabled ? "关闭本地皮肤并恢复游戏原皮肤" : "开启本地皮肤";
+    input.title = waiting ? "本地皮肤等待客户端就绪" : enabled ? "关闭本地优化并恢复原生显示" : "开启本地优化";
   }
 
-  // One preference for this client. Account-specific outfits remain with the skin extension.
+  // The only writer for client-wide preferences. Leave legacy and per-account records intact.
+  function createLocalOptimizationPreferences() {
+    const key = "xcLocalOptimization.v1";
+    const defaults = { enabled: false, skin: true, vertical: false, skinName: false };
+    function save(next) {
+      try {
+        window.localStorage.setItem(key, JSON.stringify(next));
+        return true;
+      } catch (error) {
+        appendLocalSkinDebugLine("[本地优化] 设置保存失败 " + error.message, false, "debug");
+        notifyLocalSkinInfo("本地优化设置保存失败，已保留原设置", "red");
+        return false;
+      }
+    }
+    function read() {
+      try {
+        const storage = window.localStorage, raw = storage.getItem(key);
+        if (raw != null) {
+          const value = JSON.parse(raw);
+          if (Object.keys(defaults).every(field => typeof value?.[field] === "boolean"))
+            return { enabled: value.enabled, skin: value.skin, vertical: value.vertical, skinName: value.skinName };
+          throw Error("设置格式无效");
+        }
+        const skinValue = storage.getItem("xcLocalSkinEnabled"), verticalValue = storage.getItem("xcVerticalNameEnabled");
+        if (skinValue == null && verticalValue == null) return defaults;
+        const skin = skinValue === "true", vertical = verticalValue === "true";
+        const migrated = { enabled: skin || vertical, skin, vertical, skinName: false };
+        save(migrated);
+        return migrated;
+      } catch (error) {
+        appendLocalSkinDebugLine("[本地优化] 读取失败，保持关闭 " + error.message, false, "debug");
+        return defaults;
+      }
+    }
+    let current = Object.freeze(read());
+    return {
+      get: () => current,
+      set(field, value) {
+        if (!Object.prototype.hasOwnProperty.call(defaults, field) || typeof value !== "boolean") return false;
+        if (current[field] === value) return true;
+        const next = { ...current, [field]: value };
+        if (!save(next)) return false;
+        current = Object.freeze(next);
+        return true;
+      },
+    };
+  }
+  const localOptimization = (() => {
+    let preferences, control, caption, panel;
+    const options = [
+      ["skin", "本地皮肤", "使用本地皮肤和同名武将互通"],
+      ["vertical", "竖向名字", "将本人的武将名字从横排改为竖排"],
+      ["skinName", "皮肤名字", "显示当前皮肤所属的武将版本名"],
+    ];
+    function render() {
+      if (!preferences) return;
+      const values = preferences.get();
+      setLocalSkinSwitchState(control, values.enabled, localSkinSwitch.waiting());
+      if (!panel) return;
+      for (const input of panel.querySelectorAll("input")) input.checked = values[input.name];
+      panel.querySelector("[data-dependency]").hidden = values.skin;
+    }
+    function updateName(refresh = false) {
+      if (!preferences) return;
+      const { enabled, vertical, skin, skinName } = preferences.get();
+      window.__xcLocalSkinSwitch?.updateName?.(enabled && vertical,
+        enabled && skin && skinName && localSkinSwitch.running(), refresh);
+    }
+    function apply() {
+      const { enabled, skin } = preferences.get();
+      localSkinSwitch.start(enabled && skin);
+      updateName();
+      render();
+    }
+    function change(event) {
+      event.stopImmediatePropagation();
+      const input = event.target;
+      if (!control?.isConnected || !input.isConnected ||
+          (input !== control && !panel?.contains(input))) return;
+      if (preferences.set(input === control ? "enabled" : input.name, input.checked)) apply();
+      else render();
+    }
+    function close() {
+      if (!panel) return;
+      panel.removeEventListener("change", change);
+      panel.removeEventListener("cancel", close);
+      panel.querySelector("button").removeEventListener("click", close);
+      panel.close();
+      panel.remove();
+      panel = null;
+    }
+    function open(event) {
+      if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (panel || !control?.isConnected || event.currentTarget !== caption) return;
+      panel = document.createElement("dialog");
+      panel.id = "xcLocalOptimizationDialog";
+      panel.setAttribute("aria-label", "本地优化设置");
+      panel.style.cssText = "position:fixed;inset:0;margin:auto;width:320px;max-width:90vw;height:fit-content;max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;padding:16px 20px;background:#201d19;color:#f2de9c;border:1px solid #947745;border-radius:8px;box-shadow:0 10px 36px #0009;font:14px/1.5 Microsoft YaHei,sans-serif";
+      const header = document.createElement("div"), button = document.createElement("button");
+      header.style.cssText = "display:flex;align-items:center;justify-content:space-between;font-weight:bold;font-size:16px";
+      header.textContent = "本地优化设置";
+      button.type = "button";
+      button.textContent = "关闭";
+      button.style.cssText = "background:transparent;color:inherit;border:1px solid #947745;border-radius:4px;cursor:pointer;padding:3px 9px";
+      button.addEventListener("click", close);
+      header.appendChild(button);
+      panel.appendChild(header);
+      for (const [key, title, help] of options) {
+        const row = document.createElement("div"), caption = document.createElement("label");
+        row.style.cssText = "display:flex;align-items:center;justify-content:space-between;border-top:1px solid #94774566;padding-top:10px;margin-top:10px";
+        caption.style.cssText = "flex:1;cursor:pointer";
+        caption.textContent = title;
+        const hint = document.createElement("span");
+        hint.style.cssText = "display:block;font-size:12px;color:#c5bdad";
+        hint.textContent = help;
+        caption.appendChild(hint);
+        const toggle = document.createElement("label"), input = document.createElement("input");
+        toggle.className = "switch";
+        toggle.style.flex = "none";
+        input.id = "xcLocalOptimization" + key[0].toUpperCase() + key.slice(1) + "Toggle";
+        caption.htmlFor = input.id;
+        input.name = key;
+        input.type = "checkbox";
+        input.setAttribute("role", "switch");
+        input.setAttribute("aria-label", title);
+        const slider = document.createElement("span"), status = document.createElement("span");
+        slider.className = "slider";
+        status.className = "status";
+        toggle.append(input, slider, status);
+        row.append(caption, toggle);
+        panel.appendChild(row);
+      }
+      const dependency = document.createElement("span");
+      dependency.dataset.dependency = "";
+      dependency.style.cssText = "color:#f2c07a;font-size:12px";
+      dependency.textContent = "需开启本地皮肤";
+      panel.appendChild(dependency);
+      panel.addEventListener("change", change);
+      panel.addEventListener("cancel", close);
+      render();
+      document.body.appendChild(panel);
+      panel.showModal();
+    }
+    function bind(input, label) {
+      if (input !== control || caption !== label) {
+        close();
+        control?.removeEventListener("change", change);
+        caption?.removeEventListener("click", open);
+        caption?.removeEventListener("keydown", open);
+        control = input;
+        caption = label;
+        control?.addEventListener("change", change);
+        caption?.addEventListener("click", open);
+        caption?.addEventListener("keydown", open);
+      }
+      render();
+    }
+    return {
+      bind, updateName, render,
+      start() {
+        if (!preferences) preferences = createLocalOptimizationPreferences();
+        apply();
+      },
+      dispose() {
+        bind(null, null);
+        preferences = null;
+        localSkinSwitch.dispose();
+      },
+    };
+  })();
+
   const localSkinSwitch = (function () {
-    const key = "xcLocalSkinEnabled";
-    let control, enabled = false, mounted = false, retry = null, generation = 0;
+    let enabled = false, running = false, retry = null, generation = 0;
     function report(message) {
       appendLocalSkinDebugLine("[本地皮肤] " + message, false, "debug");
     }
     function render() {
-      setLocalSkinSwitchState(control, enabled, enabled && !window.__localSkinDebug?.started);
+      localOptimization.render();
+      localOptimization.updateName();
     }
     function cancel() {
       generation++;
@@ -43964,7 +44149,7 @@
       retry = null;
     }
     function activate(attempt = 0) {
-      if (!mounted || !enabled || retry !== null || window.__localSkinDebug?.started) return;
+      if (!enabled || retry !== null || window.__localSkinDebug?.started) return;
       const token = generation;
       try {
         const manager = window.__xcLayaFacade?.("WindowManager");
@@ -43986,6 +44171,7 @@
         }
         if (!runLocalSkinEnableInline()) throw Error("原生选肤组件挂接失败");
         if (window.electron?.ipcRenderer) skinCatalogClient.start();
+        running = true;
         report("已启用");
       } catch (error) {
         window.__localSkinDebug?.stop?.();
@@ -43995,50 +44181,21 @@
       }
       render();
     }
-    function change(event) {
-      event.stopPropagation();
-      if (event.target !== control || !mounted || !control.isConnected) return;
-      cancel();
-      enabled = control.checked;
-      if (enabled) {
-        activate();
-        if (enabled) notifyLocalSkinInfo(retry !== null ? "本地皮肤等待客户端就绪" : "本地皮肤已开启");
-      } else {
-        window.__localSkinDebug?.stop?.();
-        report("已关闭");
-        notifyLocalSkinInfo("本地皮肤已关闭");
+    function start(next) {
+      if (!next) {
+        if (enabled) dispose();
+        return;
       }
-      render();
-      try { window.localStorage.setItem(key, JSON.stringify(enabled)); }
-      catch (error) {
-        report("保存失败 " + error.message);
-        notifyLocalSkinInfo("本地皮肤开关仅本次生效，无法保存设置", "red");
-      }
-    }
-    function bind(input) {
-      if (input !== control) {
-        control?.removeEventListener("change", change);
-        control = input;
-        control?.addEventListener("change", change);
-      }
-      render();
-    }
-    function start() {
-      if (!mounted) {
-        mounted = true;
-        try { enabled = window.localStorage.getItem(key) === "true"; }
-        catch (error) { enabled = false; report("读取偏好失败 " + error.message); }
-      }
+      enabled = true;
       activate();
-      render();
     }
     function dispose() {
-      mounted = false;
+      enabled = running = false;
       cancel();
-      bind(null);
       window.__localSkinDebug?.stop?.();
+      report("已关闭");
     }
-    return { bind, start, dispose };
+    return { start, dispose, waiting: () => retry !== null, running: () => running && !!window.__localSkinDebug?.started };
   })();
 
   function findLocalSkinLayoutParent(source, column) {
@@ -44130,7 +44287,7 @@
 
   function insertLocalSkinButton(cardBackSwitch) {
     const existing = document.getElementById(LOCAL_SKIN_SWITCH_ID);
-    if (existing) return localSkinSwitch.bind(existing);
+    if (existing) return localOptimization.bind(existing, document.getElementById(LOCAL_SKIN_LABEL_ID));
 
     var source = findSwitchContainer(cardBackSwitch);
     var row = source.cloneNode(true);
@@ -44156,13 +44313,15 @@
     }
 
     setLocalSkinLabel(row);
-    localSkinSwitch.bind(switchEl);
+    switchEl.setAttribute("aria-label", LOCAL_SKIN_TEXT);
 
     if (source.parentNode) {
       source.parentNode.insertBefore(row, source.nextSibling);
     }
 
     layoutLocalSkinButton(row, source);
+    localOptimization.bind(switchEl, document.getElementById(LOCAL_SKIN_LABEL_ID));
+    if (row.closest(".xc-settings-flow-item")) return;
     setTimeout(function () {
       layoutLocalSkinButton(row, source);
     }, 100);
@@ -44319,10 +44478,7 @@
   function insertDebugButton(cardBackSwitch) {
     if (document.getElementById(DEBUG_SWITCH_ID)) return;
 
-    var localSkinSwitch = document.getElementById(LOCAL_SKIN_SWITCH_ID);
-    var source = localSkinSwitch
-      ? findSwitchContainer(localSkinSwitch)
-      : findSwitchContainer(cardBackSwitch);
+    var source = findSwitchContainer(cardBackSwitch);
     var row = source.cloneNode(true);
     clearDuplicateIds(row);
 
@@ -44356,6 +44512,7 @@
     }
 
     layoutDebugButton(row, source);
+    if (row.closest(".xc-settings-flow-item")) return;
     setTimeout(function () {
       layoutDebugButton(row, source);
     }, 100);
@@ -47672,6 +47829,7 @@
   // BEGIN GENERATED MODULE: ten-year-native
   // Source: src/features/ten-year-native.js; run npm run build:userscript. Do not edit this block.
   const createTenYearNative = function createTenYearNative({ window, storage, catalog, getContext, getAvatars,
+    getSkin = () => null, onPortraitChange = () => {},
     installVoiceCatalog, beforeLocalRefresh = () => {}, loadImage, mobile = null, dynamicCatalog = [], dynamic = null, canSendNative = () => false, notify = () => {}, log = () => {} }) {
     const STORAGE = 'xcTenYearMergedSkins.v1', BASE = 'https://web.sanguosha.com/10/pc/res/assets/runtime/general/';
     const SCALE_STORAGE = 'xcTenYearDisplayScale.v1';
@@ -47711,6 +47869,8 @@
     const pendingImages = new Set();
     const fitMasks = new Map();
     const requests = new WeakMap();
+    // Keep a committed texture independent of a pending selection, the open tab and voice bindings.
+    let portrait = null, loadingPortrait = null;
     let active = false, saved = {}, avatarScene, avatarAccount;
     let voiceObserver = null, mediaRevision = 0, lifecycle = 0;
     function observeVoice(listener) {
@@ -48019,6 +48179,7 @@
         const row = rowFor(source);
         if (!row) return;
         const seat = c.selfSeat, page=item.skinData.__xcVoicePage;
+        const primary = portraitOwner(c.scene?.SelfSeatUi?.seatAvatar || getAvatars()?.[0]);
         const label=sourceLabel(gid,row,page);
         if (!label || (page && page!==label)) { log('皮肤来源页无法确认，请重新选择'); return; }
         const canApply=()=>c.scene && !c.scene.destroyed && !c.scene.IsViewer && !c.scene.IsReplay &&
@@ -48033,6 +48194,7 @@
           if (!active || state.disposed || state.token !== token || now.scene !== c.scene || account(now) !== account(c)) return;
           if (Number(this.realGeneralID)!==gid || entryId(item.skinData)!==source ||
               item.skinData.__xcVoicePage!==page || !this.itemList?.includes(item)) return;
+          if (primary?.gid === gid && !samePortrait(primary, portraitOwner(primary.avatar))) return;
           if (row[10] && (now.selfSeat!==seat || !canApply() || !seated())) return;
           setChoice(gid, row, label);
           // The native close/destroy/send chain receives only the OL default ID and static state.
@@ -48087,12 +48249,80 @@
       const id = row?.[9]?.id ?? row?.[0];
       if (row?.[10] && (c.scene.IsViewer || c.scene.IsReplay || c.scene.replayBar || ui?.viewer)) return null;
       if (!row?.[10] && (!Number.isSafeInteger(id) || id <= 0)) return null;
-      return { scene: c.scene, owner, seat, ui, container, avatar, gid, row, id: String(id) };
+      return { scene: c.scene, owner, seat, ui, container, avatar, card: avatar.generalCard, gid, row, id: String(id) };
     }
     function avatarChoice(avatar) { return targetFor(avatar)?.row || null; }
     function sameTarget(a, b) {
       return !!a && !!b && a.scene === b.scene && a.owner === b.owner && a.seat === b.seat &&
-        a.ui === b.ui && a.container === b.container && a.avatar === b.avatar && a.gid === b.gid && a.row === b.row;
+        a.ui === b.ui && a.container === b.container && a.card === b.card && a.avatar === b.avatar && a.gid === b.gid && a.row === b.row;
+    }
+    function portraitOwner(avatar) {
+      const c = context(), ui = c.scene?.SelfSeatUi, seat = c.selfSeat, owner = account(c);
+      const card = avatar?.generalCard, gid = Number(card?.CardId);
+      if (!active || !owner || !c.scene || c.scene.destroyed || ui?.destroyed || !seat || seat.destroyed ||
+          seat.IsSelf === false || !avatar || avatar.destroyed || avatar.seat !== seat ||
+          (ui ? ui.seatAvatar : getAvatars()?.[0]) !== avatar || !gid || gid !== Number(seat.GeneralId)) return null;
+      return { scene: c.scene, owner, seat, ui, avatar, card, gid };
+    }
+    function samePortrait(a, b) {
+      return !!a && !!b && a.card === b.card && a.gid === b.gid && a.avatar === b.avatar &&
+        a.owner === b.owner && a.seat === b.seat && a.ui === b.ui && a.scene === b.scene;
+    }
+    function olSource(owner, skinID, vo) {
+      if (!(skinID > 0) || !vo || Number(vo.skinID) !== skinID || getSkin(skinID) !== vo) return null;
+      const source = generals.get(Number(vo.generalID));
+      return source?.label && source.family === generals.get(owner.gid)?.family ? { ...source } : null;
+    }
+    function portraitSource(avatar) {
+      const owner = portraitOwner(avatar), texture = avatar?.skinTex?.texture;
+      if (!owner || !texture || texture.destroyed || owner.scene.IsReplay || owner.scene.replayBar ||
+          owner.scene.IsViewer || owner.ui?.viewer || owner.card.IsShibing) return null;
+      if (portrait?.texture === texture) {
+        if (!samePortrait(portrait, owner)) return null;
+        if (portrait.row) return portrait.label ? { label: portrait.label, family: portrait.family } : null;
+        if (portrait.skinID !== Number(avatar.skinItemID) || portrait.vo !== avatar.skinBaseVO) return null;
+        return olSource(owner, portrait.skinID, portrait.vo);
+      }
+      // Already worn before attach. A surviving config alone does not identify the displayed image.
+      if (loadingPortrait || avatar.__xcTenYearFitted || !texture.url) return null;
+      const vo = avatar.skinBaseVO, source = olSource(owner, Number(avatar.skinItemID), vo);
+      if (!source) return null;
+      const url = vo.IsManyStateDyskin ? vo.SkinSeatUrlJueXing(owner.card.JueXingState) : vo.SkinSeatUrl;
+      return url && texture.url === url ? source : null;
+    }
+    function notifyPortrait() {
+      try { onPortraitChange(); } catch (error) { log('刷新姓名失败 ' + error.message); }
+    }
+    function resetPortrait() {
+      portrait = loadingPortrait = null;
+      clearForms();
+      worn.clear();
+      for (const avatar of renderedAvatars) requests.delete(avatar);
+      for (const view of boundViews) cancelView(view);
+    }
+    function beginPortrait(avatar, target, args) {
+      const owner = portraitOwner(avatar);
+      if (!owner) return null;
+      const job = { ...owner, row: target?.row, skinID: Number(avatar.skinItemID), vo: avatar.skinBaseVO };
+      if (target) {
+        job.label = voiceSource(owner.gid)?.label;
+        job.family = generals.get(owner.gid)?.family;
+      } else if (!job.vo || args[1] !== job.vo) {
+        // A default or unrelated load may leave skinBaseVO populated.
+        job.vo = null;
+      }
+      loadingPortrait = job;
+      if (!samePortrait(portrait, owner) || (!target && !job.skinID)) {
+        portrait = null;
+        notifyPortrait();
+      }
+      return job;
+    }
+    function finishPortrait(job, texture) {
+      if (!job || loadingPortrait !== job || !samePortrait(job, portraitOwner(job.avatar))) return;
+      loadingPortrait = null;
+      portrait = texture && texture === job.avatar.skinTex?.texture ? { ...job, texture } : null;
+      notifyPortrait();
     }
     function dynamicTransform(target) {
       const value = displayFor(target);
@@ -48167,7 +48397,12 @@
       if (!active) return;
       const current = context();
       if (avatarScene!==current.scene || avatarAccount!==account(current)) {
-        clearForms(); failed.clear(); worn.clear();
+        resetPortrait(); failed.clear();
+      }
+      if (loadingPortrait && !samePortrait(loadingPortrait, portraitOwner(loadingPortrait.avatar))) loadingPortrait = null;
+      if (portrait && !samePortrait(portrait, portraitOwner(portrait.avatar))) {
+        portrait = null;
+        notifyPortrait();
       }
       for (const [gid,pin] of worn) {
         if (pin.avatar.destroyed || pin.seat!==current.selfSeat || requests.get(pin.avatar)!==pin ||
@@ -48207,24 +48442,28 @@
           if (this === hover?.avatar) refreshGear();
           dynamic?.stop(this); mobile?.motion?.stop(this);
           requests.delete(this);
-          if (!target) {
-            if (this.__xcTenYearFitted) resetFit(this);
-            return original.apply(this, args);
+          if (!target && this.__xcTenYearFitted) resetFit(this);
+          if (target) {
+            renderedAvatars.add(this);
+            const url = urls(target.row).big;
+            args[0] = url;
+            this.__xcTenYearIssuedURLs ||= new Set(); this.__xcTenYearIssuedURLs.add(url);
+            requests.set(this, target);
           }
-          renderedAvatars.add(this);
-          const url = urls(target.row).big;
-          args[0] = url;
-          this.__xcTenYearIssuedURLs ||= new Set(); this.__xcTenYearIssuedURLs.add(url);
-          requests.set(this, target);
-          // UP.loadSkin passes this.loadSkinComplete by reference to GetResByUrl.
-          // Capture this invocation, including cache hits, without changing native arguments.
+          const job = beginPortrait(this, target, args);
+          if (!job && !target) return original.apply(this, args);
+          // UP.loadSkin passes the callback by reference, including for synchronous cache hits.
           const restore = wrap(this, 'loadSkinComplete', function (complete, result) {
-            if (requests.get(this) !== target || !sameTarget(target, targetFor(this))) return;
-            return complete.apply(this, result);
+            if (job && (loadingPortrait !== job || !samePortrait(job, portraitOwner(this)))) return;
+            if (target && (requests.get(this) !== target || !sameTarget(target, targetFor(this)))) return;
+            const value = complete.apply(this, result);
+            finishPortrait(job, result[0]);
+            return value;
           }, true);
           try { return original.apply(this, args); }
           catch (error) {
             if (requests.get(this) === target) requests.delete(this);
+            finishPortrait(job, null);
             throw error;
           } finally { restore?.(); }
         });
@@ -48260,6 +48499,8 @@
         }, true);
         for (const name of ['removeSkeleton', 'clearSkin', 'Reset', 'destroy', 'SetGray']) add(name, function (original, args) {
           if (name === 'clearSkin' || name === 'Reset' || name === 'destroy') {
+            if (loadingPortrait?.avatar === this) loadingPortrait = null;
+            if (portrait?.avatar === this) portrait = null;
             requests.delete(this);
             renderedAvatars.delete(this);
             if (this.__xcTenYearFitted) resetFit(this);
@@ -48268,7 +48509,12 @@
               else { hover.pressed = null; hover.gear.visible = false; closeSettings(); }
             }
           }
-          dynamic?.stop(this); mobile?.motion?.stop(this); return original.apply(this, args);
+          dynamic?.stop(this); mobile?.motion?.stop(this);
+          const result = original.apply(this, args);
+          if (name === 'clearSkin' || name === 'Reset' || name === 'destroy') {
+            if (context().scene?.SelfSeatUi?.seatAvatar === this) notifyPortrait();
+          }
+          return result;
         });
         add('ShowSkeleton', function (original, args) {
           const result = original.apply(this, args); dynamic?.visible(this, args[0]); mobile?.motion?.visible(this,args[0]); return result;
@@ -48304,7 +48550,7 @@
       }
     }
     function detach(restoring) {
-      active = false; clearForms(); worn.clear();
+      active = false; portrait = loadingPortrait = null; clearForms(); worn.clear();
       unmountSettings();
       dynamic?.detach(); mobile?.motion?.reset(); mobile?.clear(); failed.clear();
       for (const cancel of [...pendingImages]) cancel();
@@ -48537,7 +48783,7 @@
         const { static, dynamic } = displayFor(targetFor()); return { static, dynamic };
       },
       setDisplaySettings, getDisplaySettings: () => displayFor(targetFor()), resetDisplaySettings: () => commitDisplay(targetFor(), null),
-      label: gid => generals.get(Number(gid))?.label,
+      portraitSource, resetPortrait, label: gid => generals.get(Number(gid))?.label,
       voiceSource, choice: gid => choice(gid), status: () => ({ active, staticRecords: staticCount,
         dynamicRecords: dynamicCount, dynamic: dynamic?.status(), avatarOwners: avatarHooks.size }) };
   };
@@ -48556,6 +48802,8 @@
   const tenYearNative = createTenYearNative({ window, storage: localStorage, catalog: getTenYearStaticCatalog(),
     mobile: mobileSkins,
     canSendNative: (...args) => localSkinSelections.canSendNative(...args),
+    getSkin: id => window.__xcLayaFacade?.("GeneralSkinManager")?.GetGeneralSkinBySkinID?.(id),
+    onPortraitChange: () => localOptimization.updateName(true),
     beforeLocalRefresh: gid => localSkinSelections.rememberPortrait(gid),
     installVoiceCatalog: packet => tenYearVoiceLibrary.install(packet),
     dynamicCatalog: getTenYearDynamicCatalog(),
@@ -50610,12 +50858,13 @@
 
   let skinPanelTimer = null;
   window.__xcLocalSkinSwitch = {
-    start: localSkinSwitch.start,
+    updateName: window.__xcLocalSkinSwitch?.updateName,
+    start: localOptimization.start,
     mount: () => waitForCardBackSwitch(0),
     dispose() {
       if (skinPanelTimer !== null) clearTimeout(skinPanelTimer);
       skinPanelTimer = null;
-      localSkinSwitch.dispose();
+      localOptimization.dispose();
     },
   };
   function waitForCardBackSwitch(attempt) {
@@ -50623,15 +50872,15 @@
     skinPanelTimer = null;
     var cardBackSwitch = document.getElementById("cardBackThemeSwitch");
     if (cardBackSwitch && document.body) {
-      localSkinSwitch.start();
+      localOptimization.start();
       insertLocalSkinButton(cardBackSwitch);
       insertDebugButton(cardBackSwitch);
       return;
     }
 
     if (attempt < 240) {
-      skinPanelTimer = setTimeout(function () {
-        waitForCardBackSwitch(attempt + 1);
+      const id = skinPanelTimer = setTimeout(function () {
+        if (skinPanelTimer === id) waitForCardBackSwitch(attempt + 1);
       }, 250);
     }
   }
