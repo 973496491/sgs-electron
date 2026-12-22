@@ -1,51 +1,56 @@
 'use strict'
-const { connectPair, numberId } = require('./game-window-pair')
+const { createWindowChannel, numberId } = require('./game-window-pair')
 // A primary document can outlive several secondary windows.
 let sequence = 0
 
-// A foreground button click arms one direction. A later confirmed change of
-// that player's seat is the only thing that can commit the action.
-function connectRoomReady(options) {
-  let pending = null, linked = null
-  function signature({ slots, matched }) {
-    if (!matched() || slots[0].state.master !== slots[1].state.master) return null
-    return JSON.stringify(slots.map(({ state: s }) => [s.epoch, s.room, s.master, s.seat, s.roster[s.seat]]))
+const connectRoomReady = createWindowChannel('xc:room-ready:v1', () => {
+  // Freeze the eligible recipients at the actual click. Joining mid-request
+  // must not opt a new player into a previous action.
+  const pending = new Map()
+  const following = new Map()
+  function eligible(context, source, target) {
+    return context.matched(source, target) && source.state.master === target.state.master
   }
-  function unlink(pair) {
-    pending = null
-    if (linked) {
-      for (const slot of pair.slots) if (slot) pair.send(slot, 'reset', { sequence: ++sequence })
-      linked = null
+  return {
+    valid: s => typeof s.ready === 'boolean' && numberId(s.master) && s.master !== s.roster[s.seat],
+    command(context, source, type, data) {
+      if (type !== 'manual' || typeof data.ready !== 'boolean' || source.state.ready === data.ready) return
+      following.delete(source)
+      pending.delete(source)
+      const targets = new Set(context.members().filter(target => eligible(context, source, target)))
+      if (!targets.size) return
+      // A newer manual decision supersedes an older one at this table only.
+      for (const target of targets) pending.delete(target)
+      pending.set(source, { targets, ready: data.ready, until: context.now() + 6000 })
+    },
+    changed(context, updated) {
+      for (const [target, source] of following) {
+        if (eligible(context, source, target)) continue
+        following.delete(target)
+        context.send(target, 'reset', { sequence: ++sequence })
+      }
+      for (const [source, intent] of pending) {
+        for (const target of intent.targets) {
+          if (!eligible(context, source, target)) intent.targets.delete(target)
+        }
+        if (!intent.targets.size || context.now() >= intent.until) {
+          pending.delete(source)
+          continue
+        }
+        if (source !== updated || source.state.ready !== intent.ready) continue
+        pending.delete(source)
+        const state = source.state
+        for (const target of intent.targets) {
+          // The destination reconciles an earlier in-flight action with the newest desired state.
+          following.set(target, source)
+          context.send(target, 'follow', {
+            room: state.room, master: state.master, peer: state.roster[state.seat], peerSeat: state.seat,
+            sequence: ++sequence, ready: state.ready, sentAt: context.now()
+          })
+        }
+      }
     }
   }
-  return connectPair(options, 'xc:room-ready:v1', {
-    valid: s => typeof s.ready === 'boolean' && numberId(s.master) && s.master !== s.roster[s.seat],
-    command(pair, side, type, data) {
-      if (type !== 'manual' || typeof data.ready !== 'boolean') return
-      const key = signature(pair)
-      const slot = pair.slots[side]
-      if (!key || slot.state.ready === data.ready) return
-      pending = { key, side, ready: data.ready, until: pair.now() + 6000 }
-    },
-    changed(pair, side) {
-      const key = signature(pair)
-      if (key !== linked) { unlink(pair); linked = key }
-      if (!pending) return
-      if (pending.key !== key || pair.now() >= pending.until) { pending = null; return }
-      if (side !== pending.side) return
-      const source = pair.slots[side].state
-      if (source.ready !== pending.ready) return
-      pending = null
-      const target = pair.slots[1 - side]
-      // A previous follow may still be awaiting confirmation. Let the destination
-      // reconcile the newest desired state against its own live controls.
-      pair.send(target, 'follow', {
-        room: source.room, master: source.master, peer: source.roster[source.seat], peerSeat: source.seat,
-        sequence: ++sequence, ready: source.ready, sentAt: pair.now()
-      })
-    },
-    dispose: unlink
-  })
-}
+})
 
 module.exports = { connectRoomReady }

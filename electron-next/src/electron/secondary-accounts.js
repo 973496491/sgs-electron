@@ -8,6 +8,23 @@ const { isLoginURL } = require('./login-cleanup')
 const file = path.join(__dirname, 'secondary-accounts.html')
 const expected = pathToFileURL(file).href
 
+// A single invoke handler serves all panels. The trusted sender determines the destination.
+const launchers = new Map()
+const panels = new Map()
+const unavailable = () => ({ ok: false, message: '登录页已变化，请重新打开账号选择。' })
+function launchPicker(event) {
+  const launch = launchers.get(event.sender)
+  if (launch) launch()
+}
+function closePicker(event, failed) {
+  const panel = panels.get(event.sender)
+  if (panel) panel.dismiss(event, failed)
+}
+function fillPicker(event, record) {
+  const panel = panels.get(event.sender)
+  return panel ? panel.fill(event, record) : unavailable()
+}
+
 function createSecondaryAccounts({ win, profile, installer, active, notice }) {
   const page = win.webContents
   let current = null
@@ -24,6 +41,7 @@ function createSecondaryAccounts({ win, profile, installer, active, notice }) {
     const entry = current
     current = null
     if (!entry || !entry.view) return
+    panels.delete(entry.panel)
     const view = entry.view
     if (!win.isDestroyed()) win.removeBrowserView(view)
     if (!view.isDestroyed()) view.destroy()
@@ -48,7 +66,8 @@ function createSecondaryAccounts({ win, profile, installer, active, notice }) {
         session: session.defaultSession, sandbox: true, nodeIntegration: false, enableRemoteModule: false,
         contextIsolation: false, webviewTag: false, preload: path.join(__dirname, 'secondary-accounts-preload.js')
       } })
-      const panel = view.webContents
+      const panel = entry.panel = view.webContents
+      panels.set(panel, { dismiss, fill })
       panel.on('will-navigate', event => event.preventDefault())
       panel.on('new-window', event => event.preventDefault())
       panel.once('preload-error', () => fail(entry))
@@ -64,7 +83,7 @@ function createSecondaryAccounts({ win, profile, installer, active, notice }) {
       panel.focus()
     } catch (_) { fail(entry) }
   }
-  function launcher(event) { if (event.sender === page && atLogin()) void open() }
+  function launcher() { if (atLogin()) void open() }
   function dismiss(event, failed) {
     if (!owned(event)) return
     if (failed) fail(current)
@@ -73,7 +92,7 @@ function createSecondaryAccounts({ win, profile, installer, active, notice }) {
   async function fill(event, record) {
     if (!owned(event) || !atLogin() || current.busy || !record ||
         typeof record.account !== 'string' || typeof record.password !== 'string') {
-      return { ok: false, message: '登录页已变化，请重新打开账号选择。' }
+      return unavailable()
     }
     const entry = current
     entry.busy = true
@@ -86,19 +105,25 @@ function createSecondaryAccounts({ win, profile, installer, active, notice }) {
     } finally { entry.busy = false }
   }
   function checkLocation() { if (!atLogin()) close() }
+  if (!launchers.size) {
+    ipcMain.handle('xc:secondary:picker-fill', fillPicker)
+    ipcMain.on('xc:secondary:picker-open', launchPicker)
+    ipcMain.on('xc:secondary:picker-close', closePicker)
+  }
+  launchers.set(page, launcher)
   win.on('resize', resize)
   page.on('did-navigate-in-page', checkLocation)
-  ipcMain.on('xc:secondary:picker-open', launcher)
-  ipcMain.on('xc:secondary:picker-close', dismiss)
-  ipcMain.handle('xc:secondary:picker-fill', fill)
   return {
     open, close,
     dispose() {
+      if (!launchers.delete(page)) return
       win.removeListener('resize', resize)
       page.removeListener('did-navigate-in-page', checkLocation)
-      ipcMain.removeListener('xc:secondary:picker-open', launcher)
-      ipcMain.removeListener('xc:secondary:picker-close', dismiss)
-      ipcMain.removeHandler('xc:secondary:picker-fill')
+      if (!launchers.size) {
+        ipcMain.removeListener('xc:secondary:picker-open', launchPicker)
+        ipcMain.removeListener('xc:secondary:picker-close', closePicker)
+        ipcMain.removeHandler('xc:secondary:picker-fill')
+      }
       close()
     }
   }

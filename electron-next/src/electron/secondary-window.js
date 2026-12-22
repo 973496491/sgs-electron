@@ -1,4 +1,4 @@
-// Installed next to release-install.js. One native OL window per app, owned by the original local shell.
+// The original shell owns its OL windows. A number identifies a persistent profile, not a login.
 'use strict'
 const fs = require('fs')
 const path = require('path')
@@ -8,14 +8,14 @@ const { getInstallCoordinator } = require('./release-install')
 const { createCookieCleaner, isLoginURL, LOGIN_KEYS, SETTING } = require('./login-cleanup')
 // An already-running host may still have the previous login module in its require cache.
 const clearCookies = typeof createCookieCleaner === 'function' && createCookieCleaner()
-const partition = 'persist:xc-ol-secondary-1'
 const loginURL = 'https://web.sanguosha.com/login/air/client/h5/index'
 const title = '三国杀 OL · 官服副窗'
 const directory = app.getPath('userData')
 const installer = getInstallCoordinator({ targetDirectory: directory })
 const bindings = new WeakMap()
-let secondary = null
-let pendingCleanup = Promise.resolve()
+const pages = new Map()
+const owners = new WeakMap()
+const pendingCleanup = new Map()
 
 function live(win) { return !!win && !win.isDestroyed() }
 function isShell(win) {
@@ -50,7 +50,7 @@ function waitForLauncher() {
     button = document.createElement('button')
     button.id = 'xcOpenSecondary'
     button.textContent = '＋ 多开'
-    button.title = '打开或切回官服副窗，登录状态独立'
+    button.title = '每次点击新开一个官服副窗，登录状态独立'
     button.style.cssText = 'position:absolute;top:3px;left:108px;z-index:10;height:24px;padding:0 11px;' +
       'font:13px "Microsoft YaHei",sans-serif;cursor:pointer;-webkit-app-region:no-drag;' +
       'color:#ffe5ae;background:#402f20;border:1px solid #ac8955;border-radius:4px'
@@ -92,8 +92,7 @@ function attach(windowId) {
         try {
           await installer.whenIdle()
           if (bindings.get(host) !== binding || !isShell(owner)) break
-          if (live(secondary)) focus(secondary)
-          else if (!clearCookies) notice(owner, '多开模块已更新，请完整退出微端后重开。')
+          if (!clearCookies) notice(owner, '多开模块已更新，请完整退出微端后重开。')
           else openWindow(owner)
         } catch (_) {
           notice(owner, '副窗启动失败，请检查小抄更新是否完整并重启微端。主窗口可继续使用。')
@@ -106,34 +105,72 @@ function attach(windowId) {
   return true
 }
 
+// sendSync needs exactly one reply, including when the sender is no longer registered.
+function loginPolicy(event) {
+  const entry = pages.get(event.sender)
+  event.returnValue = entry && live(entry.win) ? entry.loginKeys() : null
+}
+function loginFailed(event) {
+  const entry = pages.get(event.sender)
+  if (entry) notice(entry.win, entry.cleanupError)
+}
+
+function watchOwner(owner) {
+  const children = new Set()
+  function destroyAll() {
+    for (const child of Array.from(children)) if (live(child)) child.destroy()
+  }
+  function closeWithOwner(event) {
+    if (!confirm(owner, '关闭主窗口也会退出全部 ' + children.size + ' 个官服副窗。确定全部关闭？', '全部关闭')) {
+      event.preventDefault()
+    } else destroyAll()
+  }
+  owner.on('close', closeWithOwner)
+  owner.once('closed', destroyAll)
+  const group = {
+    children,
+    remove(win) {
+      children.delete(win)
+      if (children.size) return
+      owner.removeListener('close', closeWithOwner)
+      owner.removeListener('closed', destroyAll)
+      owners.delete(owner)
+    }
+  }
+  owners.set(owner, group)
+  return group
+}
+
 function openWindow(owner) {
   const preload = path.join(__dirname, 'secondary-preload.js')
   fs.accessSync(preload, fs.constants.R_OK)
+  const occupied = new Set(Array.from(pages.values(), entry => entry.number))
+  let number = 1
+  while (occupied.has(number)) number++
+  const partition = 'persist:xc-ol-secondary-' + number
   const profile = session.fromPartition(partition)
-  if (!profile || profile === session.defaultSession) throw Error('Missing secondary profile')
+  if (!profile || profile === session.defaultSession || Array.from(pages.values()).some(entry => entry.profile === profile)) {
+    throw Error('Missing or occupied secondary profile')
+  }
   const [width, height] = owner.getSize()
   const win = new BrowserWindow({
-    title, width, height, minWidth: 800, minHeight: 540, show: false, backgroundColor: '#221b14',
+    title: title + ' ' + number, width, height, minWidth: 800, minHeight: 540, show: false, backgroundColor: '#221b14',
     webPreferences: { partition, preload, contextIsolation: true, sandbox: true, nodeIntegration: false,
       enableRemoteModule: false, webviewTag: false, backgroundThrottling: false }
   })
   const page = win.webContents
   if (page.session !== profile) { win.destroy(); throw Error('Unexpected secondary profile') }
-  secondary = win
-  let switching = false, manual = false, generation = 0, closing = false
+  let switching = false, manual = false, generation = 0
   let accounts, disconnectWuxie, disconnectReady
-  const active = () => live(win) && secondary === win
+  const active = () => live(win) && pages.has(page)
   const autoClean = () => !!(global.config && typeof global.config.get === 'function' && global.config.get(SETTING) === true)
   const cleanupError = '副窗登录状态清理失败，已停止登录。请从「副窗操作」重试切换账号。'
 
-  function loginPolicy(event) {
-    if (event.sender !== page || !active()) { event.returnValue = null; return }
-    event.returnValue = manual ? LOGIN_KEYS.concat('SGS_LASTLOGIN_ACCOUNT', 'SGS_LASTLOGIN_ACCOUNT1')
+  function loginKeys() {
+    const keys = manual ? LOGIN_KEYS.concat('SGS_LASTLOGIN_ACCOUNT', 'SGS_LASTLOGIN_ACCOUNT1')
       : autoClean() ? LOGIN_KEYS : []
     manual = false
-  }
-  function loginFailed(event) {
-    if (event.sender === page && active()) notice(win, cleanupError)
+    return keys
   }
   async function navigate(url, force) {
     if (switching || !active()) return
@@ -142,12 +179,14 @@ function openWindow(owner) {
     try {
       if (page.getURL() && page.getURL() !== 'about:blank') await page.loadURL('about:blank')
       // A close followed by an immediate reopen must not race the previous profile's cookie write.
-      await pendingCleanup
+      await pendingCleanup.get(number)
       if (!active()) return
       if (force || autoClean()) {
         const job = force ? profile.clearStorageData({ storages: ['cookies'] }) : clearCookies(profile)
-        pendingCleanup = job.catch(() => {})
-        await job
+        const done = job.catch(() => {})
+        pendingCleanup.set(number, done)
+        try { await job }
+        finally { if (pendingCleanup.get(number) === done) pendingCleanup.delete(number) }
       }
       if (!active()) return
       manual = force
@@ -189,33 +228,27 @@ function openWindow(owner) {
     }
   }
 
-  function closeWithOwner(event) {
-    if (!active() || closing) return
-    if (!confirm(owner, '关闭主窗口也会退出官服副窗。确定关闭两个窗口？', '全部关闭')) {
-      event.preventDefault()
-      return
-    }
-    closing = true
-    win.destroy()
+  const group = owners.get(owner) || watchOwner(owner)
+  group.children.add(win)
+  if (!pages.size) {
+    ipcMain.on('xc:secondary:login', loginPolicy)
+    ipcMain.on('xc:secondary:failed', loginFailed)
   }
-  function ownerClosed() { if (active()) win.destroy() }
+  pages.set(page, { number, win, profile, loginKeys, cleanupError })
   win.once('closed', () => {
+    pages.delete(page)
+    group.remove(win)
+    if (!pages.size) {
+      ipcMain.removeListener('xc:secondary:login', loginPolicy)
+      ipcMain.removeListener('xc:secondary:failed', loginFailed)
+    }
     if (disconnectReady) disconnectReady()
     if (disconnectWuxie) disconnectWuxie()
     if (accounts) accounts.dispose()
-    if (secondary === win) secondary = null
-    owner.removeListener('close', closeWithOwner)
-    owner.removeListener('closed', ownerClosed)
-    ipcMain.removeListener('xc:secondary:login', loginPolicy)
-    ipcMain.removeListener('xc:secondary:failed', loginFailed)
   })
   try {
-    owner.on('close', closeWithOwner)
-    owner.once('closed', ownerClosed)
-    ipcMain.on('xc:secondary:login', loginPolicy)
-    ipcMain.on('xc:secondary:failed', loginFailed)
     win.on('close', event => {
-      if (!closing && !confirm(win, '关闭官服副窗？主窗口将继续运行。', '关闭副窗')) event.preventDefault()
+      if (!confirm(win, '关闭官服副窗 ' + number + '？其他窗口将继续运行。', '关闭副窗')) event.preventDefault()
     })
     win.on('page-title-updated', event => event.preventDefault())
     page.on('will-navigate', guard)

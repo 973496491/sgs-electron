@@ -91,7 +91,8 @@ function probe() {
   runtime('release-update').createUpdateChecker = () => ({ check() { checks++ } })
   const source = fs.readFileSync(path.join(user, '三国杀打小抄.js'), 'utf8')
   ipcMain.handle('read-local-script', () => ({ success: true, data: source }))
-  let confirm = true, menu, child
+  const menus = new WeakMap()
+  let confirm = true, child
   dialog.showMessageBoxSync = () => confirm ? 0 : 1
   dialog.showMessageBox = async (_, options) => { results.alerts.push(options.message); return { response: 1 } }
   const fixture = '<!doctype html><meta charset="utf-8"><body>OL fixture<input id="SGS_login-account">' +
@@ -138,14 +139,14 @@ function probe() {
     const secondary = () => BrowserWindow.getAllWindows().find(win => win !== main)
     const run = code => child.webContents.executeJavaScript(code)
     const command = name => {
-      const item = menu.items[0].submenu.items.find(entry => entry.label === name)
+      const item = menus.get(child).items[0].submenu.items.find(entry => entry.label === name)
       assert(item)
       item.click(undefined, child)
     }
     const proto = BrowserWindow.prototype
     proto.show = function () {}
     const oldMenu = proto.setMenu
-    proto.setMenu = function (arg) { if (arg) menu = arg; return oldMenu.call(this, arg) }
+    proto.setMenu = function (arg) { if (arg) menus.set(this, arg); return oldMenu.call(this, arg) }
     await main.loadFile(path.join(__dirname, 'index_wd.html'))
     await until('primary launcher', ready)
     const primary = webContents.getAllWebContents().find(w => w.hostWebContents === main.webContents)
@@ -254,11 +255,20 @@ function probe() {
     await dismissPicker()
     pass('local picker edits visible to original shell')
     await until('launcher rearmed', ready)
+    const otherProfile = session.fromPartition('persist:xc-ol-secondary-2')
+    await intercept(otherProfile)
     await open()
-    await until('refocus', ready)
-    assert.equal(secondary(), child)
-    assert.equal(BrowserWindow.getAllWindows().length, 2)
-    pass('repeat click focuses one secondary')
+    const other = await until('third window', () => BrowserWindow.getAllWindows().find(win => win !== main && win !== child))
+    await until('third window injection', () => other.webContents.executeJavaScript('!!window.__xcSecondaryLoaded'))
+    assert.equal(other.webContents.session, otherProfile)
+    assert.equal(child.webContents.session, profile)
+    assert.equal(BrowserWindow.getAllWindows().length, 3)
+    assert.equal(ipcMain.listenerCount('xc:secondary:login'), 1)
+    assert.equal(ipcMain.listenerCount('xc:room-ready:v1'), 1)
+    other.close()
+    await until('third window closed', () => other.isDestroyed())
+    assert(ipcMain._invokeHandlers.has('xc:secondary:picker-fill'))
+    pass('repeat click creates a separate profile and closing it preserves the first secondary')
     const idb = value => '(' + (function (value) {
       return new Promise((resolve, reject) => {
         const request = indexedDB.open('xc-test', 1)

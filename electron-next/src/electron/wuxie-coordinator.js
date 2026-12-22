@@ -1,39 +1,62 @@
 'use strict'
-const { connectPair, token } = require('./game-window-pair')
+const { createWindowChannel, token } = require('./game-window-pair')
+let sequence = 0
 
-function connectWuxie(options) {
-  let sequence = 0, pair = null
-  function link({ slots, send }, revision) {
-    for (const slot of slots) if (slot) send(slot, 'link', { prompt: slot.state.prompt, revision })
-  }
-  function refresh(context) {
-    const { slots, matched } = context
-    const a = slots[0] && slots[0].state, b = slots[1] && slots[1].state
-    if (!matched() || (a.game && b.game && a.game !== b.game)) {
-      if (pair) link(context, 0)
-      pair = null
-      return
+const connectWuxie = createWindowChannel('xc:wuxie:v1', () => {
+  const links = new Map()
+  const sent = new WeakMap()
+  function refresh(context, updated) {
+    const members = context.members()
+    const peers = new Map()
+    for (const source of members) {
+      const game = source.state.game
+      const others = members.filter(target => context.matched(source, target) &&
+        (!game || !target.state.game || game === target.state.game))
+      // A page without a game ID cannot bridge conflicting battles at one table.
+      if (!game && new Set(others.map(slot => slot.state.game).filter(Boolean)).size > 1) continue
+      peers.set(source, others)
     }
-    const signature = JSON.stringify(slots.map(({ state }) =>
-      [state.epoch, state.room, state.game, state.seat, state.roster[state.seat], state.prompt]))
-    if (!pair || signature !== pair.signature) pair = { signature, revision: ++sequence }
-    link(context, pair.revision)
+    for (const source of links.keys()) {
+      if (!peers.has(source)) {
+        links.delete(source)
+        context.send(source, 'link', { prompt: source.state.prompt, revision: 0 })
+      }
+    }
+    for (const [source, others] of peers) {
+      const targets = others.filter(slot => peers.has(slot))
+      const old = links.get(source)
+      if (!targets.length) {
+        if (old) context.send(source, 'link', { prompt: source.state.prompt, revision: 0 })
+        links.delete(source)
+        continue
+      }
+      targets.push(source)
+      const signature = JSON.stringify(targets.map(({ id, state }) => [id, state.game, state.prompt]))
+      const changed = !old || old.signature !== signature
+      const link = changed ? { targets, signature, revision: ++sequence } : old
+      if (changed) links.set(source, link)
+      if (changed || source === updated) {
+        context.send(source, 'link', { prompt: source.state.prompt, revision: link.revision })
+      }
+    }
   }
-  return connectPair(options, 'xc:wuxie:v1', {
+  return {
     valid: s => (s.game === '' || token(s.game)) && Number.isSafeInteger(s.prompt) && s.prompt >= 0,
     changed: refresh,
-    command(context, side, type, data) {
-      const state = context.slots[side].state
-      if (type !== 'pass' || !pair || !state.prompt || state.prompt !== data.prompt) return
-      refresh(context)
-      if (!pair || data.revision !== pair.revision || pair.sent) return
-      pair.sent = true
-      for (const target of context.slots) {
-        if (target.state.prompt) context.send(target, 'pass', { prompt: target.state.prompt, revision: pair.revision })
+    command(context, source, type, data) {
+      const state = source.state
+      if (type !== 'pass' || !state.prompt || state.prompt !== data.prompt || sent.get(source) === state.prompt) return
+      refresh(context, null)
+      const link = links.get(source)
+      if (!link || data.revision !== link.revision) return
+      for (const target of link.targets) {
+        const local = links.get(target), prompt = target.state.prompt
+        if (!local || !prompt || sent.get(target) === prompt) continue
+        sent.set(target, prompt)
+        context.send(target, 'pass', { prompt, revision: local.revision })
       }
-    },
-    dispose(context) { link(context, 0); pair = null }
-  })
-}
+    }
+  }
+})
 
 module.exports = { connectWuxie }
