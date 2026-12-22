@@ -7,7 +7,7 @@
 | 当前任务 | 资料入口与处理方式 |
 |---|---|
 | 小抄新增功能、修复、UI/配置与模块拆分 | 先读下方“小抄架构与 AI 开发约束”，再检索架构表中对应功能的真实入口、状态和生命周期；按任务范围增量修改。 |
-| 油猴脚本打包、Tampermonkey 单文件导出 | 先读架构表“油猴单文件交付”，通过 `daxiaochao-doc-rainbow` 的同名流程校验当前装配并导出完整 `.user.js`；沿用工程既有版本，备份旧交付并验证内容一致。该浏览器快照不走 Electron `pack.cmd` 或 Roaming 安装。 |
+| 油猴脚本打包、Tampermonkey 单文件导出 | 先读架构表“油猴单文件交付”，按 `daxiaochao-doc-rainbow` 校验装配。以当前工程版本为准，从 `electron-next/version.json` 读取版本号，导出到根目录 `三国杀打小抄-油猴-v{版本号}.user.js`。同版本直接覆盖，不备份旧油猴脚本。核对文件名版号与 `@version`、`XIAOCHAO_VERSION` 一致，文件内容与工程主脚本逐字节一致。该浏览器快照不走 Electron `pack.cmd` 或 Roaming 安装。 |
 | 发布文件新增、删除、改名、移动或打包安装 | 遵守“发布映射与文件增删”；同步唯一发布映射，覆盖 Roaming 中相关加载文件，不能只修改源码或脚本内文件列表。 |
 | 已有小抄功能、混淆代码 | 先检索 [代码架构表](doc/代码架构表.md) 和 [彩虹表](doc/彩虹表.js) 的 `manualLookupNotes`，再查具体 decoder 的 `all/used` 和源码。 |
 | 牌上标记、牌面标记、卡牌标记、族荀攸百出 | 先读 [牌面标记链路](doc/牌面标记链路.md) 和 `manualLookupNotes.cardFaceMarks`。区别 `Card.TagArr1` 技能标签与 `ui.tempCardTag` 临时标签，沿已有 `AddShunJiCardTags` 核对刷新后补回，保留原生及小抄已有挂钩。 |

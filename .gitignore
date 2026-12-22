@@ -4,6 +4,7 @@ __pycache__/
 
 # Local Tampermonkey delivery snapshot.
 /三国杀打小抄-油猴.user.js
+/三国杀打小抄-油猴-v*.user.js
 
 # Local investigation downloads, browser profiles, deployment backups and reports.
 /tmp/

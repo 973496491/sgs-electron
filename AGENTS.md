@@ -16,6 +16,7 @@ This workspace contains a patched Electron wrapper and the `daxiaochao.user.js` 
 - 牌面标记任务先读 [doc/牌面标记链路.md](doc/牌面标记链路.md)、架构表同名章节和 `manualLookupNotes.cardFaceMarks`。已核实百出 `3338/BaiChu` 的 `SkillCardRemark -> Card.TagArr1 -> UpdateTag` 链；区别牌模型 `Card.AddCardTag` 与 UI 临时标签 `ui.AddCardTag/DelCardTag`。原生重算会清空 `TagArr1`，持续标记参考 `AddShunJiCardTags` 刷新后补回，保留现有顺机/弹雀/炁挂钩；槽位容量、协议解析和对象复用限制以专项文档为准。
 - 日志输出规则：不要使用 `console.log`、`debug` 或其他仅输出到开发者控制台的调试输出；userscript 调试日志统一通过 `appendLocalSkinDebugLine()` 写入调试窗口。只有用户明确要求开发者控制台日志时才允许例外。
 - 打包规则：不要编译或重新生成 `asar` 文件；只修改源码和必要文档，除非用户明确要求编译 `asar`。
+- 生成油猴脚本时，以当前工程版本为准，导出到仓库根目录 `三国杀打小抄-油猴-v{版本号}.user.js`。版本号取自 `electron-next/version.json`，仅文件名追加版号，保留脚本 `@name`。同版本直接覆盖，不备份旧油猴脚本。此规则仅适用于浏览器单文件导出。
 - 版本规则：未经用户明确要求，不得修改脚本版本号；修复、新增功能、测试、同步或打包任务本身都不授权自动升版。保留工程/脚本/实际游戏环境的既有版本，不擅自递增或回退；具体标记与工具边界见 [rules.md](rules.md) 的“脚本版本由用户决定”。
 - 同名皮肤归组：本地/十周年选肤按全表完整名、官方本体名及已有明确关系建立同名家族，所有同名武将版本均纳入候选；相同完整版本名跨端合页，不靠手写前缀、ID/模式白名单或旧资源表样本逐个补角色。资源按选择验证，重复同素材合一项，缺名/无对应名/无静态或图片失败必须可审计；详 [rules.md](rules.md) 的“同名武将全表纳入”。
 - 排查规则：不要默认怀疑代码新旧或要求用户反复确认文件版本；应优先检查并修复实际运行链路、调用条件和日志出口。
