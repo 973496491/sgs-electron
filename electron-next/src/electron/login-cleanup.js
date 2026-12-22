@@ -16,12 +16,9 @@ function isLoginCookie(cookie) {
     (cookie.name === 'CASTGC' || cookie.name === 'CAS_AUTO_LOGIN')
 }
 
-function registerLoginCleanup({ app, ipcMain, config, webContents, resolveSession }) {
-  const cookieJobs = new WeakMap(), navigationJobs = new WeakMap(), attached = new WeakSet()
-  const enabled = () => config.get(SETTING) === true
-  const policy = () => ({ enabled: enabled(), keys: LOGIN_KEYS.slice() })
-
-  async function clearCookies(session) {
+function createCookieCleaner() {
+  const cookieJobs = new WeakMap()
+  return async function clearCookies(session) {
     if (cookieJobs.has(session)) return cookieJobs.get(session)
     const job = (async () => {
       const cookies = (await session.cookies.get({})).filter(isLoginCookie)
@@ -35,6 +32,13 @@ function registerLoginCleanup({ app, ipcMain, config, webContents, resolveSessio
     cookieJobs.set(session, job)
     try { await job } finally { if (cookieJobs.get(session) === job) cookieJobs.delete(session) }
   }
+}
+
+function registerLoginCleanup({ app, ipcMain, config, webContents, resolveSession }) {
+  const navigationJobs = new WeakMap(), attached = new WeakSet()
+  const clearCookies = createCookieCleaner()
+  const enabled = () => config.get(SETTING) === true
+  const policy = () => ({ enabled: enabled(), keys: LOGIN_KEYS.slice() })
 
   async function prepare(session, url) {
     if (enabled() && isLoginURL(url)) await clearCookies(session)
@@ -99,4 +103,4 @@ function registerLoginCleanup({ app, ipcMain, config, webContents, resolveSessio
   return { prepare, clearCookies, guard }
 }
 
-module.exports = { registerLoginCleanup, isLoginURL, isLoginCookie, LOGIN_KEYS, SETTING }
+module.exports = { registerLoginCleanup, createCookieCleaner, isLoginURL, isLoginCookie, LOGIN_KEYS, SETTING }

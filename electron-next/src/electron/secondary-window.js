@@ -1,0 +1,259 @@
+// Installed next to release-install.js. One native OL window per app, owned by the original local shell.
+'use strict'
+const fs = require('fs')
+const path = require('path')
+const { fileURLToPath } = require('url')
+const { app, BrowserWindow, Menu, dialog, ipcMain, session } = require('electron')
+const { getInstallCoordinator } = require('./release-install')
+const { createCookieCleaner, isLoginURL, LOGIN_KEYS, SETTING } = require('./login-cleanup')
+// An already-running host may still have the previous login module in its require cache.
+const clearCookies = typeof createCookieCleaner === 'function' && createCookieCleaner()
+const partition = 'persist:xc-ol-secondary-1'
+const loginURL = 'https://web.sanguosha.com/login/air/client/h5/index'
+const title = '三国杀 OL · 官服副窗'
+const directory = app.getPath('userData')
+const installer = getInstallCoordinator({ targetDirectory: directory })
+const bindings = new WeakMap()
+let secondary = null
+let pendingCleanup = Promise.resolve()
+
+function live(win) { return !!win && !win.isDestroyed() }
+function isShell(win) {
+  if (!live(win)) return false
+  try {
+    const url = new URL(win.webContents.getURL())
+    return url.protocol === 'file:' &&
+      path.relative(app.getAppPath(), fileURLToPath(url)) === 'index_wd.html'
+  } catch (_) { return false }
+}
+function focus(win) {
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+}
+function notice(win, message) {
+  if (live(win)) void dialog.showMessageBox(win, { type: 'warning', title, message, buttons: ['知道了'] })
+}
+function confirm(win, message, action) {
+  return dialog.showMessageBoxSync(win, {
+    title, message, type: 'question', buttons: [action, '取消'], defaultId: 1, cancelId: 1
+  }) === 0
+}
+
+// Runs only in index_wd.html. A single pending click stays with the shell across game navigations.
+// This works with a sandboxed frame preload without exposing a new page-to-main command.
+function waitForLauncher() {
+  const top = document.getElementById('topDiv')
+  if (!top || !document.getElementById('wb')) return false
+  let button = document.getElementById('xcOpenSecondary')
+  if (!button) {
+    button = document.createElement('button')
+    button.id = 'xcOpenSecondary'
+    button.textContent = '＋ 多开'
+    button.title = '打开或切回官服副窗，登录状态独立'
+    button.style.cssText = 'position:absolute;top:3px;left:108px;z-index:10;height:24px;padding:0 11px;' +
+      'font:13px "Microsoft YaHei",sans-serif;cursor:pointer;-webkit-app-region:no-drag;' +
+      'color:#ffe5ae;background:#402f20;border:1px solid #ac8955;border-radius:4px'
+    button.onmouseenter = () => { button.style.background = '#72502a' }
+    button.onmouseleave = () => { button.style.background = '#402f20' }
+    top.appendChild(button)
+  }
+  button.disabled = false
+  return new Promise(resolve => {
+    button.onclick = () => {
+      button.onclick = null
+      button.disabled = true
+      resolve(true)
+    }
+  })
+}
+
+function attach(windowId) {
+  if (!Number.isInteger(windowId)) return false
+  const owner = BrowserWindow.fromId(windowId)
+  if (!isShell(owner)) return false
+  const host = owner.webContents
+  if (bindings.has(host)) return true
+  const binding = {}
+  bindings.set(host, binding)
+  const reset = () => {
+    host.removeListener('did-start-navigation', navigating)
+    host.removeListener('destroyed', reset)
+    if (bindings.get(host) === binding) bindings.delete(host)
+  }
+  function navigating(_, url, inPlace, main) { if (main && !inPlace) reset() }
+  host.on('did-start-navigation', navigating)
+  host.once('destroyed', reset)
+  async function listen() {
+    try {
+      while (bindings.get(host) === binding && isShell(owner)) {
+        if (!await host.executeJavaScript('(' + waitForLauncher.toString() + ')()')) break
+        if (bindings.get(host) !== binding || !isShell(owner)) break
+        try {
+          await installer.whenIdle()
+          if (bindings.get(host) !== binding || !isShell(owner)) break
+          if (live(secondary)) focus(secondary)
+          else if (!clearCookies) notice(owner, '多开模块已更新，请完整退出微端后重开。')
+          else openWindow(owner)
+        } catch (_) {
+          notice(owner, '副窗启动失败，请检查小抄更新是否完整并重启微端。主窗口可继续使用。')
+        }
+      }
+    } catch (_) { /* shell navigated or was closed */ }
+    finally { reset() }
+  }
+  void listen()
+  return true
+}
+
+function openWindow(owner) {
+  const preload = path.join(__dirname, 'secondary-preload.js')
+  fs.accessSync(preload, fs.constants.R_OK)
+  const profile = session.fromPartition(partition)
+  if (!profile || profile === session.defaultSession) throw Error('Missing secondary profile')
+  const [width, height] = owner.getSize()
+  const win = new BrowserWindow({
+    title, width, height, minWidth: 800, minHeight: 540, show: false, backgroundColor: '#221b14',
+    webPreferences: { partition, preload, contextIsolation: true, sandbox: true, nodeIntegration: false,
+      enableRemoteModule: false, webviewTag: false, backgroundThrottling: false }
+  })
+  const page = win.webContents
+  if (page.session !== profile) { win.destroy(); throw Error('Unexpected secondary profile') }
+  secondary = win
+  let switching = false, manual = false, generation = 0, closing = false
+  let accounts
+  const active = () => live(win) && secondary === win
+  const autoClean = () => !!(global.config && typeof global.config.get === 'function' && global.config.get(SETTING) === true)
+  const cleanupError = '副窗登录状态清理失败，已停止登录。请从「副窗操作」重试切换账号。'
+
+  function loginPolicy(event) {
+    if (event.sender !== page || !active()) { event.returnValue = null; return }
+    event.returnValue = manual ? LOGIN_KEYS.concat('SGS_LASTLOGIN_ACCOUNT', 'SGS_LASTLOGIN_ACCOUNT1')
+      : autoClean() ? LOGIN_KEYS : []
+    manual = false
+  }
+  function loginFailed(event) {
+    if (event.sender === page && active()) notice(win, cleanupError)
+  }
+  async function navigate(url, force) {
+    if (switching || !active()) return
+    switching = true
+    let prepared = false
+    try {
+      if (page.getURL() && page.getURL() !== 'about:blank') await page.loadURL('about:blank')
+      // A close followed by an immediate reopen must not race the previous profile's cookie write.
+      await pendingCleanup
+      if (!active()) return
+      if (force || autoClean()) {
+        const job = force ? profile.clearStorageData({ storages: ['cookies'] }) : clearCookies(profile)
+        pendingCleanup = job.catch(() => {})
+        await job
+      }
+      if (!active()) return
+      manual = force
+      prepared = true
+      await page.loadURL(url)
+    } catch (error) {
+      if (active() && error.code !== 'ERR_ABORTED') {
+        notice(win, prepared ? '官服登录页加载失败，请检查网络后重试。' : cleanupError)
+      }
+    } finally { switching = false }
+  }
+  function guard(event, url) {
+    if (!switching && isLoginURL(url) && autoClean()) {
+      event.preventDefault()
+      const round = generation
+      setImmediate(() => { if (round === generation) void navigate(url, false) })
+    }
+  }
+
+  async function inject() {
+    const round = generation
+    const url = page.getURL()
+    if (!isLoginURL(url) && !/^https:\/\/web\.sanguosha\.com\/220\/h5_2\//.test(url)) return
+    try {
+      await installer.whenIdle()
+      if (!active() || round !== generation) return
+      const source = await fs.promises.readFile(path.join(directory, '三国杀打小抄.js'), 'utf8')
+      if (!active() || round !== generation) return
+      if (!source.trim()) throw Error('Missing script')
+      // The renderer rechecks the target in case a redirect raced the IPC request.
+      const loaded = await page.executeJavaScript('(() => { if (location.origin+location.pathname !== ' +
+        JSON.stringify(new URL(url).origin + new URL(url).pathname) +
+        ' || window.__xcSecondaryLoaded) return; window.WDVerSion="1.0.0";' +
+        'const s=document.createElement("script");s.textContent=' + JSON.stringify(source) +
+        ';document.body.appendChild(s); return window.__xcSecondaryLoaded=!!window.XC; })()')
+      if (loaded === false) throw Error('Script did not start')
+    } catch (_) {
+      if (active() && generation === round) notice(win, '副窗加载小抄失败，请检查更新后重新打开副窗。')
+    }
+  }
+
+  function closeWithOwner(event) {
+    if (!active() || closing) return
+    if (!confirm(owner, '关闭主窗口也会退出官服副窗。确定关闭两个窗口？', '全部关闭')) {
+      event.preventDefault()
+      return
+    }
+    closing = true
+    win.destroy()
+  }
+  function ownerClosed() { if (active()) win.destroy() }
+  win.once('closed', () => {
+    if (accounts) accounts.dispose()
+    if (secondary === win) secondary = null
+    owner.removeListener('close', closeWithOwner)
+    owner.removeListener('closed', ownerClosed)
+    ipcMain.removeListener('xc:secondary:login', loginPolicy)
+    ipcMain.removeListener('xc:secondary:failed', loginFailed)
+  })
+  try {
+    owner.on('close', closeWithOwner)
+    owner.once('closed', ownerClosed)
+    ipcMain.on('xc:secondary:login', loginPolicy)
+    ipcMain.on('xc:secondary:failed', loginFailed)
+    win.on('close', event => {
+      if (!closing && !confirm(win, '关闭官服副窗？主窗口将继续运行。', '关闭副窗')) event.preventDefault()
+    })
+    win.on('page-title-updated', event => event.preventDefault())
+    page.on('will-navigate', guard)
+    page.on('will-redirect', guard)
+    page.on('did-start-navigation', (_, url, inPlace, main) => {
+      if (main && !inPlace) {
+        generation++
+        if (accounts) accounts.close()
+      }
+    })
+    page.on('dom-ready', inject)
+    page.on('preload-error', () => {
+      if (active()) { win.destroy(); notice(owner, '副窗预加载失败，请重新安装完整更新包。') }
+    })
+    page.on('new-window', event => event.preventDefault())
+    accounts = require('./secondary-accounts').createSecondaryAccounts({
+      win, profile, installer, active, notice: message => notice(win, message)
+    })
+    win.setMenu(Menu.buildFromTemplate([{ label: '副窗操作', submenu: [
+      { label: '账号选择', click: accounts.open },
+      { label: '切换账号…', click() {
+        if (!switching && confirm(win, '仅退出副窗账号并返回官服登录页？', '切换账号')) void navigate(loginURL, true)
+      } },
+      { label: '重新加载…', click() {
+        if (switching || !confirm(win, '重新加载副窗可能中断对局。确定继续？', '重新加载')) return
+        const url = page.getURL()
+        if (isLoginURL(url) || !url || url === 'about:blank') void navigate(loginURL, manual)
+        else page.reload()
+      } },
+      { label: '副窗静音', type: 'checkbox', click: item => page.setAudioMuted(item.checked) },
+      { label: '返回主窗口', click: () => { if (live(owner)) focus(owner) } },
+      { type: 'separator' },
+      { label: '关闭副窗', click: () => win.close() }
+    ] }]))
+    require('./card-theme-assets').bootstrapCardThemeAssets()
+    require('./card-effect-assets').bootstrapCardEffectAssets()
+    require('./card-face-theme-assets').bootstrapCardFaceThemeAssets()
+    win.show()
+    void navigate(loginURL, false)
+  } catch (error) { win.destroy(); throw error }
+}
+
+module.exports = { attach }

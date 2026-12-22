@@ -48,6 +48,19 @@
   Promise.resolve().then(bootstrapLocalReleaseUpdates);
 
   const n$1 = c;
+  // The legacy shell owns the launcher. Browser users and secondary pages have no remote bridge.
+  Promise.resolve().then(function bootstrapSecondaryWindow() {
+    const remote = window.electron && window.electron.remote;
+    if (!remote || !remote.app || typeof remote.require !== "function" ||
+        typeof remote.getCurrentWindow !== "function" || window !== window.top) return;
+    try {
+      const owner = remote.getCurrentWindow();
+      const file = remote.require("path").join(remote.app.getPath("userData"), "modules/runtime/secondary-window.js");
+      if (owner) remote.require(file).attach(owner.id);
+    } catch (_) {
+      appendLocalSkinDebugLine("[多开] 副窗模块未就绪，请完整退出微端后重开", false, "debug");
+    }
+  });
   !(function () {
     const n = c,
       e = u$1();

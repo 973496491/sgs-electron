@@ -53,6 +53,36 @@
     },
     {
       "sourceRoot": "repo",
+      "source": "electron-next/src/electron/secondary-window.js",
+      "target": "modules/runtime/secondary-window.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/secondary-preload.js",
+      "target": "modules/runtime/secondary-preload.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/renderer/account-picker.js",
+      "target": "modules/runtime/account-picker.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/secondary-accounts.html",
+      "target": "modules/runtime/secondary-accounts.html"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/secondary-accounts.js",
+      "target": "modules/runtime/secondary-accounts.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/secondary-accounts-preload.js",
+      "target": "modules/runtime/secondary-accounts-preload.js"
+    },
+    {
+      "sourceRoot": "repo",
       "source": "electron-next/src/features/sha-count.js",
       "target": "modules/features/sha-count.js"
     },

@@ -414,6 +414,7 @@
       draft = null
       addDraft = emptyDraft()
       if (lastFocus && lastFocus.isConnected) lastFocus.focus()
+      if (options.onClose) options.onClose()
     }
     async function confirm() {
       if (busy || loadFailed) return
@@ -554,20 +555,24 @@
     }
   }
 
+  async function fillTarget(webview, record) {
+    let url
+    try { url = new URL(webview.getURL()) } catch (_) { throw new Error('请先打开 OL 登录界面。') }
+    if (url.origin !== 'https://web.sanguosha.com' || url.pathname !== '/login/air/client/h5/index') throw new Error('请先返回 OL 登录界面，再选择账号。')
+    const value = JSON.stringify({ account: record.account, password: record.password }).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+    let result
+    try { result = await webview.executeJavaScript('(' + fillLogin.toString() + ')(' + value + ')') }
+    catch (_) { throw new Error('填充失败，请确认登录界面已加载后重试。') }
+    if (!result || !result.ok) throw new Error(result && result.message || '填充失败，请重试。')
+  }
+
   function attach(webview, options) {
     const picker = createPicker({
       document: options.document,
       loginCleanup: options.loginCleanup,
       fill: async record => {
         if (options.getPackageId() !== 1 && options.getPackageId() !== 2) throw new Error('填充仅支持 OL 登录界面。')
-        let url
-        try { url = new URL(webview.getURL()) } catch (_) { throw new Error('请先打开 OL 登录界面。') }
-        if (url.origin !== 'https://web.sanguosha.com' || url.pathname !== '/login/air/client/h5/index') throw new Error('请先返回 OL 登录界面，再选择账号。')
-        const value = JSON.stringify(record).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
-        let result
-        try { result = await webview.executeJavaScript('(' + fillLogin.toString() + ')(' + value + ')') }
-        catch (_) { throw new Error('填充失败，请确认登录界面已加载后重试。') }
-        if (!result || !result.ok) throw new Error(result && result.message || '填充失败，请重试。')
+        await fillTarget(webview, record)
       }
     })
 
@@ -610,5 +615,5 @@
     return picker
   }
 
-  return { STORAGE_KEY, createStore, createPicker, createLoginCleanup, fillLogin, attach }
+  return { STORAGE_KEY, createStore, createPicker, createLoginCleanup, fillLogin, fillTarget, attach }
 })

@@ -33695,6 +33695,19 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "已备份并同步 AppData/Roaming/SGSOL/三国杀打小抄.js 的同一处模板，保留其余实际内容与行尾；实际 read-local-script/dom-ready 加载链已核实。源码及实际脚本语法检查通过，需重载页面或重开客户端生效，未热替换、未游戏内实测、未编译 asar。备份路径见架构表。"
     ]
   },
+  microclientMultiWindowAssessment: {
+    title: "微端多开 / 官服副窗 / 登录会话隔离（试用版）",
+    verifiedAt: "2026-12-22",
+    sourceFile: "electron-next/src/electron/secondary-window.js",
+    searchKeywords: ["微端多开", "工具箱", "多账号", "session.defaultSession", "clear-current-account-session", "persist:sgsN", "remote.require", "bootstrapSecondaryWindow", "xcOpenSecondary", "persist:xc-ol-secondary-1", "副窗操作", "xc:secondary:login", "副窗账号选择", "sgsAccountPickerLauncher", "createSecondaryAccounts", "xc:secondary:picker-fill", "fillTarget"],
+    decodedIndexes: { W: { "164": "electron", "213": "ipcRenderer", "236": "localGet", "245": "WEIDUAN", "250": "localSet" } },
+    chain: [
+      "本机 index_wd.html#wb 未指定 partition。主进程注册登录清理时 resolveSession 返回默认会话，切号 clear-current-account-session 也清默认会话 Cookie。两个模拟窗口均命中默认会话。工程版按窗口分区，不能直接套用到本机。",
+      "bootstrapSecondaryWindow 经 remote.require 调用 attach，在本地 index_wd.html#topDiv 安装 xcOpenSecondary。openWindow 管理一个独立分区的 BrowserWindow，清理失败停在空页，secondary-preload.js 只开放卡面和特效读取。副窗关闭移除 IPC 与主窗监听，重开保留分区。",
+      "副窗登录页不经主窗 attach。2026-12-22 补修 secondary-preload.installLauncher → xc:secondary:picker-open 或副窗操作菜单 → 本地 BrowserView → SGSAccountPicker.createPicker。共用外壳 sgsAccountPicker.v1，确认选择后 fillTarget → fillLogin 仅回填官服副窗，不自动登录。离开登录页销毁面板，账号选择为外壳功能，无新增解码索引。",
+      "W 的 WEIDUAN 在现有脚本中初始化为 false，localGet/localSet 默认走页面 localStorage。M01、M02 在隔离引擎验证，官方登录页已打开，M03 真实双账号待验。见 doc/微端多开可行性评估与迁移准备.md。"
+    ],
+  },
   independentAccountPicker: {
     title: "独立账号选择 / 别名账号密码编辑面板",
     verifiedAt: "2026-12-01",
