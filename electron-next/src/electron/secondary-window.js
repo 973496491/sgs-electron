@@ -121,7 +121,7 @@ function openWindow(owner) {
   if (page.session !== profile) { win.destroy(); throw Error('Unexpected secondary profile') }
   secondary = win
   let switching = false, manual = false, generation = 0, closing = false
-  let accounts
+  let accounts, disconnectWuxie, disconnectReady
   const active = () => live(win) && secondary === win
   const autoClean = () => !!(global.config && typeof global.config.get === 'function' && global.config.get(SETTING) === true)
   const cleanupError = '副窗登录状态清理失败，已停止登录。请从「副窗操作」重试切换账号。'
@@ -200,6 +200,8 @@ function openWindow(owner) {
   }
   function ownerClosed() { if (active()) win.destroy() }
   win.once('closed', () => {
+    if (disconnectReady) disconnectReady()
+    if (disconnectWuxie) disconnectWuxie()
     if (accounts) accounts.dispose()
     if (secondary === win) secondary = null
     owner.removeListener('close', closeWithOwner)
@@ -232,6 +234,16 @@ function openWindow(owner) {
     accounts = require('./secondary-accounts').createSecondaryAccounts({
       win, profile, installer, active, notice: message => notice(win, message)
     })
+    try {
+      disconnectWuxie = require('./wuxie-coordinator').connectWuxie({ ipcMain, owner, win, profile })
+    } catch (_) {
+      notice(owner, '无懈联动模块未就绪，副窗仍可正常使用。')
+    }
+    try {
+      disconnectReady = require('./room-ready-coordinator').connectRoomReady({ ipcMain, owner, win, profile })
+    } catch (_) {
+      notice(owner, '准备联动模块未就绪，副窗仍可正常使用。')
+    }
     win.setMenu(Menu.buildFromTemplate([{ label: '副窗操作', submenu: [
       { label: '账号选择', click: accounts.open },
       { label: '切换账号…', click() {

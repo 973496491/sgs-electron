@@ -33695,6 +33695,29 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "已备份并同步 AppData/Roaming/SGSOL/三国杀打小抄.js 的同一处模板，保留其余实际内容与行尾；实际 read-local-script/dom-ready 加载链已核实。源码及实际脚本语法检查通过，需重载页面或重开客户端生效，未热替换、未游戏内实测、未编译 asar。备份路径见架构表。"
     ]
   },
+  roomReadyInvestigation: {
+    title: "同房同步准备与取消准备（R02 真实房间用户验收通过）",
+    verifiedAt: "2026-12-22",
+    sourceFile: "electron-next/resources/daxiaochao.user.js",
+    searchKeywords: ["同步准备", "取消准备", "startUI", "cancelBtn", "readyBtn", "RoomControler", "currentBtnStatue", "IsReady", "GsCUserpreapreNtf", "autoS", "linkedRoomReady", "xc:room-ready:v1", "room-ready-coordinator", "TABLE_INFO_CHANGE_EVENT"],
+    decodedIndexes: { _0x3812: { "168": "readyBtn", "330": "startBtn", "445": "startUI", "679": "RoomControler", "786": "TabbleSeatInfos", "911": "scene", "964": "click", "1235": "IsTableScene", "1669": "GsCReadyResp" } },
+    chain: [
+      "等待房间读取 laya.scene.startUI.rc 和本人 IsReady。普通非房主的 readyBtn 与 cancelBtn 独立，房主只有 startBtn。换房主后 currentBtnStatue 可能过期。",
+      "Init / panel:ready → linkedRoomReady.start → 真实画布手势内的原生按钮点击 → xc:room-ready:v1。game-window-pair 核对双方桌号、座位，room-ready-coordinator 核对房主与本人确认。目标窗重读 IsReady 后仅按需跟随。laya.autoS、单独广播和跟随操作不反向触发。离桌、Exit、超时及副窗关闭失效。见多开文档 R01/R02。"
+    ],
+  },
+  linkedWuxiePass: {
+    title: "同局无懈联动 / 全部取消（仅按钮）",
+    verifiedAt: "2026-12-22",
+    sourceFile: "electron-next/src/adapters/wuxie-client.js",
+    searchKeywords: ["无懈可击", "全部取消", "双窗联动", "xcCancelAllWuxie", "linkedWuxie", "xc:wuxie:v1", "btnIgnoreWuxie", "Button_Click", "spellSelector", "RoomControler", "五谷丰登", "WuGuFengDengWindow", "wuxie-buttons", "initBtnLabel"],
+    decodedIndexes: { _0x3812: { "260": "btn", "359": "SelfSeatUi", "392": "WindowManager", "468": "TableId", "644": "SpecifySkillId", "661": "cardContainer", "679": "RoomControler", "702": "TableID", "793": "WuGuFengDengWindow", "842": "btnOK", "862": "selectCardContext", "1109": "btnCancel", "1345": "spellSelector" } },
+    chain: [
+      "game.ready/start → linkedWuxie.start → wuxie-client.read。主副窗校验同局后仅在本窗有无懈技能 13 且可取消时挂独立按钮。普通栏扁平按钮使用 render，技能栏用 parent。原生取消及忽略无懈保持原语义。",
+      "五谷丰登 type 2 询问无懈时牌池仍在 CurrentGameWindow。blocksResponse 核对窗口实例和阶段，选牌时不放行。wuxie-buttons 使用取消同款原生按钮，确定、取消、全部取消、忽略无懈按 30/30/20px 顺排，重排或回收前恢复位置。",
+      "全部取消 → xc:wuxie:v1 → wuxie-coordinator → 各页面复核当前询问 → Button_Click 或 btnClick。没有键盘绑定，不调用旧 clickCard 的 laya.btn(3,1,0,2)。Exit/退桌清理。2026-12-22 用户确认五谷丰登漏显示、原生按钮样式及顺序补修通过（W07）。"
+    ],
+  },
   microclientMultiWindowAssessment: {
     title: "微端多开 / 官服副窗 / 登录会话隔离（试用版）",
     verifiedAt: "2026-12-22",
@@ -33705,7 +33728,7 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "本机 index_wd.html#wb 未指定 partition。主进程注册登录清理时 resolveSession 返回默认会话，切号 clear-current-account-session 也清默认会话 Cookie。两个模拟窗口均命中默认会话。工程版按窗口分区，不能直接套用到本机。",
       "bootstrapSecondaryWindow 经 remote.require 调用 attach，在本地 index_wd.html#topDiv 安装 xcOpenSecondary。openWindow 管理一个独立分区的 BrowserWindow，清理失败停在空页，secondary-preload.js 只开放卡面和特效读取。副窗关闭移除 IPC 与主窗监听，重开保留分区。",
       "副窗登录页不经主窗 attach。2026-12-22 补修 secondary-preload.installLauncher → xc:secondary:picker-open 或副窗操作菜单 → 本地 BrowserView → SGSAccountPicker.createPicker。共用外壳 sgsAccountPicker.v1，确认选择后 fillTarget → fillLogin 仅回填官服副窗，不自动登录。离开登录页销毁面板，账号选择为外壳功能，无新增解码索引。",
-      "W 的 WEIDUAN 在现有脚本中初始化为 false，localGet/localSet 默认走页面 localStorage。M01、M02 在隔离引擎验证，官方登录页已打开，M03 真实双账号待验。见 doc/微端多开可行性评估与迁移准备.md。"
+      "W 的 WEIDUAN 在现有脚本中初始化为 false，localGet/localSet 默认走页面 localStorage。M01、M02 在隔离引擎验证。2026-12-22 副窗登录页「账号选择」已通过用户实机验收。M03 真实双账号待验。见 doc/微端多开可行性评估与迁移准备.md。"
     ],
   },
   independentAccountPicker: {

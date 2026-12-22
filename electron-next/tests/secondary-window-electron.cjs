@@ -19,6 +19,18 @@ for (const entry of require('../release-files.json').files) {
   fs.copyFileSync(live ? path.join(live, entry.target) : path.resolve(__dirname, '../..', entry.source), dest)
 }
 const write = (file, data) => fs.writeFileSync(path.join(appDir, file), data)
+if (process.argv.includes('--wuxie') || process.argv.includes('--room-ready')) {
+  if (process.argv.includes('--official-login')) throw Error('Wuxie probe only runs offline')
+  const ol = process.env.XC_OL_ENGINE || path.resolve(__dirname, '../../tmp/ten-year-mingzhaoyun-20261212/ol')
+  for (const name of ['laya.core.min.js', 'laya.ani.min.js']) fs.copyFileSync(path.join(ol, name), path.join(appDir, name))
+  fs.cpSync(path.join(engine, 'swiftshader'), path.join(folder, 'swiftshader'), {recursive:true})
+  fs.copyFileSync(path.join(__dirname,'wuxie-electron.cjs'), path.join(appDir,'wuxie-electron.cjs'))
+  fs.copyFileSync(path.join(__dirname,'room-ready-electron.cjs'), path.join(appDir,'room-ready-electron.cjs'))
+  const file = path.join(user, '三国杀打小抄.js')
+  const source = fs.readFileSync(file,'utf8')
+  // Only the disposable copy exposes its existing closure to the synthetic scene.
+  fs.writeFileSync(file, source.replace('  const aliveCountrySummary =', '  window.__wuxieProbe = { laya, linkedWuxie, linkedRoomReady };\n  const aliveCountrySummary ='))
+}
 write('index_wd.html', fs.readFileSync(path.join(host, 'index_wd.html'), 'utf8')
   .replace(/<script\b[^>]*\bsrc=["']https?:[^>]*><\/script>/g, ''))
 for (const name of ['electron_frame.js', 'electron_renderer.js', 'account-picker.js']) {
@@ -54,7 +66,7 @@ function probe() {
   }
   process.on('uncaughtException', done)
   process.on('unhandledRejection', done)
-  setTimeout(() => done(Error('Timeout')), 32000)
+  setTimeout(() => done(Error('Timeout')), process.argv.includes('--room-ready') ? 47000 : 32000)
   const pause = () => new Promise(resolve => setTimeout(resolve, 55))
   async function until(label, read) {
     for (let i = 0; i < (official ? 250 : 110); i++) {
@@ -278,6 +290,12 @@ function probe() {
     await until('primary game injection', () => left('!!window.XC'))
     assert.equal(await shell('document.querySelectorAll("#xcOpenSecondary").length'), 1)
     pass('both game documents, IndexedDB separation and primary reinjection')
+    if (process.argv.includes('--wuxie')) {
+      await require('./wuxie-electron.cjs')({primary, main, child, left, run, pass, until, pause, results})
+    }
+    if (process.argv.includes('--room-ready')) {
+      await require('./room-ready-electron.cjs')({primary, main, child, left, run, pass, until, pause})
+    }
     command('副窗静音')
     assert(child.webContents.isAudioMuted() && !primary.isAudioMuted())
     command('副窗静音')
@@ -300,6 +318,7 @@ function probe() {
     await until('close', () => child.isDestroyed())
     assert.equal(ipcMain.listenerCount('xc:secondary:login'), 0)
     assert.equal(ipcMain.listenerCount('xc:secondary:picker-open'), 0)
+    assert.equal(ipcMain.listenerCount('xc:room-ready:v1'), 0)
     assert(!ipcMain._invokeHandlers.has('xc:secondary:picker-fill'))
     await open()
     child = await until('reopen', secondary)

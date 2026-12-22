@@ -58,6 +58,46 @@
     },
     {
       "sourceRoot": "repo",
+      "source": "electron-next/src/adapters/wuxie-client.js",
+      "target": "modules/adapters/wuxie-client.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/adapters/wuxie-buttons.js",
+      "target": "modules/adapters/wuxie-buttons.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/features/wuxie-pass.js",
+      "target": "modules/features/wuxie-pass.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/wuxie-coordinator.js",
+      "target": "modules/runtime/wuxie-coordinator.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/game-window-pair.js",
+      "target": "modules/runtime/game-window-pair.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/room-ready-coordinator.js",
+      "target": "modules/runtime/room-ready-coordinator.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/adapters/room-ready-client.js",
+      "target": "modules/adapters/room-ready-client.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/features/room-ready.js",
+      "target": "modules/features/room-ready.js"
+    },
+    {
+      "sourceRoot": "repo",
       "source": "electron-next/src/electron/secondary-preload.js",
       "target": "modules/runtime/secondary-preload.js"
     },

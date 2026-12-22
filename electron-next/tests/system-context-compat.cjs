@@ -93,6 +93,7 @@ check('actual Init starts compatibility and reaches initFrame', () => {
   const a = setup(); a.c.systemContextCompatibility = a.c.owner;
   a.c.gameClientInitialization = { note() {} };
   a.c.peiXiuAssist = { start() {} };
+  a.c.linkedRoomReady = { start() {} };
   const init = source.slice(source.indexOf('  function Init() {'), source.indexOf('  function Exit() {'));
   vm.runInContext(init + ';Init()', a.c); assert.equal(a.frames(), 1);
   a.c.owner.stop(); delete a.c.CtrUtil; vm.runInContext('Init()', a.c); assert.equal(a.frames(), 1);

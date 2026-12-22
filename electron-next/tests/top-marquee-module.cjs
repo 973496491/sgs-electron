@@ -159,6 +159,8 @@ check("actual core and second-IIFE host wiring share the same instance", () => {
     cardEffectsFeature: { dispose() {} }, cardThemeClient: { dispose() {} },
     systemContextCompatibility: { stop() {} }, gameClientInitialization: { dispose() {} },
     seatOverlay: { dispose() {} }, mainPanelDragBinding: null, shaCountDisplay: { dispose() {} },
+    linkedWuxie: { stop() {} },
+    linkedRoomReady: { start() {}, stop() {} },
     selfGeneralNameVertical: { dispose() {}, start() {}, mountControls() {} }, eightPlayerGeneralPool: { dispose() {} },
     builtinPlugins: { dispose() {}, start() {}, mount() {} }, xinYouCardTags: { reset() {} }, peiXiuAssist: { dispose() {} },
     xuShaoAssist: { start() {}, mount() {}, dispose() {} },

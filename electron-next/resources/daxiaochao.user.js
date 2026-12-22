@@ -27869,6 +27869,657 @@
     log: (event, fields) => appendLocalSkinDebugLine("[出杀次数] " + event + " " + JSON.stringify(fields), false, "debug"),
   });
   shaCountDisplay.mount();
+  // BEGIN GENERATED MODULE: room-ready-client
+  // Source: src/adapters/room-ready-client.js; run npm run build:userscript. Do not edit this block.
+  const createRoomReadyClient = function createRoomReadyClient({ getLaya }) {
+    const id = value => /^[1-9]\d{0,19}$/.test(String(value)) ? String(value) : "";
+    const parent = node => node.parentContainer ?? node.parent ??
+      (typeof node.render === "object" ? node.render : null);
+    function visible(node) {
+      if (!node || !parent(node)) return false;
+      for (let n = node, depth = 0; n && depth < 32; n = parent(n), depth++) {
+        if (n.destroyed || n.visible === false || n.renderVisible === false) return false;
+      }
+      return true;
+    }
+    function read() {
+      const laya = getLaya(), scene = laya?.scene, ui = scene?.startUI;
+      if (!ui?.readyBtn || !ui.cancelBtn || !ui.startBtn || !visible(ui) || scene.destroyed ||
+          ui.startBtn.visible || scene.IsViewer || scene.IsMatchOB || scene.replayBar) return null;
+      if (laya.class("SceneManager")?.IsTableScene === false) return null;
+      const rc = ui.rc;
+      if (!rc || rc.IsGameStart !== false || rc.MasterIsSelf || rc.isReconnected || rc.SearchRoomStatus) return null;
+      const account = id(laya.class("Self", true)?.ClientId);
+      const master = id(rc.TableSimpleInfo?.MasterUserId);
+      const room = id(rc.TableId) || id(rc.TableSimpleInfo?.TableID) || id(rc.TableSetting?.TableID);
+      if (!account || !master || master === account || !room) return null;
+      const mine = rc.GetTableSeatInfoByUserId(Number(account));
+      if (!mine || mine.IsViewer || mine.IsMaster || id(mine.ClientId) !== account ||
+          typeof mine.IsReady !== "boolean" || !Number.isInteger(mine.SeatID)) return null;
+      const roster = Array(32).fill("");
+      if (typeof rc.TabbleSeatInfos?.forEach !== "function") return null;
+      rc.TabbleSeatInfos.forEach((_, seat) => {
+        const i = seat?.SeatID;
+        if (Number.isInteger(i) && i >= 0 && i < roster.length && !seat.IsViewer) roster[i] = id(seat.ClientId);
+      });
+      if (roster[mine.SeatID] !== account) return null;
+      const ready = mine.IsReady;
+      const status = ready ? (ui.constructor.BTN_TYPE_CANCLE ?? 3) : (ui.constructor.BTN_TYPE_READY ?? 2);
+      const button = ready ? ui.cancelBtn : ui.readyBtn;
+      const other = ready ? ui.readyBtn : ui.cancelBtn;
+      const popup = laya.class("WindowManager")?.CurrentGameWindow;
+      const blocked = popup && popup !== ui && popup.modal !== false && visible(popup);
+      const available = !blocked && ui.currentBtnStatue === status && !other.visible &&
+        button.visible === true && visible(button) && (button.enabled ?? button._enabled) === true &&
+        !button.disabled && !button.gray && !button.Gray;
+      return { scene, ui, rc, mine, account, master, room, seat: mine.SeatID, roster, ready,
+        button: available ? button : null };
+    }
+    function press(frame, ready) {
+      const button = frame.button;
+      if (!button || frame.ready === ready || button !== (ready ? frame.ui.readyBtn : frame.ui.cancelBtn)) return false;
+      // Let the original handlers perform their own mode, confirmation and eligibility checks.
+      if (button.IsFlatButton && typeof button.onClick === "function") { button.onClick(); return true; }
+      return typeof button.event === "function" && button.event("click", button) !== false;
+    }
+    return { read, press };
+  };
+  // END GENERATED MODULE: room-ready-client
+  // BEGIN GENERATED MODULE: room-ready
+  // Source: src/features/room-ready.js; run npm run build:userscript. Do not edit this block.
+  const createRoomReady = function createRoomReady({ window, client, log, now = Date.now }) {
+    const channel = "xc:room-ready:v1";
+    let port, timer, touch, releaseTimer, binding, lastState = "", published = 0, lastSequence = 0;
+    let pending, queued, acting = false, lastError = "";
+    function bridge() {
+      if (window.xcRoomReady) return window.xcRoomReady;
+      const ipc = window.electron?.ipcRenderer;
+      if (!ipc?.on || !ipc.send || !ipc.removeListener) return null;
+      let listener;
+      return {
+        subscribe(callback) {
+          if (listener) ipc.removeListener(channel, listener);
+          listener = callback && ((_, type, data) => callback(type, data));
+          if (listener) ipc.on(channel, listener);
+        },
+        state: data => ipc.send(channel, "state", data),
+        manual: data => ipc.send(channel, "manual", data)
+      };
+    }
+    function report(message) { try { log(message); } catch (_) {} }
+    function unbindClick() {
+      if (releaseTimer != null) window.clearTimeout(releaseTimer);
+      releaseTimer = null;
+      const item = touch;
+      touch = null;
+      if (item) item.button.off("click", item, item.listener);
+    }
+    function leave() {
+      const old = binding;
+      binding = pending = queued = null;
+      lastState = "";
+      unbindClick();
+      if (old) {
+        old.rc.off?.("TABLE_INFO_CHANGE_EVENT", old, tick);
+        port.state(null);
+      }
+    }
+    function fail(error) {
+      try { leave(); } catch (_) {}
+      const message = String(error?.message || error).slice(0, 120);
+      if (message !== lastError) report("暂停联动 " + message);
+      lastError = message;
+    }
+    function sample(force = false) {
+      const frame = client.read();
+      if (!frame) { if (binding) leave(); return null; }
+      const { scene, ui, rc, mine, account, seat, room, master, roster, ready } = frame;
+      if (!binding || binding.scene !== scene || binding.ui !== ui || binding.rc !== rc ||
+          binding.mine !== mine || binding.account !== account || binding.seat !== seat ||
+          binding.room !== room || binding.master !== master) {
+        leave();
+        const epoch = Array.from(window.crypto.getRandomValues(new Uint32Array(3))).join("-");
+        binding = { scene, ui, rc, mine, account, seat, room, master, epoch };
+        rc.on?.("TABLE_INFO_CHANGE_EVENT", binding, tick);
+      }
+      const state = { epoch: binding.epoch, room, master, seat, roster, ready };
+      const signature = JSON.stringify(state);
+      if (force || signature !== lastState || now() - published >= 600) {
+        port.state(state);
+        lastState = signature;
+        published = now();
+      }
+      return frame;
+    }
+    function follow(frame, job) {
+      if (!frame || !binding || job.epoch !== binding.epoch || job.room !== frame.room ||
+          job.master !== frame.master || frame.roster[job.peerSeat] !== job.peer ||
+          job.peer === frame.account || now() - job.sentAt > 1800) return;
+      if (pending) {
+        queued = pending.ready !== job.ready ? job : null;
+        return;
+      }
+      if (frame.ready === job.ready) return;
+      if (!frame.button) { report("目标按钮不可用，跳过跟随"); return; }
+      pending = { ready: job.ready, until: now() + 6000 };
+      acting = true;
+      try {
+        if (!client.press(frame, job.ready)) { pending = null; report("未找到原生点击入口"); return; }
+        report(job.ready ? "已触发本窗准备，等待确认" : "已触发本窗取消准备，等待确认");
+      } finally { acting = false; }
+    }
+    function receive(type, job) {
+      if (!port || !job || job.epoch !== binding?.epoch || !Number.isSafeInteger(job.sequence) ||
+          job.sequence <= lastSequence) return;
+      if (type === "reset") {
+        lastSequence = job.sequence;
+        pending = queued = null;
+        return;
+      }
+      if (type !== "follow" || !Number.isFinite(job.sentAt) || typeof job.ready !== "boolean") return;
+      lastSequence = job.sequence;
+      try { follow(sample(), job); } catch (error) { fail(error); }
+    }
+    function tick() {
+      if (!port || acting) return;
+      try {
+        const frame = sample();
+        if (!pending || !frame) return;
+        if (now() >= pending.until) {
+          pending = queued = null;
+          report("跟随未确认，已停止等待");
+        } else if (pending.ready === frame.ready) {
+          const next = queued;
+          pending = queued = null;
+          report(frame.ready ? "本窗准备已确认" : "本窗取消准备已确认");
+          if (next) follow(frame, next);
+        }
+      } catch (error) { fail(error); }
+    }
+    // Laya processes the trusted canvas release synchronously. Observe only the
+    // actual native button fired during that dispatch, never an ordinary state flip.
+    function capture(event) {
+      if (!port || acting || !event.isTrusted || event.target?.tagName !== "CANVAS" ||
+          (event.type === "mouseup" && event.button !== 0)) return;
+      try {
+        unbindClick();
+        const frame = sample(true);
+        if (!frame?.button?.on || !frame.button.off) return;
+        const item = touch = { button: frame.button, room: binding };
+        item.listener = () => {
+          if (touch !== item || !port || acting || binding !== item.room || !event.eventPhase) return;
+          try {
+            unbindClick();
+            pending = queued = null;
+            port.manual({ epoch: binding.epoch, ready: !frame.ready });
+            report(frame.ready ? "手动取消准备，等待本人确认" : "手动准备，等待本人确认");
+            tick();
+          } catch (error) { fail(error); }
+        };
+        item.button.on("click", item, item.listener);
+        releaseTimer = window.setTimeout(unbindClick, 0);
+      } catch (error) { fail(error); }
+    }
+    function message(name, packet) {
+      if (!port) return;
+      try {
+        if (name === "GsCReadyResp") {
+          const result = (packet?.Protocol ?? packet)?.Result;
+          if (result != null && result !== 1) { leave(); report("准备请求未成功，放弃联动"); }
+        } else if (["ClientLoginRep", "ClientLeavetableRep", "MsgReconnectGame", "GsCMeIsNewMasterNtf",
+          "GsCModifyUserseatNtf"].includes(name)) leave();
+      } catch (error) { fail(error); }
+    }
+    function start() {
+      if (port || window.location?.origin !== "https://web.sanguosha.com" ||
+          !window.location.pathname.startsWith("/220/h5_2/")) return;
+      try {
+        port = bridge();
+        if (!port) return;
+        port.subscribe(receive);
+        window.addEventListener("mouseup", capture, true);
+        window.addEventListener("touchend", capture, true);
+        window.addEventListener("pagehide", stop);
+        timer = window.setInterval(tick, 200);
+        tick();
+      } catch (error) { fail(error); stop(); }
+    }
+    function stop() {
+      if (!port) return;
+      window.clearInterval(timer);
+      window.removeEventListener("mouseup", capture, true);
+      window.removeEventListener("touchend", capture, true);
+      window.removeEventListener("pagehide", stop);
+      try { leave(); } catch (_) {}
+      try { port.subscribe(null); } catch (_) {}
+      port = null;
+      lastSequence = 0;
+    }
+    return { start, stop, message };
+  };
+  // END GENERATED MODULE: room-ready
+  const linkedRoomReady = createRoomReady({
+    window, client: createRoomReadyClient({ getLaya: () => laya }),
+    log: text => appendLocalSkinDebugLine("[准备联动] " + text, false, "debug"),
+  });
+  // BEGIN GENERATED MODULE: wuxie-client
+  // Source: src/adapters/wuxie-client.js; run npm run build:userscript. Do not edit this block.
+  const createWuxieClient = function createWuxieClient({ getLaya, getPage, isActive }) {
+    const list = value => Array.isArray(value) ? value : [];
+    const id = value => /^[1-9]\d{0,19}$/.test(String(value)) ? String(value) : "";
+    const visible = node => node && !node.destroyed && node.visible !== false;
+    const enabled = node => visible(node) && !node.disabled && (node.enabled ?? node._enabled) === true;
+    const skill = value => Number(value?.SkillId ?? value?.ID);
+    function lookup(api, name) {
+      try { return api.class?.(name); } catch (_) { return null; }
+    }
+    function tableId(model) {
+      return id(model?.TableId) || id(model?.TableSetting?.TableID) ||
+        id(model?.TableSimpleInfo?.TableID) || id(model?.TableSimpleInfo?.TableId);
+    }
+    function roomOf(api, manager) {
+      const direct = tableId(lookup(api, "RoomControler"));
+      if (direct) return direct;
+      // The desktop facade sometimes misses the room listener after a reconnect.
+      const events = manager.proxy?._events;
+      for (const name of ["ClientSitdownRep", "ClientTableinfoRep", "GsCModifyUserseatNtf"]) {
+        const handlers = events?.[name];
+        for (const handler of Array.isArray(handlers) ? handlers : [handlers]) {
+          const owner = handler?.caller;
+          if (owner?.TabbleSeatInfos && tableId(owner)) return tableId(owner);
+        }
+      }
+      return "";
+    }
+    function blocksResponse(windows) {
+      const popup = windows?.CurrentGameWindow;
+      if (!visible(popup) || !popup.parent) return false;
+      const instance = name => windows.GetInstanceWindow?.(name) ?? windows.WindowInstanceDict?.get?.(name);
+      // The pool remains visible for the whole trick. UpdateWindow(2) changes the
+      // title to the Wuxie question, while UpdateWindow(5) starts card selection.
+      const mushroom = instance("WuGuMushroomWindow") === popup;
+      if (!mushroom && instance("WuGuFengDengWindow") !== popup) return true;
+      if (mushroom && popup._myCurrentSeat) return true;
+      const title = popup.descText?._innerHTML ?? popup.descText?.innerHTML ?? popup.DescText;
+      if (typeof title === "string" && title.trim()) {
+        const text = title.replace(/<[^>]*>|\s/g, "");
+        return !text.endsWith("询问无懈可击");
+      }
+      // Some builds expose a write-only HTML label. The live native response
+      // controls must still prove skill 13. Never turn a draft selection into a pass.
+      return !!popup.currentSeat;
+    }
+    function promptOf(ui, seat, hand, scene) {
+      const selector = ui.spellSelector;
+      if (visible(selector) && selector.visible === true) {
+        if ((selector.seat && selector.seat !== seat) || typeof selector.btnClick !== "function") return null;
+        const buttons = list(selector.btnList).filter(enabled);
+        const data = node => node.Data ?? node.data;
+        const choices = buttons.map(button => {
+          const trigger = data(button)?.callBackParams?.[0];
+          return Number(trigger?.Spell?.ID ?? trigger?.SpellId ?? trigger?.FirstTriggerParam?.SpellId);
+        }).filter(value => value > 0);
+        if (skill(selector.spell) !== 13 && (!choices.length || choices.some(value => value !== 13))) return null;
+        const cancel = buttons.find(button => {
+          const item = data(button);
+          return item?.sendData === 255 || (item?.label === "取消" && item.callBackParams?.[0] === null);
+        });
+        if (!cancel || !cancel.parent || cancel.parent !== selector) return null;
+        const before = selector.btnList.slice(0, selector.btnList.indexOf(cancel)).reverse()
+          .find(node => visible(node) && node !== selector.btnIgnoreWuxie && node.name !== "btnIgnoreWuxie" &&
+            node.parent === selector && node.y === cancel.y);
+        return { anchor: cancel, before, kind: "selector",
+          refs: [selector, selector.spell, cancel, ...buttons.map(data)],
+          invoke: () => selector.btnClick(cancel) };
+      }
+      const bar = ui.getButtonBar?.() ?? ui.Ai ?? ui.buttonBar;
+      const context = hand.SelectContext ?? hand.selectCardContext;
+      if (!context || !visible(bar) || bar.visible !== true || typeof bar.Button_Click !== "function" ||
+          (bar.seat && bar.seat !== seat) || context.Purpose === "pindian") return null;
+      if (Number(context.SpecifySkillId) !== 13 && skill(context.Skill) !== 13 &&
+          skill(context.CardSelector?.AttackSkill) !== 13) return null;
+      const cancel = list(bar.btns).find(button => button.name === "btnCancel" && enabled(button));
+      // OL flat buttons keep their drawing owner in render, not parent.
+      if (!cancel || (cancel.parent || cancel.render) !== bar ||
+          !list(bar.resultFuncs).some(fn => typeof fn === "function")) return null;
+      const before = list(bar.btns).find(node => visible(node) && node.name === "btnOK");
+      return { anchor: cancel, before, kind: "bar",
+        refs: [bar, cancel, bar.resultFuncs, ...bar.resultFuncs, context, context.CardSelector,
+          context.Skill, context.CardSelector?.AttackSkill, scene.seatContainer?.selectContext],
+        invoke: () => bar.Button_Click(cancel) };
+    }
+    function read() {
+      const api = getLaya(), scene = api.gamescene || api.scene;
+      const ui = scene?.SelfSeatUi ?? scene?.selfSeatUI;
+      const hand = ui?.cardContainer ?? ui?.CardContainer, seat = ui?.Seat ?? ui?.seat;
+      const manager = scene?.Manager;
+      if (!visible(scene) || !visible(ui) || !manager || !hand || hand.destroyed || seat?.IsSelf !== true ||
+          (hand.Seat && hand.Seat !== seat) || (manager.SelfSeat && manager.SelfSeat !== seat) ||
+          (manager.GameControler?.GameScene && manager.GameControler.GameScene !== scene) ||
+          !isActive(scene) || scene.IsPause || scene.replayBar || scene.gameOverMsg || scene.isNormalOver ||
+          scene.SceneName === "PokerTableGameScene" || seat.IsDead || seat.IsAiControl || ui.viewer) return null;
+      const context = lookup(api, "GameContext") ?? getPage()?.GameContext;
+      if (context?.SelfSeat && context.SelfSeat !== seat) return null;
+      for (const value of [scene, manager, context]) {
+        if (value && (value.IsGameOver || value.IsViewer || value.IsMatchOB || value.IsPokerDDZ ||
+            value.IsReplay === true || value.IsViewerOrReplay?.() || value.CanOperationInGame?.() === false)) return null;
+      }
+      const room = roomOf(api, manager);
+      const index = Number(seat.Index ?? seat.index);
+      const clientId = model => id((model?.PlayerInfo ?? model?.playerInfo)?.ClientId);
+      const account = clientId(seat);
+      if (!room || !account || !Number.isInteger(index) || index < 0 || index >= 32) return null;
+      const self = id(context?.CurrentPlayer?.ClientId ?? lookup(api, "Self")?.ClientId);
+      if (self && self !== account) return null;
+      const roster = Array(32).fill("");
+      function record(model) {
+        const pos = Number(model?.Index ?? model?.index);
+        if (Number.isInteger(pos) && pos >= 0 && pos < 32) roster[pos] = clientId(model) || roster[pos];
+      }
+      list(manager.Seats ?? context?.Seats).forEach(record);
+      for (const other of list(scene.seatContainer?.seatUIs)) record(other?.Seat ?? other?.seat);
+      if (roster[index] !== account) return null;
+      const prompt = blocksResponse(lookup(api, "WindowManager")) ? null : promptOf(ui, seat, hand, scene);
+      return { scene, seat, room, index, account, roster, prompt };
+    }
+    return { read };
+  };
+  // END GENERATED MODULE: wuxie-client
+  // BEGIN GENERATED MODULE: wuxie-buttons
+  // Source: src/adapters/wuxie-buttons.js; run npm run build:userscript. Do not edit this block.
+  const createWuxieButtons = function createWuxieButtons({ getEngine, onPress, onError }) {
+    let current = null;
+    const owner = node => node?.parent || node?.render;
+    const ready = (node, parent) => node && !node.destroyed && node.visible !== false &&
+      owner(node) === parent && node.width > 0 && node.height > 0;
+    const gap = 30;
+    function restore(item) {
+      for (const [node, move] of item.moved) {
+        if (!node.destroyed && owner(node) === item.parent && node.x === move.placed) node.x = move.original;
+      }
+      item.moved.clear();
+    }
+    function remove() {
+      const item = current;
+      if (!item) return;
+      current = null;
+      for (const undo of item.undo) undo();
+      restore(item);
+      const { parent, extra, flat } = item;
+      if (!extra || extra.destroyed) return;
+      extra.off(item.click, item, item.handler);
+      if (flat) {
+        if (!parent.destroyed && extra.render === parent) parent.removeDrawChild(extra);
+      } else {
+        extra.removeSelf();
+        extra.destroy(true);
+      }
+    }
+    function fit(item) {
+      const { anchor, before, parent, extra, moved, flat } = item;
+      if (!ready(anchor, parent) || parent.destroyed || parent.visible === false ||
+          anchor.enabled === false || extra.destroyed) return remove();
+      const next = new Map();
+      const base = node => {
+        const move = moved.get(node);
+        return move && node.x === move.placed ? move.original : node.x;
+      };
+      const original = base(anchor);
+      // Leave OK and all widths untouched. Any other choices before Cancel keep their own spacing.
+      const x = ready(before, parent) ? before.x + before.width + gap : original;
+      const extraX = x + anchor.width + gap;
+      next.set(anchor, { original, placed: x });
+      // Ignore is a different native action. It always follows the new control,
+      // even when its old coordinate lies under Cancel or the row just relaid out.
+      const controls = flat ? parent.btns : parent.btnList;
+      const ignore = parent.btnIgnoreWuxie || controls.find(node => node?.name === "btnIgnoreWuxie");
+      let right = extraX + anchor.width;
+      if (ready(ignore, parent)) {
+        next.set(ignore, { original: base(ignore), placed: right + 20 });
+        right += 20 + ignore.width;
+      }
+      for (const node of controls) {
+        if (!ready(node, parent) || node === anchor || node === before || node === ignore ||
+            base(node) <= original || node.y >= anchor.y + anchor.height || node.y + node.height <= anchor.y) continue;
+        const placed = Math.max(base(node), right + 20);
+        next.set(node, { original: base(node), placed });
+        right = placed + node.width;
+      }
+      for (const [node, move] of moved) {
+        if (!next.has(node) && !node.destroyed && owner(node) === parent && node.x === move.placed) node.x = move.original;
+      }
+      item.moved = next;
+      for (const [node, move] of next) if (node.x !== move.placed) node.x = move.placed;
+      if (extra.width !== anchor.width || extra.height !== anchor.height) extra.size(anchor.width, anchor.height);
+      if (extra.x !== extraX || extra.y !== anchor.y) extra.pos(extraX, anchor.y);
+    }
+    // Give native layout its original coordinates. Reapply only after the new row is ready.
+    function watch(item, name, relayout) {
+      const parent = item.parent, fn = parent[name];
+      if (typeof fn !== "function") return;
+      const descriptor = Object.getOwnPropertyDescriptor(parent, name);
+      function wrapper(...args) {
+        if (current !== item || this !== parent) return fn.apply(this, args);
+        if (relayout) restore(item);
+        else remove();
+        const result = fn.apply(this, args);
+        if (relayout && current === item) {
+          try { fit(item); } catch (error) { onError(error); }
+        }
+        return result;
+      }
+      Object.defineProperty(parent, name, { configurable: true, writable: true, value: wrapper });
+      item.undo.push(() => {
+        if (parent[name] !== wrapper) return;
+        if (descriptor) Object.defineProperty(parent, name, descriptor);
+        else delete parent[name];
+      });
+    }
+    function show(prompt, key) {
+      const { anchor, before, kind } = prompt;
+      const parent = owner(anchor);
+      if (current && (current.key !== key || current.anchor !== anchor || current.before !== before ||
+          current.parent !== parent || current.extra.destroyed)) remove();
+      if (current) return fit(current);
+      if (!parent || !ready(anchor, parent)) return;
+      const flat = kind === "bar";
+      const extra = new anchor.constructor();
+      const click = getEngine().Event.CLICK;
+      const item = current = { anchor, before, key, parent, flat, extra, click, moved: new Map(), undo: [] };
+      item.handler = event => {
+        event?.stopPropagation?.();
+        if (current === item) onPress(item);
+      };
+      extra.name = "xcCancelAllWuxie";
+      if (flat) {
+        const skins = anchor.skins?.length ? anchor.skins :
+          ["selfSeatOkBtn_normal", "selfSeatOkBtn_over", "selfSeatOkBtn_down", "selfSeatOkBtn_disabled"];
+        extra.InitSkin(...skins);
+        parent.initBtnLabel(extra, "全部取消");
+      } else {
+        // SpellOptSelectButton initializes its native skin and filter in the constructor.
+        // Never copy its Data: the selector would then execute a second native command.
+        if (anchor.skins?.length && anchor.skins[0] !== extra.skins?.[0]) extra.InitSkin(...anchor.skins);
+        extra.label = "全部取消";
+      }
+      extra.labelSize = Math.min(anchor.labelSize || anchor.textField?.fontSize || 16,
+        Math.max(10, Math.floor((anchor.width - 6) / 4)));
+      extra.enabled = extra.visible = true;
+      extra.on(click, item, item.handler);
+      if (flat) parent.addDrawChild(extra, 1);
+      else parent.addChild(extra);
+      watch(item, "layout", true);
+      watch(item, flat ? "Reset" : "clearBtns", false);
+      if (!flat) watch(item, "Hide", false);
+      watch(item, "destroy", false);
+      fit(item);
+    }
+    return { show, remove, visible: () => !!current };
+  };
+  // END GENERATED MODULE: wuxie-buttons
+  // BEGIN GENERATED MODULE: wuxie-pass
+  // Source: src/features/wuxie-pass.js; run npm run build:userscript. Do not edit this block.
+  const createWuxiePass = function createWuxiePass({ window, client, createButtons, getEngine, log }) {
+    const channel = "xc:wuxie:v1";
+    const lifetime = 1800;
+    let port, interval, mounted = false, game = "", serial = 0, match = null;
+    let refs = null, current = null, link = null, sent = "", published = 0, lastAction = 0;
+    let lastError = "", idleUntil = 0, pairedUntil = 0;
+    function report(text) {
+      try { log(text); } catch (_) {}
+    }
+    function bridge() {
+      if (window.xcWuxie) return window.xcWuxie;
+      const ipc = window.electron?.ipcRenderer;
+      if (!ipc?.on || !ipc.send || !ipc.removeListener) return null;
+      let listener;
+      return {
+        subscribe(callback) {
+          if (listener) ipc.removeListener(channel, listener);
+          listener = callback && ((_, type, value) => callback(type, value));
+          if (listener) ipc.on(channel, listener);
+        },
+        state: value => ipc.send(channel, "state", value),
+        pass: value => ipc.send(channel, "pass", value)
+      };
+    }
+    const buttons = createButtons({ getEngine, onPress: request, onError: fail });
+    function fresh() {
+      return link?.revision > 0 && Date.now() - link.at < lifetime && current?.prompt &&
+        current.key !== lastAction && current.key === link.prompt && match.epoch === link.epoch;
+    }
+    function layout() {
+      if (!fresh()) return buttons.remove();
+      const visible = buttons.visible();
+      buttons.show(current.prompt, current.key);
+      if (!visible && buttons.visible()) report("同局无懈询问，显示全部取消");
+    }
+    function reset() {
+      match = refs = current = link = null;
+      buttons.remove();
+      if (sent) { sent = ""; port?.state(null); }
+    }
+    function sample() {
+      const frame = client.read();
+      if (!frame) { reset(); return; }
+      const { room, index, account, seat, scene, prompt, roster } = frame;
+      if (!match || match.seat !== seat || match.scene !== scene || match.account !== account ||
+          match.index !== index || match.room !== room || match.game !== game) {
+        const nonce = new Uint32Array(3);
+        window.crypto.getRandomValues(nonce);
+        match = { epoch: Array.from(nonce).join("-"), room, index, scene, seat, account, game };
+        refs = link = null;
+      }
+      if (!prompt) refs = null;
+      else if (!refs || refs.length !== prompt.refs.length || prompt.refs.some((ref, i) => ref !== refs[i])) {
+        refs = prompt.refs;
+        serial++;
+      }
+      const key = prompt ? serial : 0;
+      current = { prompt, key };
+      const state = { epoch: match.epoch, room, game, seat: index, roster, prompt: key === lastAction ? 0 : key };
+      const signature = JSON.stringify(state);
+      if (signature !== sent || Date.now() - published >= 500) {
+        if (signature !== sent) link = null;
+        port.state(state);
+        sent = signature;
+        published = Date.now();
+      }
+    }
+    function fail(error) {
+      try { reset(); } catch (_) {}
+      const text = String(error?.message || error).slice(0, 120);
+      if (lastError !== text) report("跳过 " + text);
+      lastError = text;
+    }
+    function tick() {
+      if (!mounted) return;
+      // In solo or unrelated games there is no need to inspect the button bar every frame.
+      const now = Date.now();
+      if (!link && now >= pairedUntil && now < idleUntil) return;
+      idleUntil = now + 400;
+      try {
+        if (link && now - link.at >= lifetime) link = null;
+        sample();
+        layout();
+      } catch (error) { fail(error); }
+    }
+    function request(item) {
+      try {
+        sample();
+        if (!fresh() || item.key !== current.key || item.anchor !== current.prompt.anchor) {
+          layout();
+          return;
+        }
+        port.pass({ epoch: match.epoch, prompt: current.key, revision: link.revision });
+      } catch (error) { fail(error); }
+    }
+    function receive(type, data) {
+      if (!mounted || !match || data?.epoch !== match.epoch) return;
+      try {
+        if (type === "link") {
+          pairedUntil = data.revision ? Date.now() + lifetime : 0;
+          if (!data.revision) link = null;
+          else if (data.prompt === current?.key) link = { ...data, at: Date.now() };
+          layout();
+          return;
+        }
+        if (type !== "pass") return;
+        sample();
+        if (!fresh() || link.revision !== data.revision || data.epoch !== match.epoch ||
+            data.prompt !== current.key) { layout(); return; }
+        const target = current.prompt;
+        lastAction = current.key;
+        buttons.remove();
+        target.invoke();
+        report("已调用本窗无懈取消");
+        tick();
+      } catch (error) { fail(error); }
+    }
+    function start() {
+      if (mounted || window.location?.origin !== "https://web.sanguosha.com" ||
+          !window.location.pathname.startsWith("/220/h5_2/")) return;
+      try {
+        port = bridge();
+        if (!port) return;
+        port.subscribe(receive);
+        mounted = true;
+        interval = window.setInterval(tick, 80);
+        window.addEventListener("pagehide", stop);
+        tick();
+      } catch (error) { fail(error); stop(); }
+    }
+    function stop() {
+      mounted = false;
+      idleUntil = pairedUntil = 0;
+      game = "";
+      if (interval != null) window.clearInterval(interval);
+      interval = null;
+      window.removeEventListener("pagehide", stop);
+      try { reset(); } catch (_) {}
+      try { port?.subscribe(null); } catch (_) {}
+      port = null;
+    }
+    function message(name, data) {
+      if (name === "GsCModifyUserseatNtf") {
+        const packet = data?.Protocol ?? data;
+        game = packet?.IsGameStart && /^[\w-]{1,80}$/.test(String(packet.GameId || "")) ? String(packet.GameId) : "";
+        idleUntil = 0;
+        tick();
+      } else if (name === "MsgGameOver" || name === "ClientLeavetableRep" || name === "ClientLoginRep") stop();
+      else if (name === "MsgReconnectGame") { stop(); start(); }
+    }
+    return { start, stop, message };
+  };
+  // END GENERATED MODULE: wuxie-pass
+  const linkedWuxie = createWuxiePass({
+    window, getEngine: () => Laya, createButtons: createWuxieButtons,
+    client: createWuxieClient({
+      getLaya: () => laya, getPage: () => window,
+      isActive: scene => !game.isPassed && (game.isGameStart || scene.Manager?.GameStartPlay === true),
+    }),
+    log: text => appendLocalSkinDebugLine("[无懈联动] " + text, false, "debug"),
+  });
   // 非国战场上势力数；独立拥有显示、就绪等待和当前对局任务。
   const aliveCountrySummary = (() => {
     let active = false, scene = null, timer = null, generation = 0;
@@ -28045,6 +28696,7 @@
           else shiXiTags.stop();
           selfGeneralNameVertical.reset();
           shaCountDisplay.stop(n ? "game.reset" : "game.end");
+          linkedWuxie.stop();
           cardEffectsFeature?.suspend();
           aliveCountrySummary.stop();
           (!this[t(370)] && n) ||
@@ -28084,6 +28736,7 @@
           this[i(458)](!0);
           shiXiTags.wake("game.ready");
           shaCountDisplay.start("game.ready");
+          linkedWuxie.start();
           peiXiuAssist.resume("game-ready");
           resetAdvancedFeatureTrial(), (room[i(259)] = n);
           logLightRoomContext("room-ready", n);
@@ -28121,6 +28774,7 @@
         },
         start() {
           shaCountDisplay.start("game.start");
+          linkedWuxie.start();
           cardEffectsFeature?.resume();
           peiXiuAssist.resume("game-start");
           const n = _0x4efae6;
@@ -35178,6 +35832,7 @@
   const systemContextCompatibility = createSystemContextCompatibility();
   function Init() {
     gameClientInitialization.note("Init:entered");
+    linkedRoomReady.start();
     peiXiuAssist.start();
     const n = _0x41a3d0;
     systemContextCompatibility.start();
@@ -35218,6 +35873,8 @@
     mainPanelDragBinding?.dispose();
     mainPanelDragBinding = null;
     shaCountDisplay.dispose();
+    linkedWuxie.stop();
+    linkedRoomReady.stop();
     selfGeneralNameVertical.dispose();
     eightPlayerGeneralPool.dispose();
     builtinPlugins.dispose();
@@ -36725,6 +37382,7 @@
       window.__xcInstallSkinEffectButton();
     gameClientInitialization.mount();
     gameClientInitialization.note("panel:ready");
+    linkedRoomReady.start();
     window.__xcLocalSkinSwitch?.mount?.();
     seatOverlay.start();
     deckVisibilityPanel.mountControls();
@@ -36737,6 +37395,7 @@
       aliveCountrySummary.start();
       selfGeneralNameVertical.request();
       shaCountDisplay.start();
+      linkedWuxie.start();
     }
   }
   function _0x4484c9() {
@@ -40116,6 +40775,8 @@
           shiXiTags.wake(rn),
         aliveCountrySummary.onMessage(rn, ln),
         shaCountDisplay.onMessage(rn),
+        linkedWuxie.message(rn, n),
+        linkedRoomReady.message(rn, n),
         peiXiuAssist.onMessage(rn),
         seatOverlay.onMessage(rn),
         logLightRoomDispatchProbe(n, an, rn),

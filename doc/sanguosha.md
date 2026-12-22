@@ -212,6 +212,18 @@
 
 `qi._ -> qi.r -> MOt.J -> Laya.ClassUtils.regClass` 仍为原生注册链，本轮未发现注册改为不可用私有表；不因 `qi.r`/`MOt.J` 混淆名称误判旧 `ClassUtils.getInstance` 已废弃。小抄数字控件却是门面 `laya.class("SgsSpriteFilterBtn") -> scene.topMenu.backBtn.constructor` 的推断结果，缺场景依赖时可失败。真实计时类摘录与主脚本挂钩/get/redefine 的7组隔离检查证明一次性安装失败不恢复、控件缺失抛错、关闭残留及储备时间漏更，不能唯一确认当前游戏现场是哪条失败路径。初轮偏好落盘true、工程/部署读秒区块相同、无保存的 XC_LAST_ERROR，未访问当前页面内存或修改运行文件。随后按用户要求仅加现场诊断日志，仍待日志后修复，详见架构表“出牌读秒链路核查与诊断日志”；没有新原生下载或解包。证据目录 `C:/Users/97349/AppData/Local/Temp/xc-play-countdown-audit-r7of15/`，手工索引 `manualLookupNotes.playCountdown`。
 
+## 等待房间准备与取消准备（2026-12-22，原生处理方法已离线验证）
+
+本地快照 `tmp/ten-year-mingzhaoyun-20261212/ol/main.js` 的 TableScene、OfflineMatchTableScene、HuLaoGuanTableScene 创建 `startUI`（Ajt）。非房主 `UpdateBtnStatus` 根据本人 IsReady 选择 `BTN_TYPE_READY=2` 或 `BTN_TYPE_CANCLE=3`（原拼写）。`readyBtn → Pt` 保留体力、禁将等确认，`cancelBtn → cancelHandler` 取消准备。房主直接 `setBtnStatus(BTN_TYPE_START)`，换房主后 currentBtnStatue 可能保留旧值，须同时核对 IsMaster、MasterIsSelf、MasterUserId 和按钮可见性。
+
+两条路径分别调用房间控制器 q8t 的 `Ft(true/false)`。本快照 `CGsReadyReq/21203` 携带布尔 Ready，`GsCReadyResp/21204` 仅有 Result，成功值 1 时控制器取 sendReady 写本人状态。`GsCUserpreapreNtf/21205`（原拼写）按 Infos 的 SeatID 和 Ready 更新各座位，两路经 TABLE_INFO_CHANGE_EVENT 刷新界面。应复读本人状态，避免把他人的房间通知作为触发源。组队 `SendTTrankReady` 另行处理。2026-12-22 用户确认同房准备与取消准备联动通过实机验收。模拟范围与用户验收记录见[多开文档第 8 节](微端多开可行性评估与迁移准备.md)。
+
+## 五谷丰登问无懈与选牌共用弹窗（2026-12-22）
+
+本地快照 `tmp/ten-year-mingzhaoyun-20261212/ol/main.js` 中，`WuGuFengDengWindow` 注册为 Sws，`WuGuMushroomWindow` 为继承 Sws 的 xLs。全体目标触发无懈时会发送窗口更新 `type:2,askWX:NextSpellTargetSeat`。Sws 的 `UpdateWindow → askWuXie → updateWuxieTitle` 把标题改成“正在询问无懈可击”，并不关窗。`type:3` 为计数，`type:5 → startSelect` 才是选牌。旧 currentSeat 可跨目标保留。ETs 的 DescText 写入 descText.innerHTML，已核实本地 Laya HTMLDivElement 保存 _innerHTML。
+
+普通 dO 栏的确定和取消均用 Sei、`selfSeatOkBtn_normal/over/down/disabled` 及 `initBtnLabel`，默认间隔 90，`layoutIgnore` 将忽略无懈置于最后一个原生按钮右侧 20。gO 技能栏使用 O4i 实例。通过抽取上述窗口更新、普通栏布局、InitSkin 和 initBtnLabel 方法复现旧门槛，并验证询问、选牌、再次询问及多次重排。2026-12-22 用户确认五谷丰登无懈询问和按钮布局补修通过，详见[多开文档第 7 节](微端多开可行性评估与迁移准备.md)。
+
 ## 小抄不加载 / SystemContext 导出缺失（2026-11-18）
 
 - 定向获取官方 `https://web.sanguosha.com/220/h5_2/sgsGame_a.sgs`，UTC `2026-11-18T14:19:54.712682+00:00`，5,647,897字节，ZIP SHA256 `437f4a4540d8ae7ae0551a04f41168def85689d2a81c7b6eb6e510ded8f942a8`；按普通ZIP解出明文，无配置解密或WASM操作。临时证据目录 `C:/Users/97349/AppData/Local/Temp/xc-load-audit-c_7em4my/`。配套公开libs/after.js为29,952字节，SHA256 `99f1799a8cfc14d12c4c4deed9ed3ec438cd1016c3cde07c5c1a1fd7fafca773`。

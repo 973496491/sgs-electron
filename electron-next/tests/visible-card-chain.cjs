@@ -135,6 +135,8 @@ function fixture() {
   // 势力面板有独立生命周期检查；可见牌用例只保留相邻接口。
   globalThis.aliveCountrySummary = { start() {}, onMessage() {} };
   globalThis.shaCountDisplay = { start() {}, stop() {}, onMessage() {} };
+  globalThis.linkedWuxie = { start() {}, stop() {}, message() {} };
+  globalThis.linkedRoomReady = { message() {} };
   globalThis.shiXiWakeups = [];
   globalThis.shiXiTags = { start() {}, wake(name) { shiXiWakeups.push(name); } };
   globalThis.selfGeneralNameVertical = { request() {} };

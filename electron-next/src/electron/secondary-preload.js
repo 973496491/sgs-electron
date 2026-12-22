@@ -60,6 +60,27 @@ if (process.isMainFrame && location.origin === 'https://web.sanguosha.com') {
       location.replace('about:blank')
     }
   }
+  // Keep the renderer on a fixed channel. Never expose the IPC event or a generic send API.
+  if (location.pathname.startsWith('/220/h5_2/')) {
+    const channel = 'xc:wuxie:v1'
+    let listener = null
+    ipcRenderer.on(channel, (_, type, data) => { if (listener) listener(type, data) })
+    contextBridge.exposeInMainWorld('xcWuxie', {
+      subscribe(callback) { listener = typeof callback === 'function' ? callback : null },
+      state(value) { ipcRenderer.send(channel, 'state', value) },
+      pass(value) { ipcRenderer.send(channel, 'pass', value) }
+    })
+    const readyChannel = 'xc:room-ready:v1'
+    let readyListener = null
+    ipcRenderer.on(readyChannel, (_, type, data) => {
+      if (readyListener && (type === 'follow' || type === 'reset')) readyListener(type, data)
+    })
+    contextBridge.exposeInMainWorld('xcRoomReady', {
+      subscribe(callback) { readyListener = typeof callback === 'function' ? callback : null },
+      state(value) { ipcRenderer.send(readyChannel, 'state', value) },
+      manual(value) { ipcRenderer.send(readyChannel, 'manual', value) }
+    })
+  }
   contextBridge.exposeInMainWorld('daxiaochaoElectron', {
     readCardThemeAsset: file => ipcRenderer.invoke('read-card-theme-asset', file),
     readCardFaceThemeAsset: (theme, file) => ipcRenderer.invoke('read-card-face-theme-asset', theme, file),

@@ -263,6 +263,7 @@ function gameLifecycle(f) {
   const noop = () => {};
   Object.assign(f.context, {
     shaCountDisplay: { start: noop, stop: noop }, selfGeneralNameVertical: { request: noop, reset: noop },
+    linkedWuxie: { start: noop, stop: noop },
     xinYouCardTags: { reset: noop },
     cardEffectsFeature: null, shiXiTags: { resetForStart: noop, stop: noop, start: noop }, peiXiuAssist: {resume:noop},
     aliveCountrySummary: { stop: noop, start: noop }, UI: {}, room: { size: 8, reset: noop },
