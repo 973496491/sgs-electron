@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>三国杀 OL</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #221b14; user-select: none; }
+    header {
+      display: flex; align-items: stretch; color: #ffe7b9;
+      background: linear-gradient(#483527, #2c2119); box-shadow: inset 0 -1px #806042;
+      font: 13px "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+    }
+    #drag { flex: 1; -webkit-app-region: drag; }
+    button {
+      display: flex; align-items: center; justify-content: center; width: 44px;
+      border: 0; padding: 0; color: inherit; background: transparent; font: inherit;
+      -webkit-app-region: no-drag; cursor: pointer; outline-offset: -3px;
+    }
+    button:hover { background: #ffffff1c; }
+    button:active { background: #ffffff30; }
+    #close:hover { background: #bc392f; color: white; }
+    #menu { width: auto; max-width: 65%; padding: 0 12px 0 9px; }
+    #menu > * { pointer-events: none; }
+    #caption { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    #icon, #menu::after { flex-shrink: 0; }
+    #icon { width: 18px; height: 18px; margin-right: 7px; line-height: 18px; }
+    #menu::after {
+      content: ""; margin: -3px 0 0 10px; width: 5px; height: 5px;
+      border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg);
+    }
+    svg { width: 12px; height: 12px; fill: none; stroke: currentColor; }
+    #restore, .maximized #expand { display: none; }
+    .maximized #restore { display: inline; }
+  </style>
+</head>
+<body>
+  <header id="bar">
+    <button id="menu" title="副窗操作" aria-haspopup="menu">
+      <span id="icon">杀</span><span id="caption"></span>
+    </button>
+    <div id="drag"></div>
+    <button id="minimize" title="最小化" aria-label="最小化">
+      <svg viewBox="0 0 12 12"><path d="M1 6.5H11"/></svg>
+    </button>
+    <button id="maximize" title="最大化" aria-label="最大化">
+      <svg viewBox="0 0 12 12">
+        <path id="expand" d="M1.5 1.5h9v9h-9z"/>
+        <path id="restore" d="M1.5 3.5h7v7h-7zM3.5 3.5v-2h7v7h-2"/>
+      </svg>
+    </button>
+    <button id="close" title="关闭副窗" aria-label="关闭副窗">
+      <svg viewBox="0 0 12 12"><path d="M1 1l10 10M1 11L11 1"/></svg>
+    </button>
+  </header>
+</body>
+</html>

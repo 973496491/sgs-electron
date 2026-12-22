@@ -212,6 +212,10 @@
 
 `qi._ -> qi.r -> MOt.J -> Laya.ClassUtils.regClass` 仍为原生注册链，本轮未发现注册改为不可用私有表；不因 `qi.r`/`MOt.J` 混淆名称误判旧 `ClassUtils.getInstance` 已废弃。小抄数字控件却是门面 `laya.class("SgsSpriteFilterBtn") -> scene.topMenu.backBtn.constructor` 的推断结果，缺场景依赖时可失败。真实计时类摘录与主脚本挂钩/get/redefine 的7组隔离检查证明一次性安装失败不恢复、控件缺失抛错、关闭残留及储备时间漏更，不能唯一确认当前游戏现场是哪条失败路径。初轮偏好落盘true、工程/部署读秒区块相同、无保存的 XC_LAST_ERROR，未访问当前页面内存或修改运行文件。随后按用户要求仅加现场诊断日志，仍待日志后修复，详见架构表“出牌读秒链路核查与诊断日志”；没有新原生下载或解包。证据目录 `C:/Users/97349/AppData/Local/Temp/xc-play-countdown-audit-r7of15/`，手工索引 `manualLookupNotes.playCountdown`。
 
+## 登录后本人昵称与游戏 ID（2026-12-22，静态核对）
+
+复核已有普通版明文 `tmp/ten-year-mingzhaoyun-20261212/ol/main.js`（SHA-256 `2f07f98afe79ad6a1b41bf73ae2ab40ecfa0591733b1ef47e5f08d0ed5938b65`）。登录成功后 `nMt.Clear() → nMt.Self=new nMt`，从登录结果取 `UserID → Self.ClientId` 和 `Nickname → Self.Nickname`，对应实例字段 `clientId / nickname`。小抄面板在 `login` 通过 `laya.class("UserData").Self` 核对本人。`SmsgUpdateTaskListToClient/22003` 的 `GB.dealSetData` 只读任务类型、数量和任务项，人物昵称取自当前本人资料。副窗标题链见[微端多开记录第 11 节](微端多开可行性评估与迁移准备.md)。
+
 ## 等待房间准备与取消准备（2026-12-22，原生处理方法已离线验证）
 
 本地快照 `tmp/ten-year-mingzhaoyun-20261212/ol/main.js` 的 TableScene、OfflineMatchTableScene、HuLaoGuanTableScene 创建 `startUI`（Ajt）。非房主 `UpdateBtnStatus` 根据本人 IsReady 选择 `BTN_TYPE_READY=2` 或 `BTN_TYPE_CANCLE=3`（原拼写）。`readyBtn → Pt` 保留体力、禁将等确认，`cancelBtn → cancelHandler` 取消准备。房主直接 `setBtnStatus(BTN_TYPE_START)`，换房主后 currentBtnStatue 可能保留旧值，须同时核对 IsMaster、MasterIsSelf、MasterUserId 和按钮可见性。

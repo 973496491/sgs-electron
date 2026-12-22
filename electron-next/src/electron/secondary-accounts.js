@@ -1,5 +1,5 @@
 // One trusted local BrowserView per open picker. Only the local file shares the shell's
-// account store. The game BrowserWindow never changes session.
+// account store. The game view never changes session.
 'use strict'
 const path = require('path')
 const { pathToFileURL } = require('url')
@@ -25,15 +25,16 @@ function fillPicker(event, record) {
   return panel ? panel.fill(event, record) : unavailable()
 }
 
-function createSecondaryAccounts({ win, profile, installer, active, notice }) {
-  const page = win.webContents
+// A running host may still have the older, direct-page secondary-window module cached.
+function createSecondaryAccounts({ win, page = win.webContents, bounds, profile, installer, active, notice }) {
   let current = null
   const atLogin = () => active() && !page.isDestroyed() && page.session === profile && isLoginURL(page.getURL())
   const owned = event => current && current.view && !current.view.isDestroyed() &&
     event.sender === current.view.webContents && !event.sender.isDestroyed() && event.sender.getURL() === expected
 
   function resize() {
-    if (!current || !current.view || !active()) return
+    if (!current || !current.view || !active() || win.isMinimized()) return
+    if (bounds) return current.view.setBounds(bounds())
     const [width, height] = win.getContentSize()
     current.view.setBounds({ x: 0, y: 0, width, height })
   }
@@ -43,7 +44,12 @@ function createSecondaryAccounts({ win, profile, installer, active, notice }) {
     if (!entry || !entry.view) return
     panels.delete(entry.panel)
     const view = entry.view
-    if (!win.isDestroyed()) win.removeBrowserView(view)
+    // During closed, Electron 10 still owns the attached view until the event returns.
+    if (win.isDestroyed()) {
+      setImmediate(() => { if (!view.isDestroyed()) view.destroy() })
+      return
+    }
+    win.removeBrowserView(view)
     if (!view.isDestroyed()) view.destroy()
     if (atLogin()) page.focus()
   }
@@ -53,7 +59,7 @@ function createSecondaryAccounts({ win, profile, installer, active, notice }) {
     if (active()) notice('账号选择暂时无法打开，可在副窗手动登录。请完整退出微端后重试。')
   }
   async function open() {
-    if (!atLogin()) return notice('请先通过「副窗操作 → 切换账号」返回官服登录页。')
+    if (!atLogin()) return notice('请点击左上角副窗标题，选择「切换账号」返回官服登录页。')
     if (current) return
     const entry = current = { view: null, busy: false }
     try {
@@ -112,12 +118,14 @@ function createSecondaryAccounts({ win, profile, installer, active, notice }) {
   }
   launchers.set(page, launcher)
   win.on('resize', resize)
+  win.on('restore', resize)
   page.on('did-navigate-in-page', checkLocation)
   return {
     open, close,
     dispose() {
       if (!launchers.delete(page)) return
       win.removeListener('resize', resize)
+      win.removeListener('restore', resize)
       page.removeListener('did-navigate-in-page', checkLocation)
       if (!launchers.size) {
         ipcMain.removeListener('xc:secondary:picker-open', launchPicker)

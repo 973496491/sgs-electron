@@ -1,6 +1,9 @@
 // Isolated Electron 10. Only --official-login loads a public login form. Never copy real profiles.
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os')
 const { spawnSync } = require('node:child_process')
+if (process.argv.includes('--close-only') && process.argv.includes('--official-login')) {
+  throw Error('Close diagnostics only run offline')
+}
 const engine = path.dirname(process.env.XC_RELEASE_ELECTRON || 'F:/Game/SGSOL/SGSOL.exe')
 const host = path.join(engine, 'resources/app')
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'xc-secondary-'))
@@ -43,7 +46,7 @@ for (const file of fs.readdirSync(path.join(host, 'res')).filter(s => /\.png$/i.
 write('package.json', JSON.stringify({ name: 'xc-secondary-test', version: '1.0.0', main: 'main.js' }))
 
 function probe() {
-  const { app, BrowserWindow, ipcMain, dialog, session, webContents } = require('electron')
+  const { app, BrowserWindow, Menu, ipcMain, dialog, session, webContents } = require('electron')
   const path = require('path'), fs = require('fs'), assert = require('assert').strict
   const user = path.resolve(__dirname, '../../user')
   app.setPath('userData', user)
@@ -137,16 +140,33 @@ function probe() {
     const ready = () => shell('!!document.querySelector("#xcOpenSecondary:not(:disabled)")')
     const open = () => shell('document.getElementById("xcOpenSecondary").click()')
     const secondary = () => BrowserWindow.getAllWindows().find(win => win !== main)
-    const run = code => child.webContents.executeJavaScript(code)
+    const gameView = (win = child) => win.getBrowserViews().find(view => view.webContents.session !== first)
+    const gamePage = (win = child) => gameView(win).webContents
+    const run = code => gamePage().executeJavaScript(code)
     const command = name => {
-      const item = menus.get(child).items[0].submenu.items.find(entry => entry.label === name)
+      const item = menus.get(child).items.find(entry => entry.label === name)
       assert(item)
       item.click(undefined, child)
     }
     const proto = BrowserWindow.prototype
     proto.show = function () {}
-    const oldMenu = proto.setMenu
-    proto.setMenu = function (arg) { if (arg) menus.set(this, arg); return oldMenu.call(this, arg) }
+    Menu.prototype.popup = function (options) {
+      assert.equal(options.y, gameView(options.window).getBounds().y)
+      menus.set(options.window, this)
+    }
+    async function openMenu(win, id) {
+      const frame = win.webContents
+      await until('frame ready', () => frame.executeJavaScript('!!document.querySelector("#caption")?.textContent'))
+      const point = await frame.executeJavaScript('(()=>{const r=document.getElementById('+JSON.stringify(id)+').getBoundingClientRect();' +
+        'const x=Math.round(r.x+r.width/2),y=Math.round(r.y+r.height/2);' +
+        'return {x,y,hit:document.elementFromPoint(x,y)?.id,bar:document.getElementById("bar").offsetHeight}})()')
+      assert.equal(point.hit, 'menu')
+      assert.equal(point.bar, 30)
+      assert.equal(gameView(win).getBounds().y, point.bar)
+      menus.delete(win)
+      for (const type of ['mouseDown','mouseUp']) frame.sendInputEvent({ type,x:point.x,y:point.y,button:'left',clickCount:1 })
+      await until('caption menu', () => menus.has(win))
+    }
     await main.loadFile(path.join(__dirname, 'index_wd.html'))
     await until('primary launcher', ready)
     const primary = webContents.getAllWebContents().find(w => w.hostWebContents === main.webContents)
@@ -168,7 +188,70 @@ function probe() {
     child = await until('opening', secondary)
     const injected = () => run('!!(window.__xcSecondaryLoaded && window.XC)')
     await until('secondary userscript', injected)
-    assert.equal(child.webContents.session, profile)
+    assert.equal(gamePage().session, profile)
+    if (process.argv.includes('--close-only')) {
+      // The native crash used to happen *after* closed, while freeing an attached view.
+      // Wait for actual destruction and verify the surviving pages in later event-loop turns.
+      async function closeAndCheck(win, close, ownerExits = false) {
+        const views = win.getBrowserViews()
+        const pages = views.map(view => view.webContents)
+        let viewsAliveAtClose = false
+        win.once('closed', () => { viewsAliveAtClose = views.every(view => !view.isDestroyed()) })
+        close()
+        await until('view teardown', () => win.isDestroyed() && pages.every(page => page.isDestroyed()))
+        assert(viewsAliveAtClose, 'destroyed a view inside closed before native detach')
+        await pause()
+        if (ownerExits) return assert(main.isDestroyed())
+        assert(await ready())
+        assert(await left('new Promise(resolve=>setTimeout(()=>resolve(!!window.XC),80))'))
+      }
+      const sibling = child
+      await intercept(session.fromPartition('persist:xc-ol-secondary-2'))
+      await open()
+      child = await until('second secondary', () => BrowserWindow.getAllWindows().find(w => w !== main && w !== sibling))
+      await until('second injection', injected)
+      await openMenu(child, 'caption')
+      command('账号选择')
+      await until('picker attached', () => child.getBrowserViews().length === 2 &&
+        child.getBrowserViews().some(view => view.webContents.getURL().endsWith('secondary-accounts.html')))
+      confirm = false
+      child.close()
+      await pause()
+      assert.equal(child.getBrowserViews().length, 2)
+      confirm = true
+      await closeAndCheck(child, () => command('关闭副窗'))
+      child = sibling
+      assert(await injected())
+      pass('cancel then close with account picker, sibling and primary still responsive')
+      await gamePage().loadURL(game)
+      await until('game injected', injected)
+      await run('window.xcSecondaryPlayer.update("123456","fixture")')
+      await until('nickname', () => child.getTitle().includes('fixture'))
+      const closePoint = await child.webContents.executeJavaScript('(()=>{const r=document.querySelector("#close").getBoundingClientRect();' +
+        'return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()')
+      await closeAndCheck(child, () => {
+        for (const type of ['mouseDown', 'mouseUp']) {
+          child.webContents.sendInputEvent({ type, ...closePoint, button:'left', clickCount:1 })
+        }
+      })
+      assert.equal(ipcMain.listenerCount('xc:secondary:frame'), 0)
+      assert.equal(ipcMain.listenerCount('xc:secondary:player'), 0)
+      assert.equal(ipcMain.listenerCount('xc:room-ready:v1'), 0)
+      assert(!ipcMain._invokeHandlers.has('xc:secondary:picker-fill'))
+      pass('last secondary closed after nickname update, primary responds and handlers released')
+      await open()
+      child = await until('reopen', secondary)
+      await until('reopen injection', injected)
+      assert.equal(gamePage().session, profile)
+      await closeAndCheck(child, () => main.close(), true)
+      pass('same partition reopened, owner exit releases attached view')
+      assert.deepEqual(results.alerts, [])
+      assert.deepEqual(results.errors, [])
+      return done()
+    }
+    await openMenu(child, 'icon')
+    await openMenu(child, 'caption')
+    pass('icon and caption open one menu above the game view')
     assert.equal(await run('window.WDVerSion'), '1.0.0')
     assert.equal(await run('typeof require+" "+typeof window.electron'), 'undefined undefined')
     assert.equal(await run('typeof window.daxiaochaoElectron.readCardThemeAsset'), 'function')
@@ -179,7 +262,7 @@ function probe() {
     pass('isolated login, full script, limited asset bridge')
     const launcher = 'document.getElementById("sgsAccountPickerLauncher")'
     await until('secondary account launcher', () => run('!!' + launcher))
-    const getPanel = () => child.getBrowserViews()[0]
+    const getPanel = () => child.getBrowserViews().find(view => view.webContents.session === first)
     const dialogReady = async () => {
       const view = getPanel()
       return view && !view.webContents.isLoading() && view.webContents.getURL().endsWith('secondary-accounts.html') &&
@@ -189,10 +272,11 @@ function probe() {
     async function openPicker() {
       const pos = await run('(()=>{const b='+launcher+',r=b.getBoundingClientRect(); const x=Math.round(r.x+r.width/2),y=Math.round(r.y+r.height/2);return {x,y,hit:document.elementFromPoint(x,y)===b}})()')
       assert(pos.hit, 'login page must not cover the launcher')
-      for (const type of ['mouseDown', 'mouseUp']) child.webContents.sendInputEvent({
+      for (const type of ['mouseDown', 'mouseUp']) gamePage().sendInputEvent({
         type, x:pos.x, y:pos.y, button:'left', clickCount:1
       })
       await until('secondary account dialog', dialogReady)
+      assert.deepEqual(getPanel().getBounds(), gameView().getBounds())
       assert(await picker('document.querySelector(".sap-dialog").offsetWidth>350'), 'local dialog has a usable width')
     }
     const dismissPicker = async () => {
@@ -204,7 +288,7 @@ function probe() {
       await until('official username + password', () => run('!!(document.querySelector("#SGS_login-account") && document.querySelector("#SGS_login-password"))'))
       await new Promise(resolve => setTimeout(resolve, 1800))
       results.form = await run('({account:document.querySelector("#SGS_login-account").offsetWidth>0, password:document.querySelector("#SGS_login-password").offsetWidth>0,button:document.querySelector("#SGS_login-btn").getBoundingClientRect().toJSON(),agree:!!document.querySelector("#SGS_userProto"),viewport:[innerWidth,innerHeight]})')
-      fs.writeFileSync(path.join(user, 'login.png'), (await child.webContents.capturePage()).toPNG())
+      fs.writeFileSync(path.join(user, 'login.png'), (await gamePage().capturePage()).toPNG())
       assert(results.form.account && results.form.password && results.form.agree && results.form.button.width > 0)
       assert(results.form.button.bottom <= results.form.viewport[1] && results.form.button.top >= 0)
       assert(await run(launcher+'.getBoundingClientRect().top>document.querySelector("#SGS_userProto").parentNode.getBoundingClientRect().bottom'))
@@ -222,7 +306,7 @@ function probe() {
     await seed()
     const beforeDrag = await run('(()=>{const r='+launcher+'.getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()')
     for (const type of ['mouseDown', 'mouseMove', 'mouseUp']) {
-      child.webContents.sendInputEvent({type, x:beforeDrag.x - (type==='mouseDown'?0:85), y:beforeDrag.y, button:'left', clickCount:1, modifiers:type==='mouseUp'?[]:['leftButtonDown']})
+      gamePage().sendInputEvent({type, x:beforeDrag.x - (type==='mouseDown'?0:85), y:beforeDrag.y, button:'left', clickCount:1, modifiers:type==='mouseUp'?[]:['leftButtonDown']})
       await pause()
     }
     assert(!getPanel(), 'drag should not open panel')
@@ -259,9 +343,11 @@ function probe() {
     await intercept(otherProfile)
     await open()
     const other = await until('third window', () => BrowserWindow.getAllWindows().find(win => win !== main && win !== child))
-    await until('third window injection', () => other.webContents.executeJavaScript('!!window.__xcSecondaryLoaded'))
-    assert.equal(other.webContents.session, otherProfile)
-    assert.equal(child.webContents.session, profile)
+    await until('third window injection', () => gamePage(other).executeJavaScript('!!window.__xcSecondaryLoaded'))
+    assert.equal(gamePage(other).session, otherProfile)
+    assert.equal(gamePage().session, profile)
+    await openMenu(other, 'caption')
+    assert.notEqual(menus.get(other), menus.get(child))
     assert.equal(BrowserWindow.getAllWindows().length, 3)
     assert.equal(ipcMain.listenerCount('xc:secondary:login'), 1)
     assert.equal(ipcMain.listenerCount('xc:room-ready:v1'), 1)
@@ -288,7 +374,7 @@ function probe() {
     await run('localStorage.setItem("$SGS_LOGIN_TOKEN","secondary");localStorage.setItem("setting","independent")')
     await setCookie(profile, 'secondary')
     await openPicker()
-    await child.loadURL(game)
+    await gamePage().loadURL(game)
     await until('game injection', injected)
     assert(!getPanel())
     assert.equal(await run('!!'+launcher), false)
@@ -301,16 +387,16 @@ function probe() {
     assert.equal(await shell('document.querySelectorAll("#xcOpenSecondary").length'), 1)
     pass('both game documents, IndexedDB separation and primary reinjection')
     if (process.argv.includes('--wuxie')) {
-      await require('./wuxie-electron.cjs')({primary, main, child, left, run, pass, until, pause, results})
+      await require('./wuxie-electron.cjs')({primary, main, child, gamePage, left, run, pass, until, pause, results})
     }
     if (process.argv.includes('--room-ready')) {
-      await require('./room-ready-electron.cjs')({primary, main, child, left, run, pass, until, pause})
+      await require('./room-ready-electron.cjs')({primary, main, child, gamePage, left, run, pass, until, pause})
     }
     command('副窗静音')
-    assert(child.webContents.isAudioMuted() && !primary.isAudioMuted())
+    assert(gamePage().isAudioMuted() && !primary.isAudioMuted())
     command('副窗静音')
-    assert(!child.webContents.isAudioMuted())
-    const reloaded = new Promise(resolve => child.webContents.once('did-finish-load',resolve))
+    assert(!gamePage().isAudioMuted())
+    const reloaded = new Promise(resolve => gamePage().once('did-finish-load',resolve))
     command('重新加载…')
     await reloaded
     await until('reinjection after reload', injected)
@@ -327,12 +413,14 @@ function probe() {
     child.close()
     await until('close', () => child.isDestroyed())
     assert.equal(ipcMain.listenerCount('xc:secondary:login'), 0)
+    assert.equal(ipcMain.listenerCount('xc:secondary:frame'), 0)
     assert.equal(ipcMain.listenerCount('xc:secondary:picker-open'), 0)
     assert.equal(ipcMain.listenerCount('xc:room-ready:v1'), 0)
     assert(!ipcMain._invokeHandlers.has('xc:secondary:picker-fill'))
     await open()
     child = await until('reopen', secondary)
     await until('reopened injection', injected)
+    await openMenu(child, 'caption')
     assert.equal(await run('fixtureToken'), 'secondary')
     assert.equal(await cookie(profile), 'secondary')
     pass('cancel close, cleanup, persistent secondary profile')
@@ -350,6 +438,7 @@ function probe() {
     await open()
     child = await until('reopen 2', secondary)
     await until('cleaned injection', injected)
+    await openMenu(child, 'caption')
     assert.equal(await run('fixtureToken'), null)
     assert.equal(await cookie(profile), '')
     assert.equal(await cookie(first), 'main')
@@ -363,7 +452,7 @@ function probe() {
     command('切换账号…')
     await until('cleanup failure reported', () => results.alerts.length)
     assert.match(results.alerts.pop(), /清理失败/)
-    assert.equal(child.webContents.getURL(), 'about:blank')
+    assert.equal(gamePage().getURL(), 'about:blank')
     assert.equal(await cookie(first), 'main')
     profile.clearStorageData = clear
     command('切换账号…')

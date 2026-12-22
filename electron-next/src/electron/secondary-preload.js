@@ -62,6 +62,17 @@ if (process.isMainFrame && location.origin === 'https://web.sanguosha.com') {
   }
   // Keep the renderer on a fixed channel. Never expose the IPC event or a generic send API.
   if (location.pathname.startsWith('/220/h5_2/')) {
+    // The main process tags this document before injecting the userscript.
+    let generation = null
+    ipcRenderer.once('xc:secondary:player-init', (_, round) => { generation = round })
+    contextBridge.exposeInMainWorld('xcSecondaryPlayer', {
+      update(id, nickname) {
+        if (Number.isSafeInteger(generation) && typeof id === 'string' && id.length <= 20 &&
+            typeof nickname === 'string' && nickname.length <= 128) {
+          ipcRenderer.send('xc:secondary:player', generation, id, nickname)
+        }
+      }
+    })
     const channel = 'xc:wuxie:v1'
     let listener = null
     ipcRenderer.on(channel, (_, type, data) => { if (listener) listener(type, data) })

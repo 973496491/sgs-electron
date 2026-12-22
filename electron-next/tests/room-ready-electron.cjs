@@ -57,7 +57,7 @@ function prepare(index) {
   linkedRoomReady.start()
   linkedRoomReady.start()
 }
-module.exports = async function ({primary,main,child,left,run,pass,until,pause}) {
+module.exports = async function ({primary,main,child,gamePage,left,run,pass,until,pause}) {
   let focus=main
   for (const win of [main,child]) {
     win.isVisible=()=>true
@@ -72,7 +72,7 @@ module.exports = async function ({primary,main,child,left,run,pass,until,pause})
   const clicks=async()=>Promise.all(pages.map(exec=>exec('roomProbe.clicks.join(",")')))
   async function press(index) {
     focus=index?child:main
-    const page=index?child.webContents:primary
+    const page=index?gamePage():primary
     const point=await until('layout', async()=>{
       const p=await pages[index]('roomProbe.point()')
       return p.x>0 && p.y>0 && p

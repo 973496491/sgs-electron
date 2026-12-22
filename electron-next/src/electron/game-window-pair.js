@@ -21,13 +21,12 @@ function sameTable(a, b) {
 // secondary pages can share a table even while the primary is at login.
 function createWindowChannel(channel, createHandlers) {
   const groups = new WeakMap()
-  return function connect({ ipcMain, owner, win, profile, now = Date.now }) {
+  return function connect({ ipcMain, owner, win, page = win.webContents, profile, now = Date.now }) {
     let group = groups.get(owner)
     if (!group) {
       group = createGroup({ ipcMain, owner, now }, channel, createHandlers())
       groups.set(owner, group)
     }
-    const page = win.webContents
     if (!group.add(page, win, profile)) return () => {}
     let connected = true
     return () => {

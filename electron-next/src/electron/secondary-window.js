@@ -9,7 +9,9 @@ const { createCookieCleaner, isLoginURL, LOGIN_KEYS, SETTING } = require('./logi
 // An already-running host may still have the previous login module in its require cache.
 const clearCookies = typeof createCookieCleaner === 'function' && createCookieCleaner()
 const loginURL = 'https://web.sanguosha.com/login/air/client/h5/index'
-const title = '三国杀 OL · 官服副窗'
+const titlePrefix = '三国杀 OL · '
+const title = titlePrefix + '官服副窗'
+const isGameURL = url => /^https:\/\/web\.sanguosha\.com\/220\/h5_2\//.test(url)
 const directory = app.getPath('userData')
 const installer = getInstallCoordinator({ targetDirectory: directory })
 const bindings = new WeakMap()
@@ -114,6 +116,10 @@ function loginFailed(event) {
   const entry = pages.get(event.sender)
   if (entry) notice(entry.win, entry.cleanupError)
 }
+function playerChanged(event, round, id, nickname) {
+  const entry = pages.get(event.sender)
+  if (entry && !(event.senderFrame && event.senderFrame.parent)) entry.updatePlayer(round, id, nickname)
+}
 
 function watchOwner(owner) {
   const children = new Set()
@@ -152,19 +158,25 @@ function openWindow(owner) {
   if (!profile || profile === session.defaultSession || Array.from(pages.values()).some(entry => entry.profile === profile)) {
     throw Error('Missing or occupied secondary profile')
   }
-  const [width, height] = owner.getSize()
-  const win = new BrowserWindow({
-    title: title + ' ' + number, width, height, minWidth: 800, minHeight: 540, show: false, backgroundColor: '#221b14',
-    webPreferences: { partition, preload, contextIsolation: true, sandbox: true, nodeIntegration: false,
-      enableRemoteModule: false, webviewTag: false, backgroundThrottling: false }
+  const { win, page, bounds, show, setTitle } = require('./secondary-frame').createSecondaryFrame({
+    owner, title: title + ' ' + number, partition, profile, preload,
+    onFailure: () => notice(owner, '副窗标题栏加载失败，请检查小抄更新是否完整。')
   })
-  const page = win.webContents
-  if (page.session !== profile) { win.destroy(); throw Error('Unexpected secondary profile') }
   let switching = false, manual = false, generation = 0
   let accounts, disconnectWuxie, disconnectReady
   const active = () => live(win) && pages.has(page)
   const autoClean = () => !!(global.config && typeof global.config.get === 'function' && global.config.get(SETTING) === true)
-  const cleanupError = '副窗登录状态清理失败，已停止登录。请从「副窗操作」重试切换账号。'
+  const cleanupError = '副窗登录状态清理失败，已停止登录。请点击左上角副窗标题，重试切换账号。'
+
+  function updatePlayer(round, id, nickname) {
+    if (!active() || round !== generation || page.isDestroyed() || page.session !== profile ||
+        !isGameURL(page.getURL())) return
+    if (id === '' && nickname === '') return setTitle()
+    if (typeof id !== 'string' || !/^[1-9]\d{0,19}$/.test(id) ||
+        typeof nickname !== 'string' || nickname.length > 128) return
+    const name = nickname.replace(/[\u0000-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069]/g, '').trim()
+    if (name) setTitle(titlePrefix + name + '（ID ' + id + '）')
+  }
 
   function loginKeys() {
     const keys = manual ? LOGIN_KEYS.concat('SGS_LASTLOGIN_ACCOUNT', 'SGS_LASTLOGIN_ACCOUNT1')
@@ -209,13 +221,14 @@ function openWindow(owner) {
   async function inject() {
     const round = generation
     const url = page.getURL()
-    if (!isLoginURL(url) && !/^https:\/\/web\.sanguosha\.com\/220\/h5_2\//.test(url)) return
+    if (!isLoginURL(url) && !isGameURL(url)) return
     try {
       await installer.whenIdle()
       if (!active() || round !== generation) return
       const source = await fs.promises.readFile(path.join(directory, '三国杀打小抄.js'), 'utf8')
       if (!active() || round !== generation) return
       if (!source.trim()) throw Error('Missing script')
+      if (isGameURL(url)) page.send('xc:secondary:player-init', round)
       // The renderer rechecks the target in case a redirect raced the IPC request.
       const loaded = await page.executeJavaScript('(() => { if (location.origin+location.pathname !== ' +
         JSON.stringify(new URL(url).origin + new URL(url).pathname) +
@@ -233,14 +246,16 @@ function openWindow(owner) {
   if (!pages.size) {
     ipcMain.on('xc:secondary:login', loginPolicy)
     ipcMain.on('xc:secondary:failed', loginFailed)
+    ipcMain.on('xc:secondary:player', playerChanged)
   }
-  pages.set(page, { number, win, profile, loginKeys, cleanupError })
+  pages.set(page, { number, win, profile, loginKeys, cleanupError, updatePlayer })
   win.once('closed', () => {
     pages.delete(page)
     group.remove(win)
     if (!pages.size) {
       ipcMain.removeListener('xc:secondary:login', loginPolicy)
       ipcMain.removeListener('xc:secondary:failed', loginFailed)
+      ipcMain.removeListener('xc:secondary:player', playerChanged)
     }
     if (disconnectReady) disconnectReady()
     if (disconnectWuxie) disconnectWuxie()
@@ -250,12 +265,12 @@ function openWindow(owner) {
     win.on('close', event => {
       if (!confirm(win, '关闭官服副窗 ' + number + '？其他窗口将继续运行。', '关闭副窗')) event.preventDefault()
     })
-    win.on('page-title-updated', event => event.preventDefault())
     page.on('will-navigate', guard)
     page.on('will-redirect', guard)
     page.on('did-start-navigation', (_, url, inPlace, main) => {
       if (main && !inPlace) {
         generation++
+        setTitle()
         if (accounts) accounts.close()
       }
     })
@@ -265,19 +280,19 @@ function openWindow(owner) {
     })
     page.on('new-window', event => event.preventDefault())
     accounts = require('./secondary-accounts').createSecondaryAccounts({
-      win, profile, installer, active, notice: message => notice(win, message)
+      win, page, bounds, profile, installer, active, notice: message => notice(win, message)
     })
     try {
-      disconnectWuxie = require('./wuxie-coordinator').connectWuxie({ ipcMain, owner, win, profile })
+      disconnectWuxie = require('./wuxie-coordinator').connectWuxie({ ipcMain, owner, win, page, profile })
     } catch (_) {
       notice(owner, '无懈联动模块未就绪，副窗仍可正常使用。')
     }
     try {
-      disconnectReady = require('./room-ready-coordinator').connectRoomReady({ ipcMain, owner, win, profile })
+      disconnectReady = require('./room-ready-coordinator').connectRoomReady({ ipcMain, owner, win, page, profile })
     } catch (_) {
       notice(owner, '准备联动模块未就绪，副窗仍可正常使用。')
     }
-    win.setMenu(Menu.buildFromTemplate([{ label: '副窗操作', submenu: [
+    const menu = Menu.buildFromTemplate([
       { label: '账号选择', click: accounts.open },
       { label: '切换账号…', click() {
         if (!switching && confirm(win, '仅退出副窗账号并返回官服登录页？', '切换账号')) void navigate(loginURL, true)
@@ -292,11 +307,11 @@ function openWindow(owner) {
       { label: '返回主窗口', click: () => { if (live(owner)) focus(owner) } },
       { type: 'separator' },
       { label: '关闭副窗', click: () => win.close() }
-    ] }]))
+    ])
     require('./card-theme-assets').bootstrapCardThemeAssets()
     require('./card-effect-assets').bootstrapCardEffectAssets()
     require('./card-face-theme-assets').bootstrapCardFaceThemeAssets()
-    win.show()
+    show(menu)
     void navigate(loginURL, false)
   } catch (error) { win.destroy(); throw error }
 }

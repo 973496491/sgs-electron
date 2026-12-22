@@ -58,6 +58,21 @@
     },
     {
       "sourceRoot": "repo",
+      "source": "electron-next/src/electron/secondary-frame.js",
+      "target": "modules/runtime/secondary-frame.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/secondary-frame.html",
+      "target": "modules/runtime/secondary-frame.html"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/electron/secondary-frame-preload.js",
+      "target": "modules/runtime/secondary-frame-preload.js"
+    },
+    {
+      "sourceRoot": "repo",
       "source": "electron-next/src/adapters/wuxie-client.js",
       "target": "modules/adapters/wuxie-client.js"
     },

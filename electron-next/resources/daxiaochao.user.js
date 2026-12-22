@@ -21985,12 +21985,31 @@
           );
       })();
   }
+  // Publish the panel's verified role, never the login account or the temporary copy label.
+  const secondaryPlayerTitle = (() => {
+    let revision = 0;
+    function send(id, nickname) {
+      try { window.xcSecondaryPlayer?.update(id, nickname); }
+      catch (_) { appendLocalSkinDebugLine("[多开] 副窗人物标题更新失败", false, "debug"); }
+    }
+    return {
+      reset() { revision++; send("", ""); },
+      bind(player) {
+        const current = ++revision, id = player.userID;
+        return () => {
+          if (current === revision && player.userID === id && player.nickname)
+            send(String(id), player.nickname);
+        };
+      }
+    };
+  })();
   async function login() {
     gameClientInitialization.note("login:entered");
     var n;
     const t = _0x47c207;
     try {
       if (!_0x11ab4e[t(718)] || _0x50f8c1[t(1107)](_0x11ab4e[t(718)])) return;
+      const publishPlayerTitle = secondaryPlayerTitle.bind(_0x11ab4e);
       window[t(557)][t(171)]()[t(1107)](t(440)) &&
         laya.on(t(340), window, function () {
           this[t(557)]();
@@ -22027,6 +22046,7 @@
                   Level: c,
                   vipLevel: u,
                 }),
+                publishPlayerTitle(),
                 !0
               );
           },
@@ -35867,6 +35887,7 @@
     );
   }
   function Exit() {
+    secondaryPlayerTitle.reset();
     systemContextCompatibility.stop();
     gameClientInitialization.dispose();
     seatOverlay.dispose();
@@ -40777,6 +40798,7 @@
         shaCountDisplay.onMessage(rn),
         linkedWuxie.message(rn, n),
         linkedRoomReady.message(rn, n),
+        rn === "ClientLogoutRep" && secondaryPlayerTitle.reset(),
         peiXiuAssist.onMessage(rn),
         seatOverlay.onMessage(rn),
         logLightRoomDispatchProbe(n, an, rn),
@@ -40784,7 +40806,8 @@
         n[J(633)] &&
           n[J(633)] != _0x58eae0[J(633)] &&
           [J(829), J(443), J(734), J(667)][J(591)](rn) &&
-          ((_0x58eae0[J(633)] = n[J(633)]),
+          (secondaryPlayerTitle.reset(),
+          (_0x58eae0[J(633)] = n[J(633)]),
           (_0x58eae0[J(590)] = n[J(610)] || _0x58eae0[J(590)] || ""),
           (_0x58eae0[J(413)] =
             n[J(699)] ||

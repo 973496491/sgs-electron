@@ -82,7 +82,7 @@ function prepare(index) {
   linkedWuxie.start()
   linkedWuxie.start()
 }
-module.exports = async function ({primary, main, child, left, run, pass, until, pause, results}) {
+module.exports = async function ({primary, main, child, gamePage, left, run, pass, until, pause, results}) {
   // Windows are hidden for the entire test. Only the host focus check is substituted.
   let focus = main
   for (const w of [main, child]) {
@@ -130,7 +130,7 @@ module.exports = async function ({primary, main, child, left, run, pass, until, 
   })
   results.wuxiePoint = point
   for(const type of ['mouseDown','mouseUp']){
-    child.webContents.sendInputEvent({type,...point,button:'left',clickCount:1,modifiers:type==='mouseDown'?['leftButtonDown']:[]})
+    gamePage().sendInputEvent({type,...point,button:'left',clickCount:1,modifiers:type==='mouseDown'?['leftButtonDown']:[]})
     await pause()
   }
   await until('selector mouse click sends to bar',async()=> (await hits()).join('|')==='bar,bar|selector,selector')
