@@ -40,6 +40,9 @@ const definitions = [
   { id: "ten-year-voice-bindings", file: "src/features/ten-year-voice-bindings.js", name: "createTenYearVoiceBindings" },
   { id: "ten-year-voice", file: "src/features/ten-year-voice.js", name: "createTenYearVoice" },
   { id: "skin-catalog-client", file: "src/features/skin-catalog-client.js", name: "createSkinCatalogClient" },
+  { id: "browser-skin-download", file: "src/adapters/browser-skin-download.js", name: "createBrowserSkinDownload" },
+  { id: "browser-catalog-worker", file: "src/features/browser-catalog-worker.js", name: "browserCatalogWorker", inline: require("./build-browser-catalog.cjs") },
+  { id: "browser-skin-catalog", file: "src/features/browser-skin-catalog.js", name: "createBrowserSkinCatalog" },
   { id: "native-skin-tabs", file: "src/features/native-skin-tabs.js", name: "createNativeSkinTabs" },
   { id: "xushao-client", file: "src/adapters/xushao-client.js", name: "createXuShaoClient" },
   { id: "xushao-assist", file: "src/features/xushao-assist.js", name: "createXuShaoAssist" },
@@ -63,7 +66,7 @@ function assemble(source) {
     const factory = require(path.join(root, definition.file));
     assert.equal(typeof factory, "function");
     const text = begin + "\n  // Source: " + definition.file + "; run npm run build:userscript. Do not edit this block.\n" +
-      "  const " + definition.name + " = " + factory.toString().replace(/\r\n/g, "\n").replace(/\n(?=.)/g, "\n  ") + ";\n" + end;
+      "  const " + definition.name + " = " + (definition.inline ? definition.inline(factory) : factory.toString()).replace(/\r\n/g, "\n").replace(/\n(?=.)/g, "\n  ") + ";\n" + end;
     output = output.slice(0, start) + text + output.slice(finish + end.length);
   }
   return newline === "\r\n" ? output.replace(/\n/g, "\r\n") : output;

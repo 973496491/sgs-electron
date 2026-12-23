@@ -39,13 +39,15 @@ function setup(storage) {
     source.indexOf('  function findLocalSkinLayoutParent('));
   // Generic native defaults in this combined fixture; real bucket eligibility is tested separately.
   h.window.__xcNativeSkinTabs={canUseNativeSkin:(gid,sid)=>sid===88||sid===999||h.tabs.canUseNativeSkin(gid,sid)};
-  const boot = new Function('window', 'Laya', 'document', 'getLocalSkinDebugState', 'appendLocalSkinDebugLine',
+  const catalogCalls=[];
+  const catalog={start(){catalogCalls.push('start')}, stop(){catalogCalls.push('stop')}};
+  const boot = new Function('skinCatalogClient','window', 'Laya', 'document', 'getLocalSkinDebugState', 'appendLocalSkinDebugLine',
     'ensureLocalSkinDebugPanel', 'getLocalSkinDebugResponseName', 'logEightIdentityInterfaceProbe',
     'isLocalSkinDebugResponsePrintIgnored', 'queueLocalSkinDebugResponseDump', 'setTimeout', 'clearTimeout',
     'setInterval', 'clearInterval', 'nativeSkinTabs', 'nativeSkinLink', 'notifyLocalSkinError','notifyLocalSkinInfo',
     source.slice(a, b) + source.slice(c, d) + controls +
     'return {runLocalSkinEnableInline,localSkinSelections,localOptimization};')(
-      h.window, h.window.Laya, {}, () => state, text => h.logs.push(text), () => {},
+      catalog,h.window, h.window.Laya, {}, () => state, text => h.logs.push(text), () => {},
       o => o.className || '', () => {}, () => true, () => {}, h.window.setTimeout,
       h.window.clearTimeout, () => 0, () => {}, h.tabs,h.link,e=>{throw e},()=>{});
   const input=Object.assign(new EventTarget(),{isConnected:true});
@@ -59,7 +61,7 @@ function setup(storage) {
     state.respHook(response); scene.generalSkinUpdateRep(response);
     return entry;
   }
-  return { h, state, boot, seat, receive, requests, input, mount, toggle, get wireDefault() { return wireDefault; } };
+  return { h, state, boot, seat, receive, requests, input, mount, toggle, catalogCalls, get wireDefault() { return wireDefault; } };
 }
 
 async function initialize(firstName) {
@@ -101,6 +103,7 @@ function choose(env, windowName, gid = 6, tabKey = 'peer:107', skinID = 10702, l
   page.toggle(true);page.mount();
   assert.equal(page.state.loadCount,1);assert.equal(JSON.parse(disk.getItem(key)).enabled,true);
   page.boot.localOptimization.dispose();assert.equal(JSON.parse(disk.getItem(key)).enabled,true);
+  assert.deepEqual(page.catalogCalls,['start','stop']);
   const restart=setup(disk);
   restart.h.window.XC.userID=77;
   restart.mount();assert.ok(restart.state.started && restart.input.checked);

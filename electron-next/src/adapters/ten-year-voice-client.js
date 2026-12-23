@@ -9,8 +9,8 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
     if (!audio?.ctx?.decodeAudioData) throw Error('声音引擎不可用');
     let url,bytes;
     if (mobile && file.startsWith('mobile/')) {
-      url=mobile.audioUrl(file);
       bytes=await mobile.audioBytes(file,signal);
+      url=mobile.audioUrl(file);
     } else {
       if (!/^[\w-]+\/[\w-]+\.(mp3|wav|ogg)$/.test(file)) throw Error('声音路径不可用');
       url = root + file;

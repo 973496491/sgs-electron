@@ -1,8 +1,25 @@
-// @grant none: browser media comes from files chosen by the user, matched against the frozen manifest.
+// Keep existing imports across append-only catalog revisions. A gallery file
+// uses its manifest digest as key, never a potentially reused display name.
 module.exports = function createMobileLocalMedia({window,catalog,md5,log}) {
-  const media=new Map(), urls=new Map(), allowed=new Map();
-  for(const [path,size] of catalog.assets) allowed.set(path.split('/').pop(),size);
-  const name=path=>path.split('/').pop();
+  const media=new Map(), urls=new Map(), allowed=new Map(), waiting=new Map();
+  const name=path=>{
+    const gallery=/^gallery(?:-audio)?\/([a-f0-9]{32})\/[\w-]+\.(png|jpg|mp3|wav|ogg)$/.exec(path);
+    return gallery ? gallery[1]+'.'+gallery[2] : path.split('/').pop();
+  };
+  let indexed=0;
+  function sync() {
+    while(indexed<catalog.assets.length) {
+      const [path,size]=catalog.assets[indexed++];
+      const key=name(path);
+      allowed.set(key,size);
+      const cached=waiting.get(key);
+      if(cached && cached.size===size) {
+        media.set(key,cached);
+        waiting.delete(key);
+      }
+    }
+  }
+  sync();
   let generation=0, pending, chooser;
   function store(mode,action) {
     return new Promise((resolve,reject)=>{
@@ -25,18 +42,24 @@ module.exports = function createMobileLocalMedia({window,catalog,md5,log}) {
     const token=generation;
     return pending=store('readonly',s=>s.getAll()).then(records=>{
       if (token!==generation) return;
-      for (const {file,blob} of records) if (allowed.get(file)===blob.size) media.set(file,blob);
+      // The previous online catalog may have contained files that the
+      // embedded table will not know until the worker has restored its cache.
+      for (const {file,blob} of records) {
+        if (allowed.get(file)===blob.size) media.set(file,blob);
+        else if(!allowed.has(file))waiting.set(file,blob);
+      }
     }).catch(()=>log('本地素材缓存暂不可用'));
   }
   async function importFiles(files) {
     const token=generation;
     await attach();
+    sync();
     const verified=new Map();
     for(const file of files) {
       if (token!==generation) return 0;
       if (file.size>64*1048576 || allowed.get(file.name)!==file.size || verified.has(file.name)) continue;
       if (md5(new Uint8Array(await file.arrayBuffer()))!==file.name.split('.')[0]) continue;
-      const type={jpg:'image/jpeg',png:'image/png',mp3:'audio/mpeg',zip:'application/zip'}[file.name.split('.').pop()];
+      const type={jpg:'image/jpeg',png:'image/png',mp3:'audio/mpeg',ogg:'audio/ogg',wav:'audio/wav',zip:'application/zip'}[file.name.split('.').pop()];
       verified.set(file.name,file.slice(0,file.size,type));
     }
     if (token!==generation || !verified.size) return 0;
@@ -75,7 +98,7 @@ module.exports = function createMobileLocalMedia({window,catalog,md5,log}) {
   function clear() {
     generation++; pending=null; chooser=null;
     for(const src of urls.values()) window.URL.revokeObjectURL(src);
-    urls.clear(); media.clear();
+    urls.clear(); media.clear(); waiting.clear();
   }
-  return {attach,importFiles,choose,has,url,bytes,clear};
+  return {attach,importFiles,choose,has,url,bytes,sync,clear};
 };

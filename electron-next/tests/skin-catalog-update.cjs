@@ -133,13 +133,19 @@ async function run() {
   assert.equal(pointer().records[0].content,rollback.sources.ten.content);
   manifest=publish(root,v1,versions(),base.ten);
   const late=temp();
+  // Hold only the mobile response until the round is over. A 450 ms budget
+  // also timed out the healthy source on machines with slower worker startup.
+  let releaseMobile;
   override=(file,res)=>{
     if(file==='manifest.json'){setTimeout(()=>send(res,read(file)),90);return true}
-    if(file.startsWith(manifest.sources.mobile.sha256)){setTimeout(()=>send(res,read(file)),600);return true}
+    if(file.startsWith(manifest.sources.mobile.sha256)){releaseMobile=()=>send(res,read(file));return true}
   };
-  const slow=await session(late,450).done;
+  const slow=await session(late).done;
+  assert(releaseMobile,'mobile download never started');
+  releaseMobile();
   assert.equal(slow.events.find(e=>e.name==='mobile').status,'timeout');
   assert.equal(slow.events.find(e=>e.name==='ten').status,'updated');
+  assert(fs.existsSync(path.join(late,'skin-catalog-cache','ten.json')));
   await wait(350);
   assert(!fs.existsSync(path.join(late,'skin-catalog-cache','mobile.json')));
   override=(_,res)=>{res.on('close',()=>{});return true};

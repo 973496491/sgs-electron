@@ -57,6 +57,12 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   const worn = new Map();
   let versions = catalog.versions, tenVoiceRevision = 0;
   let staticCount = catalog.skins.length, dynamicCount = dynamicCatalog.length;
+  // Only include live keys and asset slots. On a new browser session reproject
+  // complete rows against these slots without reusing an old append offset.
+  function catalogSnapshot() {
+    return {ten:{catalog:{skins:[...rows.values()].map(row=>[row[0]])},dynamicCatalog:[]},
+      mobile:mobile?.snapshot?.() || {assets:[],entries:[]}};
+  }
   function updateCatalog({ten, mobile: hand}) {
     const c = context();
     const missing = active ? renderAvatars(c).filter(avatar=>!targetFor(avatar)) : [];
@@ -85,7 +91,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     }
     // Existing bindings observe the same revision as both picker and library.
     // Do not redraw a still-valid worn portrait or send a skin request.
-    if (missing.some(avatar=>targetFor(avatar))) onSeatReady();
+    if (missing.some(avatar=>targetFor(avatar)) || hand && mobile?.online && active) onSeatReady();
     else if (active && (ten?.voice || hand)) voiceObserver?.();
   }
   function clearForms() {
@@ -94,7 +100,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   }
   async function changeForm(target,id,manual=false) {
     const row=mobile?.byId.get(id), gid=target.gid;
-    if (!row || !mobile.ready(row) || row[10].root!==target.row[10].root || !sameTarget(target,targetFor(target.avatar))) return false;
+    if (!row || (!mobile.online && !mobile.ready(row)) || row[10].root!==target.row[10].root || !sameTarget(target,targetFor(target.avatar))) return false;
     formJobs.get(gid)?.abort();
     const job=new window.AbortController();
     formJobs.set(gid,job);
@@ -219,20 +225,24 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     const dynamicNames = new Set(candidates.filter(row => row[9]).map(row => nameKey(row[2])).filter(Boolean));
     return candidates.filter(row => row[9] || !dynamicStatics.has(String(row[1])) && !dynamicNames.has(nameKey(row[2])))
       .sort((a, b) => Number(!!a[9]) - Number(!!b[9]) || Number(a[0] !== Number(a[1])) - Number(b[0] !== Number(b[1])) || Number(a[0]) - Number(b[0]))
-      .concat((mobile?.pages.get(general.family)?.get(label) || []).filter(mobile?.ready || Boolean))
+      .concat((mobile?.pages.get(general.family)?.get(label) || []).filter(mobile?.listable || mobile?.ready || Boolean))
       .filter(row => {
         const key = artKey(row), name = nameKey(row[2]);
         if (seen.has(key) || name && seenNames.has(name)) return false;
         seen.add(key); if (name) seenNames.add(name); return true;
       }).map(row => {
       const pair = urls(row);
+      // Native InitBaseData ignores an empty URL. Keep the card selectable
+      // while its verified seat image is being acquired by fixItems.
+      const seatUrl=pair.seat || 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
+      const preview=()=>row[10] && mobile.online ? urls(row).preview || seatUrl : pair.preview || pair.big;
       // Native item.InitData consumes these static display fields. 0 is a real OL default,
       // while the separate entry key distinguishes every source row and its using marker.
       const identity = row[10] ? { __xcMobileEntry: row[0], __xcSkinKey:'mobile:'+row[0] } :
         { __xcTenYearEntry:String(row[0]), __xcSkinKey:'ten:'+row[0] };
       return { skinID:0, generalID:Number(gid), skinname:row[2], ...identity, __xcVoicePage:label,
-        SkinSeatUrl:pair.seat, SkinUrlInWindow:pair.seat,
-        SkinUrlInTip:pair.seat, SkinBigUrl:()=>pair.preview || pair.big, SkinMaxUrl:()=>pair.preview || pair.big,
+        SkinSeatUrl:seatUrl, SkinUrlInWindow:seatUrl,
+        SkinUrlInTip:seatUrl, SkinBigUrl:preview, SkinMaxUrl:preview,
         BaseInfo: null, CanUpdate: false, CanCompose: false, IsManyStateDyskin: false, IsSkillEffect: false,
         canUpdateDynamic: () => false, skinlevel1: () => Math.min(4, Math.max(0, row[3] - 1)),
         IsBanner: !!row[5], SkinsizeType: row[5] ? 1 : 2 };
@@ -253,6 +263,24 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       if (own) Object.defineProperty(object, name, own); else delete object[name];
     };
   }
+  function prepareMobilePreview(view,item,row) {
+    const state=views.get(view), data=item.skinData;
+    if(!state || state.disposed || !row || !mobile.needsSeat(row))return;
+    if(!state.previews)state.previews=new Map();
+    if(state.previews.has(data))return;
+    const request=new window.AbortController();
+    state.previews.set(data,request);
+    mobile.prepareSeat(row,request.signal).then(()=>{
+      if(!active || request.signal.aborted || state.disposed || view.destroyed || item.destroyed ||
+        state.scene!==context().scene || state.account!==account() || item.skinData!==data ||
+        !view.itemList?.includes(item) || mobile.byId.get(row[0])!==row)return;
+      const url=mobile.urls(row).seat;
+      data.SkinSeatUrl=data.SkinUrlInWindow=data.SkinUrlInTip=item.skinUrl=url;
+      if(item.skinImg)item.skinImg.skin=url;
+    }).catch(e=>{
+      if(!request.signal.aborted)log('手杀预览不可用 '+row[0]+' '+e.message);
+    }).finally(()=>state.previews?.delete(data));
+  }
   function fixItems(view) {
     if (!active) return;
     const selected = choice(view.realGeneralID), id = selected && String(selected[0]);
@@ -268,6 +296,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       if (publicUsing?.writable) item.IsUsing = using;
       if (item.useTex) item.useTex.visible = using;
       if (!entry) continue;
+      if (mobile?.online && item.skinData.__xcMobileEntry) prepareMobilePreview(view,item,mobile.byId.get(entry));
       // Native KU/z_ adopts the PNG's physical size unless explicitly sized. Ten-year
       // seat images are commonly 229x270; fit the native 146x172 card slot before load completes.
       item.skinImg?.size?.(146, 172);
@@ -292,6 +321,8 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   function cancelView(view) {
     const state=views.get(view);
     if (!state) return;
+    for (const request of state.previews?.values() || []) request.abort();
+    state.previews?.clear();
     state.token++; state.loading?.abort(); state.loading=null;
   }
   function bindView(view) {
@@ -347,7 +378,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
           throw error;
         }
       }
-      const row = rowFor(source);
+      const row = rowFor(source) || (mobile?.online && mobile.byId.get(source));
       if (!row) return;
       const seat = c.selfSeat, page=item.skinData.__xcVoicePage;
       const primary = portraitOwner(c.scene?.SelfSeatUi?.seatAvatar || getAvatars()?.[0]);
@@ -394,7 +425,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     });
     if (clickUndo) state.undo.push(clickUndo);
     const destroyUndo = wrap(view, 'destroy', function (original, args) {
-      state.disposed = true; state.token++; state.loading?.abort();
+      state.disposed = true; cancelView(this);
       try { return original.apply(this, args); }
       finally { for (const undo of state.undo.reverse()) undo(); views.delete(this); boundViews.delete(this); }
     });
@@ -567,6 +598,12 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   function sync() {
     if (!active) return;
     const current = context();
+    for (const [avatar,job] of restoringMedia) {
+      if(avatar.destroyed || avatar.generalCard!==job.card || avatar.seat!==current.selfSeat ||
+         current.scene!==job.scene || account(current)!==job.owner) {
+        job.request.abort(); restoringMedia.delete(avatar);
+      }
+    }
     if (avatarScene!==current.scene || avatarAccount!==account(current)) {
       resetPortrait(); failed.clear();
     }
@@ -707,9 +744,32 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     });
     log('已启用全表同名合页：' + staticCount + '条静态/' + dynamicCount + '条SK动态候选，选择时验证');
   }
+  const restoringMedia=new Map();
+  function restoreMobile(avatar) {
+    if(!mobile?.online || !avatar || avatar.destroyed)return;
+    const c=context(), owner=account(c), seat=c.selfSeat, card=avatar.generalCard, gid=Number(card?.CardId);
+    if(!owner || !c.scene || c.scene.destroyed || c.scene.IsViewer || c.scene.IsReplay || c.scene.replayBar ||
+       c.scene.SelfSeatUi?.viewer || !seat || seat.IsSelf===false || avatar.seat!==seat ||
+       ![Number(seat.GeneralId),Number(seat.General2Id)].includes(gid))return;
+    const row=mobile.byId.get(saved[owner]?.[gid]);
+    if(!row || mobile.ready(row))return;
+    const previous=restoringMedia.get(avatar);
+    if(previous && previous.row===row && previous.card===card && previous.scene===c.scene && previous.owner===owner)return;
+    previous?.request.abort();
+    const job={row,card,scene:c.scene,owner,request:new window.AbortController()};
+    restoringMedia.set(avatar,job);
+    mobile.validate(row,job.request.signal).then(()=>{
+      if(!active || job.request.signal.aborted || avatar.generalCard!==card || avatar.seat!==seat ||
+         context().scene!==c.scene || owner!==account() || targetFor(avatar)?.row!==row)return;
+      onSeatReady();
+    }).catch(e=>{
+      if(!job.request.signal.aborted)log('手杀穿戴素材不可用 '+row[0]+' '+e.message);
+    }).finally(()=>{if(restoringMedia.get(avatar)===job)restoringMedia.delete(avatar)});
+  }
   function onSeatReady() {
     sync();
     for (const avatar of renderAvatars()) {
+      restoreMobile(avatar);
       const target = targetFor(avatar), row = target?.row;
       if (row && !sameTarget(requests.get(avatar), target)) {
         avatar.removeSkeleton?.(); avatar.loadSkin(urls(row).big);
@@ -722,12 +782,14 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   }
   function detach(restoring) {
     active = false; portrait = loadingPortrait = null; clearForms(); worn.clear();
+    for(const job of restoringMedia.values())job.request.abort();
+    restoringMedia.clear();
     unmountSettings();
     dynamic?.detach(); mobile?.motion?.reset(); mobile?.clear(); failed.clear();
     for (const cancel of [...pendingImages]) cancel();
     checked.clear();
     for (const view of boundViews) {
-      const state = views.get(view); state.disposed = true; state.token++; state.loading?.abort();
+      const state = views.get(view); state.disposed = true; cancelView(view);
       for (const release of state.undo.reverse()) release();
       views.delete(view);
     }
@@ -949,7 +1011,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       if (active && token===lifecycle) { mediaRevision++; onSeatReady(); done(); }
     });
   } : null;
-  return { attach, detach, updateCatalog, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
+  return { attach, detach, updateCatalog, catalogSnapshot, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
     unmountSettings, setScales, getScales: () => {
       const { static, dynamic } = displayFor(targetFor()); return { static, dynamic };
     },

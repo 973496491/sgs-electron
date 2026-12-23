@@ -115,5 +115,13 @@ const file=(name,bytes)=>({name,size:bytes.length,arrayBuffer:async()=>bytes.buf
   local.clear();
   assert.equal(local.has(0),false);
   assert.equal(await local.importFiles([file(hash+'.mp3',raw)]),1);
+  const late={assets:[]};
+  const reopened=createLocal({window:fakeWindow,catalog:late,md5:player.mobileMd5,log:t=>storeLogs.push(t)});
+  await reopened.attach();
+  late.assets.push(fakeCatalog.assets[0]);
+  reopened.sync();
+  assert(reopened.has(0),'a late catalog must find files imported before reload');
+  assert.deepEqual(Buffer.from(await reopened.bytes(fakeCatalog.assets[0][0])),raw);
+  reopened.clear();
   process.stdout.write('PASS mobile voice resources: manifest, downloader selection, offline import and cache limits\n');
 })().catch(error=>{process.stderr.write(error.stack+'\n');process.exitCode=1;});

@@ -15,17 +15,36 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
   function flushCatalogs() {
     if (!active || pages.size) return;
     while (pendingCatalogs.length) {
-      const changes=pendingCatalogs.shift();
-      try { extension.updateCatalog(changes); }
-      catch (error) { failure('目录切换失败',error); }
+      const job = pendingCatalogs.shift();
+      job.signal?.removeEventListener('abort', job.cancel);
+      try {
+        extension.updateCatalog(job.changes);
+        job.resolve({ok:true});
+      } catch (error) {
+        failure('目录切换失败',error);
+        job.resolve({ok:false, reason:error.message});
+      }
     }
   }
-  function stageCatalog(changes) {
-    if (!active) return;
-    // Each source is atomic and independent; do not let a failed mobile
-    // refresh suppress the matching ten-year art and voice generation.
-    for (const name of ['ten','mobile']) if (changes[name]) pendingCatalogs.push({[name]:changes[name]});
+  function stageCatalog(changes, signal) {
+    // Electron owns its accepted patches across remounts. Browser jobs instead
+    // carry a lifetime signal and can reconstruct the patch from a full snapshot.
+    const receipts = {queued:active && pages.size>0};
+    for (const name of ['ten','mobile']) if (changes[name]) {
+      receipts[name] = new Promise(resolve => {
+        if (!active || signal?.aborted) return resolve({ok:false,reason:'已停用'});
+        const job = {changes:{[name]:changes[name]},signal,resolve};
+        job.cancel = () => {
+          const index = pendingCatalogs.indexOf(job);
+          if (index >= 0) pendingCatalogs.splice(index,1);
+          resolve({ok:false,reason:'已取消'});
+        };
+        signal?.addEventListener('abort',job.cancel,{once:true});
+        pendingCatalogs.push(job);
+      });
+    }
     flushCatalogs();
+    return receipts;
   }
   const diagnosticIDs = new WeakMap();
   let nextDiagnosticID = 0, sequence = 0, lastEvent = '', lastError = '';

@@ -132,6 +132,7 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
       stopButton.disabled = true;
       if (note != null) message.textContent = note;
       if (!old) return;
+      old.request?.abort();
       window.clearTimeout(old.timeout);
       old.button.textContent = old.caption;
       old.button.setAttribute('aria-pressed','false');
@@ -188,6 +189,13 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
       try {
         // Unregistered or cleared mobile sources throw here; keep the failure inside the guarded path.
         const url = file[0].startsWith('mobile/') ? mobile.audioUrl(file[0]) : base + file[0];
+        if (!url && mobile?.online) {
+          active.request = new window.AbortController();
+          mobile.audioBytes(file[0],active.request.signal).then(()=>{
+            if(current===active && live())stop('配音已就绪，请再次点击试听');
+          },()=>failed('配音加载失败'));
+          return;
+        }
         audio.volume = level;
         audio.src = url;
         // Keep play inside the click gesture, including on embedded Chromium.

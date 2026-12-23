@@ -588,6 +588,21 @@
     },
     {
       "sourceRoot": "repo",
+      "source": "electron-next/src/adapters/browser-skin-download.js",
+      "target": "modules/adapters/browser-skin-download.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/features/browser-catalog-worker.js",
+      "target": "modules/features/browser-catalog-worker.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/features/browser-skin-catalog.js",
+      "target": "modules/features/browser-skin-catalog.js"
+    },
+    {
+      "sourceRoot": "repo",
       "source": "electron-next/src/features/native-skin-tabs.js",
       "target": "modules/features/native-skin-tabs.js"
     },

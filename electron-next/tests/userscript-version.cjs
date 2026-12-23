@@ -34,7 +34,10 @@ check("version synchronization preserves other metadata, business code and line 
     const changed = stampVersion(input, "9.8.7");
     assert.equal(normalized(changed), normalized(input));
     assert.equal(stampVersion(changed, "9.8.7"), changed);
-    assert(changed.includes("// @grant        none"));
+    const tags = name => [...changed.matchAll(new RegExp("^// @" + name + "[ \\t]+([^\\s]+)", "gm"))].map(m => m[1]);
+    assert.deepEqual(tags("grant"), ["unsafeWindow", "GM_xmlhttpRequest"]);
+    assert.deepEqual(tags("sandbox"), ["raw"]);
+    assert.deepEqual(tags("connect"), ["waym.sanguosha.cn", "mres.sanguosha.cn", "sjwx-oss.sanguosha.cn"]);
     assert(changed.includes("// @run-at       document-start"));
   }
 });
@@ -82,7 +85,9 @@ check("actual title and update-notice logic use the same version and do not repe
 });
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "xc-version-build-"));
 try {
-  for (const relative of ["scripts/build-userscript-modules.cjs", ...definitions.map(item => item.file)]) {
+  for (const relative of ["scripts/build-userscript-modules.cjs", "scripts/build-browser-catalog.cjs",
+    ...fs.readdirSync(path.join(project, "src/electron")).filter(f => /^skin-catalog-/.test(f)).map(f => "src/electron/" + f),
+    ...definitions.map(item => item.file)]) {
     const target = path.join(root, relative);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.copyFileSync(path.join(project, relative), target);

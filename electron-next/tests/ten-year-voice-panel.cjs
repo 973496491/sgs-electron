@@ -392,6 +392,35 @@ async function handMobile() {
   a.panel.close();
   assert.equal(a.e.timers.size+a.e.listeners.size,0);
   // 2) Unidentified lines stay playable but have no bind button.
+  const online=setup();
+  online.e.window.AbortController=AbortController;
+  const downloads=[];
+  online.mobile.online=true;
+  let ready=false;
+  online.mobile.audioUrl=()=>ready?'blob:verified':'';
+  online.mobile.audioBytes=(_,signal)=>{
+    const task=deferred();downloads.push({...task,signal});
+    return task.promise.then(()=>{ready=true;});
+  };
+  online.open({realGeneralID:3000408},'曹纯',[{__xcMobileEntry:'cloud-3000408',skinname:'神锋靖世'}]);
+  currentSelect(online.e,'cloud-3000408');
+  await until(()=>clips(online.e).length>0);
+  const trial=clips(online.e)[0];
+  trial.onclick();
+  assert(!online.e.sounds.at(-1).playing);
+  downloads[0].resolve();
+  await until(()=>online.e.body.textContent.includes('请再次点击试听'));
+  trial.onclick();
+  assert.equal(online.e.sounds.at(-1).src,'blob:verified');
+  assert(online.e.sounds.at(-1).playing);
+  ready=false;
+  trial.onclick();
+  online.panel.close();
+  assert(downloads[1].signal.aborted);
+  downloads[1].resolve();
+  await wait();
+  assert(!online.e.sounds.some(audio=>audio.playing));
+  assert.equal(online.e.body.children.length,0);
   const b=setup();
   b.open({realGeneralID:205501},'孔融',[{__xcMobileEntry:'cloud-205501',skinname:'凛然重义'}]);
   currentSelect(b.e,'cloud-205501');

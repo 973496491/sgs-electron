@@ -34928,6 +34928,21 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "缓存和更新差异 → nativeSkinTabs.stageCatalog → tenYearNative.updateCatalog / mobile.updateCatalog。在用选肤窗口不换表，停用或退出时取消订阅。实验和回退见 docFile。"
     ]
   },
+  userscriptSkinCatalogAudit: {
+    title: "油猴版皮肤与语音自动更新 / 2.0.3 已接入，真实扩展已测，待对局",
+    verifiedAt: "2026-12-23",
+    sourceFile: "electron-next/resources/daxiaochao.user.js",
+    docFile: "doc/本地皮肤目录自动更新任务列表.md",
+    searchKeywords: ["油猴单文件交付", "皮肤与语音自动更新", "台词联合更新", "xcLocalOptimization.v1", "skinCatalogClient.start", "ipcRenderer", "remote.require", "stageCatalog", "tenYearVoiceLibrary.install", "手杀资源表基线不匹配", "MissingAllowOriginHeader", "userscript-catalog-audit", "userscript-catalog-safety", "skin-catalog-browser.cjs", "skin-catalog-boundaries.cjs", "browser-catalog-delivery", "browser-skin-download", "browserCatalogWorker", "xcSkinCatalog.v1", "unsafeWindow", "GM_xmlhttpRequest", "B00", "B01", "B02", "B03", "B04", "B05", "B06", "B07", "B08"],
+    decodedIndexes: {},
+    chain: [
+      "修复前只有 Electron IPC。现由 localSkinSwitch.activate → runLocalSkinEnableInline → skinCatalogClient.start 分端。微端保留 remote + xc:skin-catalog:v1，官方 OL 浏览器页走 createBrowserSkinCatalog。",
+      "browser-catalog-worker 在装配时复用读取器、同名投影与 validateVoice。xcSkinCatalog.v1 按来源保存当前及上一份快照，冷启动恢复、后台检查、验证后 stageCatalog → tenYearNative.updateCatalog → tenYearVoiceLibrary.install。",
+      "两段 IIFE 以 unsafeWindow 取页面。browser-skin-download 在闭包内用 GM_xmlhttpRequest 读取手杀限定资源，mobile-local-media.sync 支持新目录到达后导入，prepareMobilePreview 检查窗口和条目身份。首次手杀试听按提示再次点击。",
+      "flushCatalogs 给出分来源应用结果。缓存失败不套用依赖差异，微端已接收的差异只应用一次。浏览器停用、Exit 或 pagehide 中止旧任务及待切表项，重开按当前素材槽重算。",
+      "Tampermonkey 5.5.1 真实扩展配模拟游戏页验证冷启动、缓存和断网，407603 可见，冥赵云三键各 7 句。实际对局听验待补，见对应文档第十节。"
+    ]
+  },
   localSkinToggle: {
     title: "本地皮肤双向开关与状态记忆 / 关闭恢复主副将",
     verifiedAt: "2026-12-22",

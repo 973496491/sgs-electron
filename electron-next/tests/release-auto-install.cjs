@@ -51,8 +51,19 @@ function controller(target, answers, installer) {
 }
 async function check(name, action) { await action(); passed++; process.stdout.write('PASS ' + name + '\n') }
 async function main() {
-  const built = spawnSync(python, [path.join(project, 'scripts/package_release.py'), '--version', '1.0.0',
-    '--output-directory', packageRoot, '--compression-tool', 'python', '--no-upload', '--no-open'], { encoding: 'utf8', windowsHide: true })
+  // CLI --version intentionally edits the real project. A test version belongs
+  // only in the temporary release, so use the staging function directly.
+  const inputs = ['version.json', 'resources/daxiaochao.user.js'].map(name => path.join(project, name))
+  const before = inputs.map(file => fs.readFileSync(file))
+  const build = [
+    'import os, sys',
+    'from pathlib import Path',
+    'from package_release import build_release',
+    'build_release(Path(sys.argv[1]), Path(os.environ["APPDATA"]) / "SGSOL", "python", "1.0.0")'
+  ].join('\n')
+  const built = spawnSync(python, ['-c', build, packageRoot],
+    { cwd: path.join(project, 'scripts'), encoding: 'utf8', windowsHide: true })
+  inputs.forEach((file, i) => assert(fs.readFileSync(file).equals(before[i]), 'Test changed ' + file))
   assert.equal(built.status, 0, built.stdout + built.stderr)
   await check('download flows into real installation and preserves local settings', async () => {
     const target = fixture('success'), c = controller(target, [0, 1])

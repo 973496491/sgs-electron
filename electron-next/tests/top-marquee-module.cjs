@@ -157,6 +157,7 @@ check("actual core and second-IIFE host wiring share the same instance", () => {
     _0x41a3d0: () => "", handCards: { setMatchActive(value) { assert.equal(value, false); } },
     cardThemeFeature: { dispose() {} },
     cardEffectsFeature: { dispose() {} }, cardThemeClient: { dispose() {} },
+    secondaryPlayerTitle: { reset() {} },
     systemContextCompatibility: { stop() {} }, gameClientInitialization: { dispose() {} },
     seatOverlay: { dispose() {} }, mainPanelDragBinding: null, shaCountDisplay: { dispose() {} },
     linkedWuxie: { stop() {} },

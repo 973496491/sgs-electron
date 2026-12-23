@@ -1,16 +1,17 @@
 // Resolve only validated paths from the mobile manifest or official gallery.
-module.exports = function createMobileSkinAssets({window, assets, md5, offline = null}) {
+module.exports = function createMobileSkinAssets({window, assets, md5, offline = null, download: remote = null}) {
   const root = 'https://mres.sanguosha.cn/update_cloud/public/';
-  const jobs = new Map(), cache = new Map();
+  const jobs = new Map(), cache = new Map(), prepared = new Map();
+  const online = !!(offline && remote);
   let total = 0;
   const cancelled = () => Error('读取已取消');
   function describe(id) {
     const [path,size] = assets[id] || [];
-    const sound=!offline && /^gallery-audio\/([a-f0-9]{32})\/([\w-]+\.(wav|mp3|ogg))$/.exec(path);
+    const sound=/^gallery-audio\/([a-f0-9]{32})\/([\w-]+\.(wav|mp3|ogg))$/.exec(path);
     if(sound && Number.isSafeInteger(size) && size>0 && size<=4*1048576) {
       return {path,size,hash:sound[1],type:sound[3],galleryUrl:'https://sjwx-oss.sanguosha.cn/skins/skins/'+sound[2]};
     }
-    const gallery=!offline && /^gallery\/([a-f0-9]{32})\/([\w-]+\.(png|jpg))$/.exec(path);
+    const gallery=/^gallery\/([a-f0-9]{32})\/([\w-]+\.(png|jpg))$/.exec(path);
     if (gallery && Number.isSafeInteger(size) && size>0 && size<=12*1048576) {
       return {path,size,hash:gallery[1],type:gallery[3],galleryUrl:'https://sjwx-oss.sanguosha.cn/skins/image/'+gallery[2]};
     }
@@ -21,12 +22,18 @@ module.exports = function createMobileSkinAssets({window, assets, md5, offline =
   }
   function url(id) {
     const {path,galleryUrl}=describe(id);
+    if(online && !offline.has(id))return prepared.get(path) || '';
     return offline ? offline.url(path) : galleryUrl || root+path;
   }
-  async function download(info,signal) {
+  function ready(id) {
+    return !offline || offline.has(id) || prepared.has(assets[id]?.[0]);
+  }
+  async function download(id,info,signal) {
     const {path,size,hash}=info;
     let data;
-    if (offline) data = await offline.bytes(path);
+    if (online && !offline.has(id))
+      data = await remote(info.galleryUrl || root+path,size,false,signal,info.type==='zip'?45000:15000);
+    else if (offline) data = await offline.bytes(path);
     else {
       const response=await window.fetch(info.galleryUrl || root+path,{signal,credentials:'omit',redirect:'error'});
       const length=response.headers.get('content-length');
@@ -68,7 +75,7 @@ module.exports = function createMobileSkinAssets({window, assets, md5, offline =
       job={controller,users:0};
       jobs.set(key,job);
       const timer=window.setTimeout(()=>controller.abort(),info.type==='zip'?45000:15000);
-      job.promise=download(info,controller.signal).finally(()=>{
+      job.promise=download(id,info,controller.signal).finally(()=>{
         window.clearTimeout(timer);
         if (jobs.get(key)===job) jobs.delete(key);
       });
@@ -88,6 +95,20 @@ module.exports = function createMobileSkinAssets({window, assets, md5, offline =
       job.promise.then(data=>{ if(!done) finish(resolve,data.slice(0)); },err=>finish(reject,err));
     });
   }
+  function remember(id,blob,signal) {
+    const {path,type}=describe(id);
+    if (!online || signal.aborted || type==='zip' || ready(id))return;
+    prepared.set(path,window.URL.createObjectURL(blob)+'#'+path.split('/').pop());
+  }
+  async function audio(id,signal) {
+    const bytes=await read(id,signal);
+    if(online) {
+      const type={mp3:'audio/mpeg',ogg:'audio/ogg',wav:'audio/wav'}[describe(id).type];
+      if(!type || signal.aborted)throw cancelled();
+      remember(id,new window.Blob([bytes],{type}),signal);
+    }
+    return bytes;
+  }
   async function image(id,signal) {
     const data=await read(id,signal);
     const blob=new window.Blob([data],{type:describe(id).type==='png'?'image/png':'image/jpeg'});
@@ -99,12 +120,15 @@ module.exports = function createMobileSkinAssets({window, assets, md5, offline =
       if (signal.aborted) throw cancelled();
       if (!im.naturalWidth || !im.naturalHeight || Math.max(im.naturalWidth,im.naturalHeight)>8192)
         throw Error('立绘尺寸无效');
+      remember(id,blob,signal);
       return {width:im.naturalWidth,height:im.naturalHeight};
     } finally { window.URL.revokeObjectURL(src); }
   }
   function clear() {
     for (const job of jobs.values()) job.controller.abort();
+    for (const src of prepared.values()) window.URL.revokeObjectURL(src.split('#')[0]);
+    prepared.clear();
     jobs.clear(); cache.clear(); total=0;
   }
-  return {read,url,image,clear};
+  return {read,url,image,audio,ready,online,clear};
 };
