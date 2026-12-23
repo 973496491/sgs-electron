@@ -23,6 +23,23 @@
 
 本文只针对 **OL**。
 
+## 三国秀 / SgxView 本地显示与写入边界（2026-12-23，仅调查）
+
+本节记录原生调用依据。小抄接入按[本地三国秀插件化迁移任务列表](本地三国秀插件化迁移任务列表.md#执行顺序)推进，写入隔离与页面复用的检查见 [V01～V08](本地三国秀插件化迁移任务列表.md#验收矩阵)。
+
+普通版 [sgsGame_a.sgs](https://web.sanguosha.com/220/h5_2/sgsGame_a.sgs) 本次 HTTP Date 为 2026-12-23 14:31:28 UTC，ZIP 5,902,799 字节，SHA-256 `4daf15382caad2ec6393f8e68609e24adbcc461ea2168a15764d737519e09779`。内存读取 JS 25,079,336 字节，SHA-256 `093761dc93a02644886c9d66f179e3187699a7ebdd129b16687f2029776c73be`，未落盘。以下类名仅适用于这份快照。
+
+- `SgxView` 注册为 AYt。形象 14、背景 12、边框 13 走 `updateOneShowView → getMySgxListOnlyoneByType`，同素材按 `FourID = floor(ID / 100)` 归组。套装走 `updateSuitShowView → GetBagSuitNum`，配置 `gn_pub_sanguoxiu_info_config`，排除占位 `3051609`。皮肤秀走 `updateSkinShowView → getMySkinShowListByType`，商品 36 按 usedeffect 首项关联，仍受 `GetGeneralSkinByDynamic` 限制。原画另走 `getMyOriSkinShowByGeneral`。能列出不代表拥有或动态已开启。
+- `sgxUserShowObj`（mYt）接收 `SGX_ITEM_CLICK` 预览。本人展示控件 pv 订阅 `UPDATE_SGX_SHOW → RefreshShow`，普通装扮用 `UpdateAvatarShow`，皮肤秀用 `UpdateSkinShow + UpdateSkinShowBorder`。入场动画另读服务端资料里的 `AvatarShopItemID`。
+- **保存、收藏与觉醒**　`onClickSaveBtn` 除了 `SendMoveGoodsReq → DbsCcMovegoodsReq/20815` 还可能 `addToFavo`，卸框也调用移动物品。mYt 的 `collectionBtn` 经 `addOrDeleteToFavo → saveConfiger` 写 `SGSFAVORITE`，AYt 的同名按钮打开 `SgxCollectWindow`。Vrs 的 `ChangeSkinJxState → UpdateSgxSkinState → CLIENT_UPDATE_SGX_SKIN_FORM_REQ/170198` 先改形态字典再发请求。列表行的 `InitJxBtn` 可在重绘后重新显示按钮。
+- **共享点击与新品写入**　`SGX_ITEM_CLICK` 还被 `SgxCollectDetail` 的 IYt 等监听。mYt 的 `onClickSgxItem` 在普通 SGX 分支收到 36 类商品可直接 `addOrDeleteToFavo`。Vrs 的 `showOutHandler / hideNewIcon → deleteToNew` 若命中 `sgxNewList`，会删除该 FourID、发 `UPDATE_NEW_SGX_COMPLETE` 并调用 `saveNewConfiger → Save(NEWSGSDATA)`。真实背包的 `BAG_ADD_PROP → addToNew` 也可能写新品或自动收藏。两种来源须区分。秀坊预览 `SgxFPreviewWindow` 也创建 Vrs。
+- **页面复用与本人刷新**　`SgxWindow` 的 ViewStack 切走时移除子节点并调用 `Remove`，返回缓存页可能只走 `Reset`，窗口移除才经 `viewStack.Clear → clearChilds` 清理。监听者存在不足以证明页面正在显示。pv 的 `UpdateUserData` 先解绑旧对象、更新 data 并 `RefreshShow`，再注册新监听。它还监听背包和皮肤状态变化。背包 `selfBagFinished` 置真后可观察 `USER_FINAL_GOODS_PACKNTF`。处理建议见[本地三国秀迁移分析](本地三国秀迁移分析.md#四保存收藏和形态是三条独立写入路径)。本次仅核对同一快照源码，未连接账号或发起游戏操作。
+- **小抄实施补记（2026-12-23）**　复核普通版 `sgsGame_a.sgs` SHA-256 `4daf1538…9779` 与 12-23 调查快照一致；解码 `sys_gs_dbs_fs_goodsbaseinfo / gn_pub_sanguoxiu_info_config` 核对 361 个有效三件套组合与 `usedeffect` 皮肤秀品质来源，未新增下载/解密结论。小抄内置 `local-sgx` 按上述原生边界只读改接显示副本、本人节点与本地偏好；主程序原生方法、共享库存查询、协议 20815/170198 和官方收藏写入保持原样。详细模块职责/回归见[架构表](代码架构表.md#本地三国秀--工具箱迁移评估2026-12-23仅调查)与[任务列表](本地三国秀插件化迁移任务列表.md#执行记录)。
+
+- **2026-12-24 快照复核**　同一普通版明文保存在本机 `tmp/sgx-audit-20261223/main.js`，SHA-256 与上文相同。邮件管理器 hei 的 AreaID 返回 Q_i.ServerID。小抄 caller 映射 707 为 decodeClientGetMailNtf，938 为 ClientSkinFromRep，1541 为 ClientGeneralFromRep。Uoi 按国家 1、2、3、4、6、5 和扩展类型过滤武将，sBt 才提供 GetGeneralInfo。tei.GetGeneralSkinByDynamic 取开放且可展示的皮肤再查 canUpdateDynamic。$si 为库存管理器，其 GetGeneralSkinIncludeHide(gid,true,false,false) 能只读取得配置对象，需排除其他武将及隐藏项，再查 GetSkinListBySkinID。mYt 的 initAvatarShow 原引用用于五个订阅的注册与解除，Vrs.showClickHandler 会向其他窗口广播。保留原生解绑身份和本页点击隔离的实现见[迁移分析](本地三国秀迁移分析.md#2026-12-24-风险复查与修复)。本次复核未向真实账号发起操作。
+
+- **2026-12-24 觉醒按钮与首绘**　同一快照的 Nai.DataProvider 只有 setter，可同步触发 drawRenderers。Uis.RendererData 首次赋值会初始化 Vrs，所有分类都构建 JueXingbtn。UF 通过 super.on 处理自身 onMouse，通过覆写的 on/off 把 ChangeSkinJxState 等外部回调转给 eventDispatcher，再由 onMouse 转发事件。普通扁平按钮 loi 和列表行 showSprite 直接派发。已将 UF.on/off 与本机旧版 Laya.EventDispatcher 组合做离线复现，未注入当前微端。
+
 ## 国战本人副将头像与点击事件（2026-12-15，仅复查）
 
 12 月 13 日普通版快照 `tmp/bubble-audit-20261213/main.js` 中，国战 cns 的主头像沿用 g2i / Isi，副将为 `fuSeatUI = new Ne(...)`。General_SkinChanged 经 `fuSeatUI.SetSKin(seat.SkinItem2ID)` 进入副将的 `seatAvatar.SetSkin`。Ne 使用 operateContainer，rLs.OnSomeTextureOver 在父类处理后隐藏玩家名。勿将其他座位的 seatAvatarFu 或主头像半牌测试当作本人副将覆盖证明。UP.clearSkin 清空 generalCard，Reset 还清空 seat。OL Laya 的 TouchManager.onMouseUp 会在按下与松开目标不同时向共同祖先派发点击。隔离复现与修复见[迁移报告第 24.7～24.8 节](十周年皮肤迁移到OL本地链路可行性报告.md)。

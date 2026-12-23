@@ -568,6 +568,16 @@
     },
     {
       "sourceRoot": "repo",
+      "source": "electron-next/src/adapters/local-sgx-client.js",
+      "target": "modules/adapters/local-sgx-client.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/src/features/local-sgx.js",
+      "target": "modules/features/local-sgx.js"
+    },
+    {
+      "sourceRoot": "repo",
       "source": "electron-next/src/features/native-skin-groups.js",
       "target": "modules/features/native-skin-groups.js"
     },

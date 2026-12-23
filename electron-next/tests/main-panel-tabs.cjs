@@ -57,13 +57,21 @@ function verify(data) {
     ['xcClaimsAutomatic','xcClaimsSkipTrial','xcClaimsCollect'].every(key=>id(key)?.closest('article')?.dataset.plugin==='auto-claims') &&
     visible(id('xcClaimsCollect')));
   check('plugin list shows each builtin once', visible(plugins) && plugins.clientHeight > 100 &&
-    [...plugins.querySelectorAll('article')].map(n=>n.dataset.plugin).sort().join() === 'auto-claims,hand-cards,selection-ratings,xushao-assist'  && plugins.querySelectorAll('#xcPluginImport').length === 1 &&
+    [...plugins.querySelectorAll('article')].map(n=>n.dataset.plugin).sort().join() === 'auto-claims,hand-cards,local-sgx,selection-ratings,xushao-assist'  && plugins.querySelectorAll('#xcPluginImport').length === 1 &&
     id('xcPlugin-hand-cardsToggle')?.checked && id('xcHandSortPanel') &&
     plugins.querySelector('[data-plugin="auto-claims"] strong').textContent === '自动领取' &&
     plugins.querySelector('[data-plugin="selection-ratings"] strong').textContent === '武将评分' &&
     !content.querySelector('#xcGeneralRatingsToggle') && plugins.scrollWidth <= plugins.clientWidth &&
     !visible(content) && second.getAttribute('aria-selected') === 'true');
   const xu = id('xcPlugin-xushao-assistToggle'), claims = id('xcPlugin-auto-claimsToggle');
+  const sgx = id('xcPlugin-local-sgxToggle'), sgxCard = sgx.closest('article');
+  const sgxStatus = sgxCard.querySelector('[role="status"]');
+  sgx.click();
+  check('SGX shows the actual waiting reason before login', sgx.checked &&
+    sgxCard.dataset.state === 'waiting' && sgxStatus.textContent === '等待登录账号数据');
+  sgx.click();
+  check('SGX clears the waiting reason when disabled', !sgx.checked &&
+    sgxCard.dataset.state === 'disabled' && sgxStatus.textContent === '已停用');
   const handToggle = id('xcPlugin-hand-cardsToggle'), handSettings = id('xcHandSortPluginSettingsButton');
   check('hand plugin offers settings independently of the common settings gear',
     visible(handSettings) && handSettings.closest('article').dataset.plugin==='hand-cards' && handSettings.textContent==='打开设置');

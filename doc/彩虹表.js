@@ -32724,6 +32724,24 @@ function daxiaochaoRainbowLookup(decoder, index) {
 // Manual lookup notes. Keep these small and searchable; the generated table above
 // remains the source of truth for decoder/index mappings.
 DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
+  localSgxMigration: {
+    title: "本地三国秀 / local-sgx 事件隔离、区服与皮肤秀（2026-12-24）",
+    verifiedAt: "2026-12-24",
+    sourceFile: "electron-next/src/adapters/local-sgx-client.js",
+    docFile: "doc/本地三国秀迁移分析.md",
+    searchKeywords: ["本地三国秀", "local-sgx", "xcLocalSgx.v1", "SgxView", "UPDATE_SGX_SHOW", "SGX_ITEM_CLICK", "NEWSGSDATA", "SGSFAVORITE", "GetBagSuitNum", "gn_pub_sanguoxiu_info_config", "showCatalogue", "ChangeSkinJxState", "170198", "入场特效", "swapEvent", "rowClick", "paintWatch", "MailManager.AreaID", "GetGeneralSkinIncludeHide", "ShowDress", "JueXingbtn", "eventDispatcher", "等待客户端", "bindingIssue", "getReason"],
+    decodedIndexes: {
+      B: { 339: "sys_gs_dbs_fs_goodsbaseinfo", 391: "sys_gs_dbs_fs_goodsbaseinfo.sgs" },
+      _0x3812: { 161: "CheckUserAvatarAnimate", 381: "UserData", 507: "goodsID", 537: "GetSkinListBySkinID", 671: "class", 693: "GameGeneralManager", 707: "decodeClientGetMailNtf", 760: "ServerProxy", 808: "GeneralSkinManager", 938: "ClientSkinFromRep", 1173: "GameGoodsManager", 1391: "DbsCcMovegoodsRep", 1541: "ClientGeneralFromRep" },
+    },
+    chain: [
+      "2026-12-23 已实施内置插件 local-sgx，默认关闭，仅经 setProto/addFrame → builtinPlugins.start() 与 Exit → dispose() 管理。源码 src/features/local-sgx.js + src/adapters/local-sgx-client.js，装配器模块边界 local-sgx-client/local-sgx，发布映射 modules/adapters/local-sgx-client.js 与 modules/features/local-sgx.js。主脚本 XC.initMap.localSgx 懒投影 sys_gs_dbs_fs_goodsbaseinfo.sgs 类型 12/13/14/36 与可选 gn_pub_sanguoxiu_info_config.sgs（缺表不阻断 initMap）。",
+      "2026-12-24 区服取 GameContext.ServerID / MailManager.AreaID，缺失或冲突不读写账号。xcLocalSgx.v1.account.<encodeURIComponent(区服:ClientId)> 的普通装扮 [bg,avatar,border]，皮肤秀及原画 [0,avatar,border]，收藏保留边框。旧 origin/unknown 不自动迁移。",
+      "SgxView.Init/Reset + 350ms 巡检。swapEvent 校验 caller + method，暂停当前框 SGX_ITEM_CLICK，rowClick 直接试穿，保留行选中事件。本地行不调 deleteToNew，接管页阻断 ChangeSkinJxState。保留 initAvatarShow 原引用，仅包裹 ShowDress。退出先撤数据后还原操作，销毁不重绑，恢复失败停用并提示重开。paintWatch 订阅本人、背包、皮肤和形态事件，paintSelf 按装扮和监听代次跳过重复重绘。",
+      "套装按 series / suitSellList 三件去重。GameGeneralManager.getGeneralListByCountry / getGeneralListByExType 获取武将。GeneralSkinManager.GetGeneralSkinIncludeHide 取配置对象，按 generalID、IsSkinShow、IsInComposeTime、canUpdateDynamic、品质和搜索过滤，GetSkinListBySkinID 明确空数组才补。原画按 IsOriSkinGeneral / GetOriSkinId。库存管理器无 GetGeneralSkinByBaseID，武将管理器无 GetGeneralInfo。",
+      "2026-12-24 微端开启后等待客户端。Vrs 的 JueXingbtn 使用 UF.on/off 转发到 eventDispatcher._events，外层 _events.click 是 onMouse。普通行也会初始化此按钮。swapEvent 必须核对实际派发器中的 ChangeSkinJxState，保留鼠标监听。失败原因按窗口记录，经 bindingIssue / getReason 显示在内置插件卡片。专项 28 组及原生方法离线复测通过，修后分端实机待验。"
+    ],
+  },
   skinPackPurchaseChain: {
     title: "购买皮肤包：取消列表，点击直接打开普通礼包1911701购买窗口",
     verifiedAt: "2026-12-07",

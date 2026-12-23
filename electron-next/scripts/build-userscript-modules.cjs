@@ -46,6 +46,8 @@ const definitions = [
   { id: "native-skin-tabs", file: "src/features/native-skin-tabs.js", name: "createNativeSkinTabs" },
   { id: "xushao-client", file: "src/adapters/xushao-client.js", name: "createXuShaoClient" },
   { id: "xushao-assist", file: "src/features/xushao-assist.js", name: "createXuShaoAssist" },
+  { id: "local-sgx-client", file: "src/adapters/local-sgx-client.js", name: "createLocalSgxClient" },
+  { id: "local-sgx", file: "src/features/local-sgx.js", name: "createLocalSgx" },
   { id: "deck-visibility", file: "src/features/deck-visibility.js", name: "createDeckVisibilityPanel" },
   { id: "card-theme-client", file: "src/adapters/card-theme-client.js", name: "createCardThemeClient" },
   { id: "card-theme", file: "src/features/card-theme.js", name: "createCardThemeFeature" },

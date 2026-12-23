@@ -64,7 +64,7 @@ async function verify(pkgs,release) {
   const check=(name,ok)=>{if(!ok)throw Error(name+' '+notice());results.push(name)};
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const q=sel=>document.querySelector(sel), notice=()=>q('#xcPluginImport [role=status]')?.textContent;
-  const onlyBuiltins=()=>[...document.querySelectorAll('#xcPluginList article')].map(n=>n.dataset.plugin).sort().join()==='auto-claims,hand-cards,selection-ratings,xushao-assist';
+  const onlyBuiltins=()=>[...document.querySelectorAll('#xcPluginList article')].map(n=>n.dataset.plugin).sort().join()==='auto-claims,hand-cards,local-sgx,selection-ratings,xushao-assist';
   const label=()=>q('#xcGeneralRatingsControl small').textContent;
   const isExternal=()=>label().startsWith('外部');
   const toggle=()=>q('#xcGeneralRatingsToggle').click();
