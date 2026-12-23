@@ -24177,7 +24177,13 @@
       if (!scene || !board || board.destroyed || !board.parent || board.visible === false ||
           !board.inited || Number(board.Skill?.ID) !== 3911 || !board.seat?.IsSelf ||
           !Array.isArray(board.WordsStr) || board.WordsStr.length !== 36 ||
-          !Array.isArray(board.gridSkillIdArr) || board.gridSkillIdArr.length !== 36) return null;
+          !Array.isArray(board.gridSkillIdsArr) || board.gridSkillIdsArr.length !== 36) return null;
+      // A cell may belong to several merits. Snapshot each list without retaining native arrays.
+      const skills = [];
+      for (const ids of board.gridSkillIdsArr) {
+        if (!Array.isArray(ids)) return null;
+        skills.push(new Set(ids));
+      }
       let context, source, blocked;
       for (const [key, resolve] of [
         ["facade", () => getLaya()?.class?.("GameContext")],
@@ -24200,7 +24206,7 @@
       if (scene.IsViewer || scene.IsReplay || scene.SelfSeatUi?.viewer || scene.replayBar || board.viewMode) return null;
       return {
         board, scene, context, source, blocked, merits: getMerits(), wordsIdentity: board.WordsStr, seat: board.seat, skill: board.Skill,
-        words: board.WordsStr.slice(), skills: board.gridSkillIdArr.slice(),
+        words: board.WordsStr.slice(), skills,
         matched: (board.matchedIds || []).slice(), helped: (board.helpIds || []).slice(),
         hidden: (board.hideIds || []).slice(),
       };
@@ -24235,42 +24241,37 @@
       return false;
     }
     function combinations(frame) {
-      const output = [], mixed = [], matched = new Set(frame.matched);
+      const output = [], matched = new Set(frame.matched);
       const merits = currentMerits(frame.merits), params = frame.board.args?.[1]?.params;
       for (let begin = 0; begin < 36; begin++) for (const step of [1, 6]) {
+        // Native checkSelectIds requires the same spell to be present in every selected cell.
+        if (matched.has(begin) || !frame.skills[begin].size) continue;
+        const common = new Set(frame.skills[begin]);
         for (let length = 2; length <= 6; length++) {
           const end = begin + (length - 1) * step;
           if (end >= 36 || (step === 1 && Math.floor(begin / 6) !== Math.floor(end / 6))) break;
+          if (matched.has(end)) break;
+          for (const spell of common) if (!frame.skills[end].has(spell)) common.delete(spell);
+          if (!common.size) break;
           const indices = Array.from({ length }, (_, index) => begin + index * step);
-          if (indices.some(index => matched.has(index))) break;
           const text = indices.map(index => frame.words[index]).join("");
-          const first = Number(frame.skills[begin]), exact = merits.exact.get(text);
-          const uniform = first && indices.every(index => Number(frame.skills[index]) === first);
-          const entry = uniform ? merits.unordered.get(first + ":" + charKey(text)) : exact;
-          if (!entry) continue;
-          const [arcId, title, spell] = entry;
-          const name = getSpellName(spell) || entry[3] || lexicon.find(row => row[2] === spell)?.[3] || "技能" + spell;
-          const row = { key: spell + ":" + begin + ":" + end, arcId, color: meritColor(frame, arcId),
-            spell, name, text: title, begin, end, indices, direction: step === 1 ? "横向" : "纵向",
-            hidden: indices.some(index => frame.hidden.includes(index)), helped: indices.some(index => frame.helped.includes(index)) };
-          const chars = Array.from(title);
-          row.executable = chars.length === indices.length && entry === exact && declared(params, row) && indices.every((index, i) => {
-            const ui = frame.board.items?.[index];
-            return ui && !ui.destroyed && ui.type !== 1 && frame.words[index] === chars[i];
-          });
-          if (uniform) output.push(row);
-          else {
-            const mismatch = indices.filter(index => Number(frame.skills[index]) !== spell);
-            if (mismatch.length === 1) mixed.push({ ...row, shared: mismatch[0] });
+          const key = charKey(text), exact = merits.exact.get(text);
+          for (const spell of common) {
+            const entry = merits.unordered.get(spell + ":" + key);
+            if (!entry || entry[2] !== spell) continue;
+            const [arcId, title] = entry;
+            const name = getSpellName(spell) || entry[3] || lexicon.find(row => row[2] === spell)?.[3] || "技能" + spell;
+            const row = { key: spell + ":" + begin + ":" + end, arcId, color: meritColor(frame, arcId),
+              spell, name, text: title, begin, end, indices, direction: step === 1 ? "横向" : "纵向",
+              hidden: indices.some(index => frame.hidden.includes(index)), helped: indices.some(index => frame.helped.includes(index)) };
+            const chars = Array.from(title);
+            row.executable = chars.length === indices.length && entry === exact && declared(params, row) && indices.every((index, i) => {
+              const ui = frame.board.items?.[index];
+              return ui && !ui.destroyed && ui.type !== 1 && frame.words[index] === chars[i];
+            });
+            output.push(row);
           }
         }
-      }
-      // Only a complete perpendicular word may account for a single overwritten cell.
-      for (const row of mixed) {
-        const owners = output.filter(other => other.shared == null && other.direction !== row.direction &&
-          other.indices.includes(row.shared) && other.spell === Number(frame.skills[row.shared]));
-        if (owners.length === 1 && owners[0].executable && row.executable) output.push(row);
-        else for (const owner of owners) owner.executable = false;
       }
       // A declared crossing whose other word is incomplete must not silently become an automatic line.
       if (Array.isArray(params)) for (let i = 1; i <= Math.min(params[0], 36) * 4; i += 4) {
@@ -24280,11 +24281,14 @@
         for (const row of output) if (row.indices.some(n => n >= start && n <= end && (n - start) % step === 0))
           row.executable = false;
       }
-      for (const row of output) {
-        const conflicts = output.filter(other => other !== row && other.indices.some(i => row.indices.includes(i)));
+      // Only an isolated pair of perpendicular routes supports the two-way choice.
+      const overlaps = new Map(output.map(row => [row, output.filter(other =>
+        other !== row && other.indices.some(i => row.indices.includes(i)))]));
+      for (const [row, conflicts] of overlaps) {
         if (!conflicts.length) continue;
         row.conflict = true;
-        if (conflicts.length !== 1 || conflicts[0].direction === row.direction || !conflicts[0].executable)
+        const other = conflicts[0];
+        if (conflicts.length !== 1 || overlaps.get(other).length !== 1 || other.direction === row.direction || !other.executable)
           row.executable = false;
       }
       return output;
@@ -24384,27 +24388,13 @@
       const board = frame.board, native = board.checkSelectIds;
       const scope = { frame, board, original: Object.getOwnPropertyDescriptor(board, "checkSelectIds") };
       scope.wrapper = function (...args) {
-        if (observer !== scope || this !== board || board.WordsStr !== frame.wordsIdentity)
+        if (observer !== scope || this !== board || board.WordsStr !== frame.wordsIdentity || scope.dragging)
           return native.apply(this, args);
-        const selected = board.selectIds.slice(), line = scope.dragging;
-        if (!line) onManual(null);
-        const ids = board.gridSkillIdArr;
-        // The native check requires a uniform spell for the exact selection. Limit the
-        // temporary view to this one check, even when the native handler throws.
-        let temporary;
-        if (line?.shared != null && selected.length === line.indices.length &&
-            line.indices.every((cell, i) => selected[i] === cell)) {
-          temporary = ids.slice();
-          temporary[line.shared] = line.spell;
-          board.gridSkillIdArr = temporary;
-        }
-        try {
-          const result = native.apply(this, args);
-          if (!line && selected.length && !board.selectIds.length && observer === scope) onManual(selected);
-          return result;
-        } finally {
-          if (temporary && board.gridSkillIdArr === temporary) board.gridSkillIdArr = ids;
-        }
+        const selected = board.selectIds.slice();
+        onManual(null);
+        const result = native.apply(this, args);
+        if (selected.length && !board.selectIds.length && observer === scope) onManual(selected);
+        return result;
       };
       Object.defineProperty(board, "checkSelectIds", { configurable: true, writable: true,
         enumerable: scope.original?.enumerable || false, value: scope.wrapper });
@@ -24416,10 +24406,10 @@
           live.merits !== frame.merits || !canOperate(live) || live.board.isDraging || live.board.selectIds.length)
         return false;
       const row = combinations(live).find(item => item.key === candidate.key && item.arcId === candidate.arcId &&
-        item.executable && item.conflict === candidate.conflict && item.shared === candidate.shared);
+        item.executable && item.conflict === candidate.conflict);
       if (!row) return false;
       const board = live.board;
-      scope.dragging = row;
+      scope.dragging = true;
       try {
         board.onItemDragStart(row.begin);
         for (const index of row.indices.slice(1)) {
@@ -24428,7 +24418,7 @@
         }
         if (scope === observer && !board.destroyed && board.WordsStr === live.wordsIdentity) board.onItemDragEnd(row.end);
         return true; // Attempt only. matchedIds is the acknowledgement.
-      } finally { scope.dragging = null; }
+      } finally { scope.dragging = false; }
     }
     function bounds(frame) {
       const engine = getEngine(), board = frame.board, canvas = document.querySelector("canvas");

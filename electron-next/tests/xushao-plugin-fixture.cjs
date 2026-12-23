@@ -56,12 +56,12 @@ async function verifyXuShao({pkgs,start,load,idle,check,q,notice,cache,results})
   let actions=0;
   function makeBoard() {
     const prevent = () => { actions++; };
-    const words = Array(36).fill('空'), skills = Array(36).fill(0);
-    words.splice(0,4,...'街亭之殇'); skills.fill(236,0,4);
+    const words = Array(36).fill('空'), skills = Array.from({length:36},(_,i)=>i<4?[236]:[]);
+    words.splice(0,4,...'街亭之殇');
     const cells = words.map(()=>({topTxt:{color:'#665973',visible:false},hideTex:{alpha:0.8},
       set Hide(value){this.topTxt.visible=!value;}}));
     return {seat:{IsSelf:true},Skill:{ID:3911},visible:true,inited:true,parent:{},items:cells,
-      WordsStr:words,gridSkillIdArr:skills,hideIds:[0],preHideIds:[],selectIds:[],matchedIds:[],
+      WordsStr:words,gridSkillIdsArr:skills,hideIds:[0],preHideIds:[],selectIds:[],matchedIds:[],
       onItemDragStart:prevent,onItemMouseIn:prevent,onItemDragEnd:prevent,checkSelectIds:prevent,
       updateItemUI:originalUpdate};
   }

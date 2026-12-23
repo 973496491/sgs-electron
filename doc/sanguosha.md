@@ -281,7 +281,19 @@
 
 本次仅定向取得普通官方 `libs/min/laya_a.sgs`，ZIP SHA256 `ca0c4517cba02ae77ac758ce0f6c23e6b7601b6cd7616e050e258e39e7ff84db`，22个JS及source.json位于已核验目录 `C:/Users/97349/AppData/Local/Temp/xc-wallpaper-laya-xvz5io89`。不涉及AES配置或 `_w` 分支，不更新完整归档结论。`Laya.loader.load(data,Handler,null,Laya.Loader.IMAGE)` 可直接产生真实Texture，赋给 `SgsFlatImage.texture` 时应清空skin，业务负责复用/释放，不能只依赖普通Image成功判定游戏渲染成功。实际Electron10.4.5隔离验证1px PNG及用户缓存1440px JPEG：真实Laya.drawToCanvas读回alpha=255、原字节一致；原生父类及游戏背景层仍为测试替身，当前对局效果待用户验证。实现与部署见架构表“局内未替换修复”，不再重复下载包做同一映射调查。
 
-## 许劭世论 / 评鉴棋盘定向核查（2026-11-13，仅调查）
+<a id="xushao-grid-20261223"></a>
+## 许劭世论 / 评鉴棋盘定向核查（2026-12-23 更新）
+
+**12 月 23 日新版多技能格**　公开 [ES6 主程序](https://web.sanguosha.com/220/h5_2/sgsGame_a.sgs) 和 [普通主程序](https://web.sanguosha.com/220/h5_2/sgsGame.sgs) 同日定向读取，无版本参数。两包 Last-Modified 均为 2026-12-23 10:03:34 UTC。下表时间取当日 HTTP Date，不能据此判断早间实际切换时点。仅在内存读取 ZIP 和明文，保留 ES6 棋盘方法摘录到 `electron-next/tests/fixtures/xushao-grid-20261223.json`。
+
+| 构建 | HTTP Date（UTC） | ZIP 字节 / SHA-256 | 明文 JS 字节 / SHA-256 |
+|---|---|---|---|
+| ES6 | 11:31:58 | 5902799 / `4daf15382caad2ec6393f8e68609e24adbcc461ea2168a15764d737519e09779` | 25079336 / `093761dc93a02644886c9d66f179e3187699a7ebdd129b16687f2029776c73be` |
+| 普通 | 11:25:37 | 6610239 / `80c838761144aeb6a35bd45a11a2a44cd5a2fe970504e1d148817921f921c933` | 30701737 / `9ba6efd31e9661f0cf3dbfeb603379876f036dd1ffa6462091a16c7bc276e99d` |
+
+- 两版 `PingJianWindow` 均移除单值 `gridSkillIdArr`。ES6 注册类为 `rDs`，`initDatas` 建立 36 个独立的空数组，主词条和散字经 `addGridSkillId` 把 `XSPJ.spell` 去重加入 `gridSkillIdsArr[格号]`。`WordsStr` 仍存每格实际文字。`checkSelectIds` 按行列和字符匹配战功，再检查每个选中格是否包含该技能。`playMultiGridEff` 同样按成员关系找格。原生拖动、端点提交与 `changeData → matchedIds` 确认链仍可定位。
+- **修前复现**　沿用 12 月 5 日归档的 62 条 XSPJ 构造横竖各一盘。取 12 月 13 日原生初始化方法，旧适配器读取 124/124。换为 12 月 23 日两版原生方法，各为 0/124。工程、微端、油猴的适配器结果相同。交叉样本「金璧之才」与「才惠双绝」的格 15 保存 `[265,3845]`。拦截发送的新版 ES6 原生选择检查中，28 个交叉分支均接受对应端点，单独移除交点目标技能后 28 个均拒绝。此项只核对原生行为。
+- **修后边界**　仅按新版实现，细节见[许劭辅助](代码架构表.md#xushao-assist)。按用户要求仅检查代码，未重跑行为用例、编译或实战。未重新核查线上 XSPJ 数量、服务端回执及 `_w` 配置分支。下文为历史记录。
 
 **2026-12-17 微端操作状态补核**　沿用下述普通版明文。评鉴 `enterWindow` 对本人显示 confirm_btn，隐藏 helpBtn 和 hinderBtn。战斗窗口 `IsSelf` 排除观战，`ShowCountdownTimer` 将读条作为窗口子节点，按本人座位调用 `SetSeat`。Osi.SetSeat（偏移 12573601）写入 seat，普通和备用计时均用 countTween 推动 tweenPos，PauseOrResume（12582890）暂停或恢复 tween。暂停通知会打开 OfflineMatchPauseWindow（11898150、11899078）。结合拾昔章节的座位和回放证据用于无 GameContext 时的本地资格校验。该次只查现有快照，不能据此确认用户当前对局的具体拦截项。
 

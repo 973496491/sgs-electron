@@ -33132,22 +33132,23 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "配置character.GameCharacters.character经abbreviation展开：757/XuShao，spellId1=3911/世论/ShiLun、spellId2=3912/濯名/ZhuoMing；不要按其他版本的评荐技能套用。无新增userscript decoder映射。",
       "GsCRoleOptTargetNtf -> skillResponseManager.Response -> ShiLun(Pai).GetResponser -> uQt.Response -> PingJianWindow(Zds).enterWindow/initDatas；使用SrcSeatID确定许劭座位，Param作随机种子，Params解析棋盘。",
       "cha_spellextend.XSPJ为战功名称到技能spell的映射（本次79项）；6x6格索引0..35，initDatas按[数量,起点,终点,XSPJ.id,占位,...,散字数量,格号*100+字序,XSPJ.id,...]解析；XSPJ.id不是技能ID。",
-      "checkSelectIds核对同一行或列、战功文字和gridSkillIdArr一致后，SendRoleSpellOptRep(SelfSeatIndex,3911,[起点,终点])；不是提交所获技能ID。服务端结果Type=82/OPT_PINGJIAN_DATAS走optPingJianDatasFunc，窗口已开则UpdateWindow/changeData，未开由技能缓存，空Datas关闭。",
+      "旧快照（新版见 xuShaoPingJianBoard）checkSelectIds核对同一行或列、战功文字和gridSkillIdArr一致后，SendRoleSpellOptRep(SelfSeatIndex,3911,[起点,终点])；不是提交所获技能ID。服务端结果Type=82/OPT_PINGJIAN_DATAS走optPingJianDatasFunc，窗口已开则UpdateWindow/changeData，未开由技能缓存，空Datas关闭。",
       "濯名3912在OPT_SKILL_FLAG1=28时打开ZhuoMingWindow(Xds)，Params为候选技能ID，点击提交SendRoleSpellOptRep(SelfSeatIndex,3912,[技能ID])；另有GetMultiSelectDatas/onSelectCallback按钮选择分支。",
       "世论UpdateRoleDataResponse只在!IsSpell分支写DATA_SHILUN=3911，Targets来自Datas.slice(2)；添加/移除技能效果走GsCUpdateRoleDataExNtf分发。ClearActionData清静态缓存，窗口destroy清定时器及局部数组/特效。仅静态源码核对，未发送操作、未改脚本或游戏内实测。"
     ]
   },
   xuShaoPingJianBoard: {
     title: "许劭世论 / 评鉴：6×6文字连线棋盘与辅助词库",
-    verifiedAt: "2026-12-17",
+    verifiedAt: "2026-12-23",
     sourceFile: "electron-next/resources/daxiaochao.user.js",
     docFile: "doc/代码架构表.md；doc/sanguosha.md",
-    searchKeywords: ["许劭", "自动连线", "交叉战功", "xcXuShaoAutoConnect", "randomLastSecond", "checkSelectIds", "xushao-assist", "xcPlugin-xushao-assistToggle", "xcXuShaoAssist", "世论", "评鉴", "棋盘", "濯名", "757", "3911", "3912", "ShiLun", "PingJianWindow", "XSPJ", "WordsStr", "gridSkillIdArr", "OPT_PINGJIAN_DATAS", "108016", "棋盘操作可行性", "可连技能识别", "横竖限定", "干扰鸡蛋", "eggHideSps", "eggHideEffs", "clearEggs"],
+    searchKeywords: ["许劭", "自动连线", "交叉战功", "xcXuShaoAutoConnect", "randomLastSecond", "checkSelectIds", "xushao-assist", "xcPlugin-xushao-assistToggle", "xcXuShaoAssist", "世论", "评鉴", "棋盘", "濯名", "757", "3911", "3912", "ShiLun", "PingJianWindow", "XSPJ", "WordsStr", "gridSkillIdsArr", "addGridSkillId", "共字格", "gridSkillIdArr", "OPT_PINGJIAN_DATAS", "108016", "棋盘操作可行性", "可连技能识别", "横竖限定", "干扰鸡蛋", "eggHideSps", "eggHideEffs", "clearEggs"],
     decodedIndexes: {},
     chain: [
+      "2026-12-23 许劭辅助全失效。PingJianWindow.initDatas -> addGridSkillId -> gridSkillIdsArr[格号] 为技能列表。旧字段缺失令 read 返回 null，tick -> resetBoard 清掉提示、高亮、鸡蛋显示与动作。当前 xushao-client 只读新版 36 个列表，逐格复制为 Set，combinations 按横竖区间的技能交集和战功文字识别。共字格如 [265,3845]，不推断缺失技能，不改写棋盘。observe 观察手选，自动经原生 checkSelectIds 核对每格包含 spell。沿用 3911 和 matchedIds 确认。修后仅做代码检查，无新增 decoder 索引。",
       "2026-12-17 许劭自动连线微端补修：旧文案 当前仅提示，等待可操作棋盘和战功表 对应 drive 资格失败。operationStatus/desktopBlock 在 GameContext 缺失时复核 scene.Manager.SelfSeat、SelfSeatUi、cardContainer.Seat、本人按钮和绑定本人的 countdownTimer.tweenPos 推进。明确拒绝、失配、停表或暂停不操作。调试搜 xushao-assist 自动连线。无新增混淆索引。用户确认微端自动连线实测通过，油猴扩展待验。",
       "2026-12-17 A01～A08：xushao-assist.mountControls -> xcXuShaoAutoConnect，旧 mode/delay 忽略。autoConnect、randomLastSecond 默认关，minSeconds/maxSeconds 默认 1～3，hideEggs 默认开。缺五项操作接口的旧核心拒装新业务包。无新增混淆索引。",
-      "实时 XSPJ 字序与字符计数分开。仅严格候选可操作，交叉战功两条完整路线解释唯一共字错格。tick -> drive -> schedule -> connect 重查本人 3911、CanOperationInGame 和当前窗口。原生拖动，临时共字 gridSkillIdArr 仅在自动精确检查时使用并恢复。observe 捕捉手选，attempted/awaiting 按 WordsStr 去重等 matchedIds 确认，stopActions 取消延迟和观察。初版隔离验证 75 项，补修后 82 项，微端实测见上方记录。",
+      "2026-12-17 历史单技能格。实时 XSPJ 字序与字符计数分开。仅严格候选可操作，交叉战功两条完整路线解释唯一共字错格。tick -> drive -> schedule -> connect 重查本人 3911、CanOperationInGame 和当前窗口。原生拖动，临时共字 gridSkillIdArr 仅在自动精确检查时使用并恢复。observe 捕捉手选，attempted/awaiting 按 WordsStr 去重等 matchedIds 确认，stopActions 取消延迟和观察。初版隔离验证 75 项，补修后 82 项，微端实测见上方记录。",
       "2026-12-05新增战功同步：原79条固定lexicon漏项；最新普通Config XSPJ为62条，新增20/移除37，示例109年轻有为→872制衡、307恃才傲物→236散谣、812文明皇后→7017宴戏、95纠结之心→699仁德、1465涓流汇海→4016心幽、1033狂谋谬算→3275失路、822景献皇后→7026才媛。该数量只属本次快照。原生3911/3912配置核对，协议链沿原调查，无新增decoder索引。",
       "当前词库链：loadConfig_w(k)在既有Object.assign(w)保留c[cha_spellextend.sgs].XSPJ为xuShaoMerits；XC.initMap.xuShaoMerits及spellDict[id].name经显式getMerits/getSpellName注入adapter。meritSource/meritIndex按表引用缓存技能ID+字符计数索引，实时数组含空表完全替换兜底，晚到/重载由原200ms启用期轮询拾取；配置缺失用旧79+新20并集99条，仍按实际棋盘过滤。无新请求/解密/技能或协议写入，初始化/清理沿旧功能。发布与宿主实际执行、56项原生/Chrome、8项装配及7项版本检查通过；修前109空候选已复现，未实战。完整62条fixture为tests/fixtures/xushao-merits-20261205.json，部署以架构表最新记录为准。",
       "2026-12-16 X01～X05：setProto/addFrame -> builtinPlugins.start/mount -> xcPlugin-xushao-assistToggle，Exit -> builtinPlugins.dispose。移除常用设置 xcXuShaoToggle。makeDefinition 延迟读取工厂，内置与同 ID 外部包逐实例注入 createXuShaoClient，无新增混淆索引。",

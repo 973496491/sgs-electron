@@ -3,7 +3,8 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
 const assert = require('node:assert/strict'), { execFileSync } = require('node:child_process');
 const sourcePath = process.env.XC_XUSHAO_SCRIPT || path.join(__dirname, '../resources/daxiaochao.user.js');
 const source = fs.readFileSync(sourcePath, 'utf8').replace(/\r\n/g, '\n');
-const fixture = require('./fixtures/xushao-native-20261110.json');
+const fixture = { ...require('./fixtures/xushao-native-20261110.json'),
+  grid: require('./fixtures/xushao-grid-20261223.json').methods };
 const meritFixture = require('./fixtures/xushao-merits-20261205.json');
 const nativeSeat = require('./fixtures/shixi-native-20261213.json').methods;
 const seatMethods = Object.fromEntries(['managerGetSeat','managerSelf','managerOver','containerSeat','toolbarOrReplay']
@@ -78,7 +79,10 @@ function browserTest() {
   const AW = { I: () => ({ GetGameSpellsExtendsVoByIdDif: () => ({ Str: fixture.background }),
     GetPingJianDataById: id => entries.find(row => row.id === id),
     GetPingJianDatas: () => ({ breakForEach(fn) { for (const row of entries) if (fn(0, row)) break; } }) }) };
-  const nativeSource = fixture.random + ';' + fixture.match + ';' + fixture.result + ';' + fixture.board + ';return Zds;';
+  // Use the current OL grid and selection methods with the archived UI and intercepted send.
+  const nativeSource = [fixture.random, fixture.match, fixture.result, fixture.board,
+    'const de=lr,JH=AW,mPt=Xmt,mt=le,Kci=y1t,Q_i=V2t',
+    'return class extends Zds {reportShiLunProcess(){}' + Object.values(fixture.grid).join('\n') + '}'].join(';');
   const context = { SelfSeatIndex: 0, IsViewer: false, CanOperationInGame: () => operation, IsViewerOrReplay: () => false };
   const nativeTweens = [], nativeTimers = [];
   class EggNode {
@@ -233,12 +237,12 @@ function browserTest() {
     equal(board.items[0].type, 4); equal(ui.topTxt.visible, false); setToggle(true);
   });
   check('overwritten words disappear and stop highlighting', () => {
-    board.gridSkillIdArr[11] = 102; advance(200); assert(panel().textContent.includes('（0）'));
+    board.gridSkillIdsArr[11] = [102]; advance(200); assert(panel().textContent.includes('（0）'));
     equal(board.items[11].type, 5); equal(board.items[5].topTxt.color, '#5D5B60');
   });
   check('diagonal words are never displayed', () => {
-    board = makeBoard(); board.WordsStr.fill('囧'); board.gridSkillIdArr.fill(0);
-    for (const [i, text] of [...'街亭之殇'].entries()) { board.WordsStr[i * 7] = text; board.gridSkillIdArr[i * 7] = 236; }
+    board = makeBoard(); board.WordsStr.fill('囧'); board.gridSkillIdsArr = Array.from({length:36},()=>[]);
+    for (const [i, text] of [...'街亭之殇'].entries()) { board.WordsStr[i * 7] = text; board.gridSkillIdsArr[i * 7] = [236]; }
     advance(200); equal(client.combinations(client.read()).length, 0);
   });
   check('closing board during drag removes owned listeners and panel', () => {
@@ -259,7 +263,8 @@ function browserTest() {
   check('match observers, replays and malformed boards are excluded', () => {
     context.IsMatchOB=true; advance(200); assert(!panel()); context.IsMatchOB=false;
     context.IsViewerOrReplay=()=>true; advance(200); assert(!panel()); context.IsViewerOrReplay=()=>false;
-    for (const patch of [{visible:false},{inited:false},{destroyed:true},{Skill:{ID:3912}},{WordsStr:[]},{gridSkillIdArr:[]}]) {
+    for (const patch of [{visible:false},{inited:false},{destroyed:true},{Skill:{ID:3912}},{WordsStr:[]},
+      {gridSkillIdsArr:[]},{gridSkillIdsArr:Array(36).fill(0)},{gridSkillIdsArr:Array(36)}]) {
       board=Object.assign(makeBoard(),patch); advance(200); assert(!panel());
     }
     board=makeBoard(); advance(200); assert(panel());
@@ -518,7 +523,7 @@ function browserTest() {
     liveMerits = [future]; board = meritBoard(future);
     board.WordsStr[0] = '来'; board.WordsStr[1] = '未'; equal(client.combinations(client.read()).length, 1);
     board.matchedIds = [0]; equal(client.combinations(client.read()).length, 0);
-    board.matchedIds = []; board.gridSkillIdArr[0] = 1; equal(client.combinations(client.read()).length, 0);
+    board.matchedIds = []; board.gridSkillIdsArr[0] = [1]; equal(client.combinations(client.read()).length, 0);
     equal(sends.length, 0);
   });
   check('polling refreshes future hint text and colors and clears them when the table is removed', () => {
@@ -716,23 +721,35 @@ function browserTest() {
     get('AutoConnect').click();old();advance(2000);assert(panel()&&!timeouts.size&&!sends.length);
     get('AutoConnect').click();
   });
+  check('A05 shared cells require real membership and a fresh snapshot before acting',()=>{
+    open(cross());
+    const frame=client.read();
+    equal(board.gridSkillIdsArr[15],[265,3845]);
+    board.gridSkillIdsArr[15].shift();
+    equal(client.combinations(frame).length,2);
+    equal(client.combinations(client.read()).map(row=>[row.arcId,row.executable]),[[1156,false]]);
+    advance(2500);equal(sends.length,0);
+  });
   check('A05 shared merit can be picked manually, stale choices are inert',()=>{
     open(cross());board.countdownTimer.RemainValue=.5;advance(2000);
     const button=panel().querySelector('[data-arc-id="274"]');
-    assert(button && !sends.length);const ids=board.gridSkillIdArr;
-    button.click();equal(sends,[[0,3911,[12,15]]]);assert(board.gridSkillIdArr===ids && ids[15]===3845);
+    assert(button && !sends.length);const ids=board.gridSkillIdsArr;
+    button.click();equal(sends,[[0,3911,[12,15]]]);assert(board.gridSkillIdsArr===ids);equal(ids[15],[265,3845]);
     open(cross());advance(250);button.click();equal(sends.length,0);
   });
-  check('A05 28 crossing cases: both shown, random once, array restored',()=>{
+  check('A05 28 crossing cases: both shown, random once, native arrays untouched',()=>{
     get('Random').click();
     for(const pair of pairs) for(const reverse of [false,true]) for(const value of [0,.999]){
       const lines=cross(pair);if(reverse)lines.reverse();open(lines);
-      const ids=board.gridSkillIdArr, before=ids.slice();Math.random=()=>value;
+      const ids=board.gridSkillIdsArr, before=ids.map(cell=>cell.slice());Math.random=()=>value;
+      ids.forEach(Object.freeze);Object.freeze(ids);
+      Object.defineProperty(board,'gridSkillIdsArr',{writable:false});
       board.countdownTimer.RemainValue=1.001;advance(1500);
       equal(panel().querySelectorAll('button').length,2);equal(sends.length,0);
       board.countdownTimer.RemainValue=1;advance(1500);
-      equal(sends,[[0,3911,lines[value===0?1:0].slice(0,2)]]);
-      assert(board.gridSkillIdArr===ids);equal(ids,before);
+      const ordered=lines.slice().sort((a,b)=>a[0]-b[0] || a[1]-b[1]);
+      equal(sends,[[0,3911,ordered[value===0?0:1].slice(0,2)]]);
+      assert(board.gridSkillIdsArr===ids);equal(ids,before);
     }
     Math.random=oldRandom;
   });
@@ -753,15 +770,16 @@ function browserTest() {
     board.changeData([1,0,3,95,699,0,0]);advance(300);
     equal(sends,[[0,3911,[0,3]],[0,3911,[12,15]]]);
   });
-  check('A05 native exception restores original shared cell and prevents retry',()=>{
-    open(cross());const ids=board.gridSkillIdArr;
+  check('A05 native exception leaves shared cell untouched and prevents retry',()=>{
+    open(cross());const ids=board.gridSkillIdsArr;
     board.checkSelectIds=function(){
-      if(this.selectIds.length===4){assert(this.gridSkillIdArr[15]===265);throw Error('native fixture');}
+      if(this.selectIds.length===4){assert(this.gridSkillIdsArr===ids);equal(ids[15],[265,3845]);throw Error('native fixture');}
       return Native.prototype.checkSelectIds.call(this);
     };
     advance(300);const logStart=logs.length;
     panel().querySelector('[data-arc-id="274"]').click();advance(1500);
-    assert(logs.slice(logStart).some(line=>line.includes('native fixture')) && board.gridSkillIdArr===ids && ids[15]===3845 && !sends.length);
+    assert(logs.slice(logStart).some(line=>line.includes('native fixture')) && board.gridSkillIdsArr===ids && !sends.length);
+    equal(ids[15],[265,3845]);
   });
   check('A06 controls survive rebuild, storage errors cannot start or keep automation',()=>{
     open();advance(300);const old=get('AutoConnect'),replacement=list.cloneNode(false);
