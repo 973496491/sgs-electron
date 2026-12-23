@@ -34156,7 +34156,7 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   },
   deckVisibilityFloatingPanel: {
     "title": "牌堆记录浮层：标签点击收起展开、百分比位置与最新弃牌index0",
-    "verifiedAt": "2026-12-13",
+    "verifiedAt": "2026-12-23",
     "followUp": "弃牌模型见discardVisibilityAudit，检索/待确认红框见deckSearchAudit。当前类型行距4px，顶底弃展开仅文字33x38，收起仅箭头20x20且行高20；手动浮层宽高经xcDeckVisibilitySize记忆并在启动恢复。点击独立切换并保留拖动，设置控制整行显隐。弃牌最新index0，顶底readCards读Zone.readDeckView，红框历史不参与真实移牌。",
     "sourceFile": "electron-next/src/features/deck-visibility.js + electron-next/resources/daxiaochao.user.js",
     "searchKeywords": ["牌堆记录百分比布局", "牌堆浮层位置", "窗口缩放恢复", "leftRatio", "topRatio", "xcDeckVisibilityPosition", "getPositionBounds", "临时夹边不覆盖偏好", "取消拖动保存", "失焦保存", "牌顶", "牌底", "独立浮层", "可拖动", "上下按钮", "顶部卡牌", "底部卡牌", "问号占位", "去掉下标", "统一缩放", "floatSize", "resizeGrip", "xc-deck-origin", "顶底起始标记", "第0张左侧", "createDeckVisibilityPanel", "deckMixedVisibleIDs", "deckTopEdge", "deckBottomEdge", "xc-deck-slot", "getRanges", "牌堆记录设置", "三个开关", "xcDeckRegionVisible", "getRegionVisibility", "setRegionVisible", "discardLimit", "弃牌记录上限", "最新20张", "regionInputs", "全部关闭", "开关文字没对齐", "区域显示文案", "xc-deck-slider", "inset不支持", "Chromium85", "2x2", "56x26", "顶底弃按钮", "取消折叠", "直接显示", "弃牌反序", "最新index0", "sourceIndex"],
@@ -34166,6 +34166,7 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "_0xe558": { "672": "seatUIs", "721": "deckBottomEdge", "813": "deckEdgeUI" }
     },
     "chain": [
+      "2026-12-23 牌堆记录浮层最小尺寸25x25px。拖动、把手方向键和xcDeckVisibilitySize恢复共用constrainSize的minSize=25，layout同步外框与面板。底部22px留白由padding移入可滚动的.xc-deck-panel::after，避免内边距和边框撑高。收起箭头仍为20x20，未新增配置和解码索引。按要求未运行验证。",
       "2026-12-13最新收起20x20：用户将30x30改20x20，origin收起宽高/min及flex-basis改20px，折叠list的height/min/max/line-height均20px。只改两处CSS尺寸，展开文字33x38、4px行距及xcDeckVisibilitySize记忆沿原链；无新状态/入口/监听。既有断言随尺寸调整，按用户要求不运行测试/语法/浏览器验证，仅装配同步。关键词：收起20x20、行高20px。",
       "2026-12-13最新收起30x30/记住上次面板大小：origin收起宽高及flex-basis改30px，list[data-collapsed=true]高/最小/最大及line-height均30px；仅箭头，展开文字33x38和4px行距不变。deck原floatSize追加独立xcDeckVisibilitySize={width,height}持久化，构造读取有限正数，否则自然尺寸；已移动缩放手势的stopDrag与把手方向键保存，位置拖动仍单独存位置。layout按视口临时constrain不写回，折叠临时高度/刷新/窗口resize/DOM重建不覆盖尺寸，原release/start/dispose与旧把手身份校验保留，无新监听/挂钩。存储失败走原log，当页效果保留；旧尺寸此前未持久化，从本次后手调开始记忆。依用户要求未跑测试/语法/浏览器验证，仅装配同步。关键词：收起30x30、记住上次面板大小、xcDeckVisibilitySize、saveSize、宽高持久化。",
       "2026-12-13最新4px行距/收起箭头10px：section相邻margin-top改4px，列表无垂直padding。origin展开仅顶/底/弃文字33x38，删除原附带箭头伪元素；收起仅▸、按钮10x10，list[data-collapsed=true]固定高/最小/最大10px和line-height10px。mount的entry.originText静态保存原文字，updateFold按collapsed切换textContent并沿原ARIA/含类型名title；无新持久状态/监听/挂钩，模型刷新/拖动防误触/release清理不变。既有测试断言随样式要求更新，按用户无需验证未执行测试或语法/浏览器检查，只装配和同步。当前规则替代后续历史2px/收起33x38记录。关键词：4px行距、收起箭头10px、10x10、originText。",

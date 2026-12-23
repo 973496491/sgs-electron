@@ -31992,6 +31992,7 @@
       ["bottom", "底部卡牌", "deckBottomEdge", "底"],
       ["discard", "弃牌堆", "discardPileEdge", "弃"],
     ];
+    const minSize = 25;
     let floatSize = null, resizeGrip = null;
     // Page-local view state; Card/Zone and recording preferences remain with their owners.
     const collapsed = { top: false, bottom: false, discard: false };
@@ -32038,11 +32039,13 @@
     let enabled = true;
     const sections = new Map();
     const styles = `
-      .xc-deck-floating{position:fixed;z-index:10000000000;width:max-content;max-width:calc(100vw - 16px);}
-      .xc-deck-panel{box-sizing:border-box;width:max-content;max-width:100%;padding:6px 6px 22px;border:1px solid #a78b54;
+      .xc-deck-floating{position:fixed;z-index:10000000000;width:max-content;min-width:${minSize}px;max-width:calc(100vw - 16px);}
+      .xc-deck-panel{box-sizing:border-box;width:max-content;max-width:100%;min-height:${minSize}px;padding:6px 6px 0;border:1px solid #a78b54;
         border-radius:8px;background:rgba(24,22,19,.94);color:#f2de9c;box-shadow:0 4px 14px #0007;
         font:13px/1.4 "Microsoft YaHei",sans-serif;pointer-events:auto;user-select:none;
         max-height:70vh;overflow:auto;overscroll-behavior:contain;}
+      /* Keep the resize grip's clearance scrollable so it doesn't set the panel's minimum height. */
+      .xc-deck-panel::after{content:"";display:block;height:22px;}
       .xc-deck-panel .xc-deck-section+.xc-deck-section{margin-top:4px;}
       .xc-deck-panel .xc-deck-viewport{box-sizing:border-box;width:266px;max-width:calc(100vw - 30px);}
       .xc-deck-panel .xc-deck-list{display:flex;flex-direction:row;direction:ltr;flex-wrap:wrap;
@@ -32342,11 +32345,11 @@
     }
 
     function constrainSize(size) {
-      const maxWidth = Math.max(80, win.innerWidth - 16);
-      const maxHeight = Math.max(72, Math.floor(win.innerHeight * 0.7));
+      const maxWidth = win.innerWidth - 16;
+      const maxHeight = Math.floor(win.innerHeight * 0.7);
       return {
-        width: Math.max(Math.min(160, maxWidth), Math.min(size.width, maxWidth)),
-        height: Math.max(Math.min(100, maxHeight), Math.min(size.height, maxHeight)),
+        width: Math.max(minSize, Math.min(size.width, maxWidth)),
+        height: Math.max(minSize, Math.min(size.height, maxHeight)),
       };
     }
 

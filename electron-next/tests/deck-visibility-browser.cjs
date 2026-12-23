@@ -275,7 +275,10 @@ function browserChecks() {
     assert(handles()[1].getBoundingClientRect().width<50);
     assert(!document.getElementById('deckBottomEdge').hidden);
     move(-10000,-10000);
-    assert(root.getBoundingClientRect().width===160&&root.getBoundingClientRect().height===100);
+    for(const element of [root,panel]){
+      const rect=element.getBoundingClientRect();
+      assert(rect.width===25&&rect.height===25,'both the float and its visible panel shrink to 25x25');
+    }
     const before=grip.getBoundingClientRect();panel.scrollTop=panel.scrollHeight;
     assert(grip.getBoundingClientRect().top===before.top,'resize grip must not scroll with cards');
     move(10000,10000);
