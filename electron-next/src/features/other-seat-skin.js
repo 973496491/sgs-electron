@@ -1,5 +1,5 @@
 module.exports = function createOtherSeatSkin({ window, getContext, lookup, manager, extension, log = () => {}, notify = () => {} }) {
-  let enabled = false, timer = null;
+  let enabled = false, timer = null, nameFollow = false;
   let targets = [], pending = null, picker = null;
   let blocked = "", lastState = "";
   const warned = new Set();
@@ -68,6 +68,8 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
   function reset() {
     targets = [];
     warned.clear(); lastState = "";
+    for (const [, record] of nameOverrides) restoreName(record);
+    nameOverrides.clear();
     cancelPending();
     closePicker();
     for (const choice of choices.values()) read(() => retire(choice));
@@ -183,6 +185,7 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
         owners.get(owner).update();
       } catch (error) { log("挂接或刷新失败 " + error.message); }
     }
+    applyNames();
     const stateKey = (blocked ? "阻塞:" + blocked : "目标:" + targets.map(t =>
       t.key + "/" + t.id + "/" + t.name).join(",")) + "|悬停:" + owners.size;
     if (stateKey !== lastState) {
@@ -195,6 +198,12 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
   function refresh() {
     if (!enabled) return;
     try { sync(); } catch (error) { log("更新失败 " + error.message); }
+  }
+  function setNameFollow(value) {
+    if (nameFollow === value) return;
+    nameFollow = value;
+    if (!value) { for (const [, record] of nameOverrides) restoreName(record); nameOverrides.clear(); }
+    refresh();
   }
   function configure(value) {
     if (enabled === value) return;
@@ -471,6 +480,62 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
   }
 
   const choices = new Map(), drawing = new WeakSet(), loads = new WeakMap();
+  const nameOverrides = new Map();
+  const plainName = value => String(value || "").replace(/<[^>]*>/g, "").trim();
+  function nameNode(target) {
+    const ui = target.ui, country = ui?.CountryUI ?? ui?.countryUI;
+    const node = target.deputy ? country?.generalFuNameTxt : country?.generalNameTxt;
+    return node && !node.destroyed && node.style ? node : null;
+  }
+  function displayName(target) {
+    const choice = choices.get(target.key);
+    let src = null;
+    if (choice && matches(choice.target, target)) {
+      if (choice.portrait) {
+        const row = choice.row, family = extension?.familyOf?.(target.id) || "";
+        const pair = row?.[8]?.find(item => item[0] === family) || row?.[8]?.[0];
+        src = { label: pair?.[1] || extension?.label?.(target.id), family };
+      } else src = extension?.skinSource?.(target.id, choice.skin.id);
+    } else {
+      const skinID = Number(target.deputy ? target.seat.Skin2ID : target.seat.SkinID);
+      src = extension?.skinSource?.(target.id, skinID);
+    }
+    if (!src?.label || !src.family || /[<>&]/.test(src.label)) return "";
+    const prefix = src.label.endsWith(src.family) ? src.label.slice(0, -src.family.length) : "";
+    return prefix ? prefix + src.family : src.label;
+  }
+  function restoreName(record) {
+    if (!record || record.node.destroyed || !record.node.style) return;
+    if (record.node.GeneralName !== record.original) {
+      record.node.GeneralName = record.original;
+      try { record.node.layout?.(); } catch (_) {}
+    }
+  }
+  function applyNames() {
+    for (const key of [...nameOverrides.keys()]) {
+      const record = nameOverrides.get(key);
+      const target = targets.find(item => item.key === key);
+      if (!target || !nameFollow || nameNode(target) !== record.node) {
+        restoreName(record); nameOverrides.delete(key); continue;
+      }
+      const desired = displayName(target);
+      if (desired && plainName(desired) !== plainName(record.original)) {
+        if (record.node.GeneralName !== desired) { record.node.GeneralName = desired; try { record.node.layout?.(); } catch (_) {} }
+      } else { restoreName(record); nameOverrides.delete(key); }
+    }
+    if (!nameFollow) return;
+    for (const target of targets) {
+      if (nameOverrides.has(target.key)) continue;
+      const node = nameNode(target);
+      if (!node) continue;
+      const desired = displayName(target);
+      if (!desired || plainName(desired) === plainName(node.Txt ?? node.GeneralName)) continue;
+      nameOverrides.set(target.key, { node, target, original: node.GeneralName ?? node.Txt });
+      node.GeneralName = desired;
+      try { node.layout?.(); } catch (_) {}
+      warn("name:" + target.key, "名字跟随 座位=" + target.key + " " + target.name + " -> " + desired);
+    }
+  }
   function nativeSkin({general}) {
     return { id: Number(general.SkinId ?? general.SkinItemId) || 0,
       form: Number(general.DySkinType) || 1, dynamic: !!general.IsDynamic };
@@ -664,5 +729,5 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
     return true;
   }
 
-  return { configure, reset, refresh, claim, bindPicker, choose, restore, chooseExternal, selectedRow };
+  return { configure, setNameFollow, reset, refresh, claim, bindPicker, choose, restore, chooseExternal, selectedRow };
 };

@@ -1527,6 +1527,16 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     document.body.appendChild(dialog);
     renderSettings(); dialog.focus({ preventScroll: true });
   }
+  // Skin owner version for a displayed OL skin, reused by self and other-seat name-follow.
+  function skinSource(generalID, skinID) {
+    if (!(skinID > 0)) return null;
+    const vo = getSkin(skinID);
+    if (!vo || Number(vo.skinID) !== skinID) return null;
+    const source = generals.get(Number(vo.generalID)), owner = generals.get(Number(generalID));
+    return source?.label && owner && source.family === owner.family
+      ? { label: source.label, family: source.family } : null;
+  }
+  function familyOf(gid) { return generals.get(Number(gid))?.family || ""; }
   const importMedia=mobile?.offline ? done=>{
     const token=lifecycle;
     mobile.offline.choose(()=>{
@@ -1538,7 +1548,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       const { static, dynamic } = displayFor(targetFor()); return { static, dynamic };
     },
     setDisplaySettings, getDisplaySettings: () => displayFor(targetFor()), resetDisplaySettings: () => commitDisplay(targetFor(), null),
-    portraitSource, resetPortrait, endMatch, label: gid => generals.get(Number(gid))?.label,
+    portraitSource, resetPortrait, endMatch, label: gid => generals.get(Number(gid))?.label, skinSource, familyOf,
     voiceSource, choice: gid => choice(gid), status: () => ({ active, staticRecords: staticCount,
       dynamicRecords: dynamicCount, dynamic: dynamic?.status(), avatarOwners: avatarHooks.size }) };
 };
