@@ -43,6 +43,7 @@ const definitions = [
   { id: "browser-skin-download", file: "src/adapters/browser-skin-download.js", name: "createBrowserSkinDownload" },
   { id: "browser-catalog-worker", file: "src/features/browser-catalog-worker.js", name: "browserCatalogWorker", inline: require("./build-browser-catalog.cjs") },
   { id: "browser-skin-catalog", file: "src/features/browser-skin-catalog.js", name: "createBrowserSkinCatalog" },
+  { id: "other-seat-skin", file: "src/features/other-seat-skin.js", name: "createOtherSeatSkin" },
   { id: "native-skin-tabs", file: "src/features/native-skin-tabs.js", name: "createNativeSkinTabs" },
   { id: "xushao-client", file: "src/adapters/xushao-client.js", name: "createXuShaoClient" },
   { id: "xushao-assist", file: "src/features/xushao-assist.js", name: "createXuShaoAssist" },

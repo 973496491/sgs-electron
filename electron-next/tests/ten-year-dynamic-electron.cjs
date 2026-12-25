@@ -1,9 +1,10 @@
 // Isolated installed Electron + actual official Laya engine and downloaded SK/PNG assets.
-// Usage: node tests/ten-year-dynamic-electron.cjs <engine-directory> <asset-directory> [skin-id]
+// Usage: node tests/ten-year-dynamic-electron.cjs <engine-directory> <asset-directory> [skin-id] [cloud-505.zip]
 const fs=require('fs'),path=require('path'),assert=require('assert').strict,{spawn}=require('child_process');
 const engine=process.argv[2],assets=path.resolve(process.argv[3]||'');
 assert(engine&&fs.existsSync(path.join(engine,'laya.ani.min.js')),'Pass extracted official core/ani engine scripts');
 const skinID=Number(process.argv[4]||744001);
+const handZip=process.argv[5] && path.resolve(process.argv[5]);
 const feature=name=>require(process.env.XC_TEN_YEAR_ROOT ? path.join(process.env.XC_TEN_YEAR_ROOT,'modules/features',name) : '../src/features/'+name);
 const create=feature('ten-year-dynamic'),spec=feature('ten-year-dynamic-catalog')().find(r=>r[9].id===skinID)?.[9];
 assert(spec,'Skin must be in the dynamic catalog');
@@ -16,11 +17,121 @@ for(const sub of ['locales','swiftshader']){
  fs.mkdirSync(path.join(probe,sub));
  for(const name of fs.readdirSync(path.join(host,sub)))fs.linkSync(path.join(host,sub,name),path.join(probe,sub,name));
 }
-for(const file of ['laya.core.min.js','laya.ani.min.js'])fs.copyFileSync(path.join(engine,file),path.join(appDir,file));
+const libraries=['laya.core.min.js','laya.ani.min.js'];
+if(handZip)libraries.push('spine-core-4.0.min.js','laya.spine.min.js');
+for(const file of libraries)fs.copyFileSync(path.join(engine,file),path.join(appDir,file));
 fs.writeFileSync(path.join(appDir,'package.json'),JSON.stringify({name:'xc-ten-year-dynamic-test',version:'1.0.0',main:'main.js'}));
-fs.writeFileSync(path.join(appDir,'index.html'),'<meta charset="utf-8"><body><script>window.errors=[];window.onerror=(m,u,l,c,e)=>errors.push(String(e&&e.stack||m));</script><script src="laya.core.min.js"></script><script src="laya.ani.min.js"></script><script src="renderer.js"></script>');
+fs.writeFileSync(path.join(appDir,'index.html'),'<meta charset="utf-8"><body><script>window.errors=[];window.onerror=(m,u,l,c,e)=>errors.push(String(e&&e.stack||m));</script>'+
+  [...libraries,'renderer.js'].map(f=>'<script src="'+f+'"></script>').join(''));
+const mobileProbe=handZip ? `
+async function checkMobile(){
+  const player=(${feature('mobile-player')})();
+  const bytes=require('fs').readFileSync(${JSON.stringify(handZip)});
+  const assets={read:async()=>bytes,url:id=>'seat/'+id,image:async()=>({width:138,height:253}),clear(){}};
+  const log=s=>logs.push(s),motion=(${feature('mobile-motion')})({window,assets,player,log});
+  const mobile=(${feature('mobile-skins')})({window,assets,motion,log,catalog:(${feature('mobile-skin-catalog')})()});
+  const row=mobile.byId.get('cloud-505');
+  let started=false;
+  motion.show(avatar,row,()=>true,()=>({scale:100,x:0,y:0}),()=>{started=motion.play(avatar,'enter');});
+  for(let i=0;i<100&&!started;i++)await sleep(50);
+  if(!started)throw Error('mobile entry unavailable '+logs.join(' '));
+  const pair=avatar.getChildAt(1);
+  const track=()=>pair.getChildAt(1).state.getCurrent(0).animation.name;
+  const first=track(), a=capture('mobile-enter');
+  await sleep(2100);const b=capture('mobile-next');
+  for(let i=0;i<105&&track()===first;i++)await sleep(100);
+  const idle=track();
+  const manual=motion.play(avatar,'enter');
+  motion.stopEnter(avatar);
+  const stopped=track();
+  motion.reset();
+  const removed=avatar.numChildren===1;
+  const swap=spec.id===744001?await checkSwap(mobile,assets,bytes):undefined;
+  return {started,first,changed:a!==b,idle,manual,stopped,removed,swap};
+}
+// Drive the real selector and both real players on one isolated seat. Bind
+// the two available fixture skins to that seat for cross-source handoffs.
+async function checkSwap(mobile,assets,bytes) {
+  const createNative=${feature('ten-year-native')};
+  const card=new Laya.Sprite(), seat={GeneralId:5,IsSelf:true,SetGeneralSkin(){card.SetSkin(0);}};
+  card.size(146,172);card.pos(200,100);card.scale(2,2);
+  card.seat=seat;card.generalCard={CardId:5};card.scrollRect=new Laya.Rectangle(0,0,146,172);
+  avatar.visible=false;Laya.stage.addChild(card);
+  const still=card.addChild(new Laya.Sprite());
+  still.graphics.drawRect(0,0,146,172,'#ff00ff');
+  const texture={url:'OL/before',width:146,height:172};
+  card.skinTex={texture,size(){},pos(){},get visible(){return still.visible;},set visible(v){still.visible=v;}};
+  let delayTexture=false,deliver,releaseZip;
+  card.SetSkin=function(){};card.removeSkeleton=function(){};
+  card.loadSkinComplete=function(t){this.skinTex.texture=t;};
+  card.loadSkin=function(url){
+    const complete=this.loadSkinComplete;
+    deliver=()=>complete.call(this,{url,width:146,height:172},url);
+    if(!delayTexture)deliver();
+  };
+  const ctx={scene:Laya.stage,selfSeat:seat,account:123};
+  const dynamic=create({window,log:s=>logs.push(s)});
+  const saved=new Map();
+  const native=createNative({window,mobile,dynamic,getAvatars:()=>[card],getContext:()=>ctx,
+    catalog:{generals:[[5,'赵云','赵云']],skins:[],versions:[]},
+    dynamicCatalog:[['dynamic:744001','544001','fixture',5,'',0,'','',[['赵云','赵云']],spec]],
+    storage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},
+    loadImage:async()=>({width:146,height:172}),log:s=>logs.push(s)});
+  let closed=0;
+  async function pick(skinData){
+    const item={skinData},view={itemList:[item],realGeneralID:5,itemClick(){closed++;}};
+    native.bindView(view);
+    await view.itemClick({currentTarget:item});
+  }
+  async function until(test){
+    for(let i=0;i<240;i++){if(test())return;await sleep(30);}
+    throw Error('swap timed out '+logs.slice(-8).join(' '));
+  }
+  const ten=()=>card.getChildByName('xcTenYearDynamic');
+  const hand=()=>card.getChildByName('sgs-mobile-idle');
+  const enter=()=>Laya.stage.getChildByName('xcTenYearEnter');
+  const track=()=>hand()?.getChildAt(1).state.getCurrent(0).animation.name;
+  blocked=true;native.attach();await pick({__xcTenYearEntry:'dynamic:744001'});await until(ten);
+  const old=ten(), oldTex=card.skinTex.texture;
+  blocked=false;
+  const zip=new Promise(resolve=>releaseZip=resolve);
+  assets.read=()=>zip;
+  const phases=[],audit={frames:0,flashes:0};
+  function inspect(){
+    audit.frames++;
+    if(still.visible||(!enter()&&!hand()&&!ten()))audit.flashes++;
+    const phase=enter()?'enter':hand()?track():'ten';
+    if(phases[phases.length-1]!==phase)phases.push(phase);
+  }
+  Laya.timer.frameLoop(1,audit,inspect);
+  await pick({__xcMobileEntry:'cloud-505'});
+  const start=capture('swap-before-zip');
+  await sleep(430);
+  audit.keptTen=closed===2&&ten()===old&&!old.destroyed&&card.skinTex.texture===oldTex&&start!==capture('swap-wait-zip');
+  releaseZip(bytes);await until(hand);
+  audit.firstHand=track();await sleep(220);
+  mobile.motion.stopEnter(card);
+  await sleep(150);
+  const oldHand=hand(), prior=card.skinTex.texture;
+  delayTexture=true;
+  await pick({__xcTenYearEntry:'dynamic:744001'});
+  const wait=capture('swap-before-texture');
+  await sleep(500);
+  audit.keptHand=closed===3&&hand()===oldHand&&!oldHand.destroyed&&card.skinTex.texture===prior&&wait!==capture('swap-wait-texture');
+  deliver();await until(enter);
+  audit.firstTen=ten().alpha===0&&oldHand.destroyed&&!still.visible;
+  await until(()=>!enter());await sleep(120);
+  Laya.timer.clearAll(audit);
+  audit.phases=phases;
+  native.detach();card.destroy(true);avatar.visible=true;
+  return audit;
+}`:'async function checkMobile(){}';
 fs.writeFileSync(path.join(appDir,'renderer.js'),`
+${mobileProbe}
 Laya.init(600,450,Laya.WebGL);Laya.stage.bgColor='#253045';
+// A hidden Electron 10 window can suspend requestAnimationFrame for up to a
+// second. Drive the real Laya frame loop while hidden, including the short SK.
+const tick=setInterval(()=>{if(Laya.Browser.now()-Laya.stage.getFrameTm()>30)Laya.stage._loop();},33);
 const create=${create.toString()},spec=${JSON.stringify(spec)},logs=[];
 const player=create({window,log:s=>logs.push(s)}),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const avatar=new Laya.Sprite();avatar.size(146,172);avatar.pos(200,100);avatar.scale(2,2);avatar.scrollRect=new Laya.Rectangle(0,0,146,172);avatar.seat={};
@@ -105,8 +216,22 @@ window.run=async()=>{
  player.visible(avatar,true);await sleep(250);const restored=capture('restored');
  blocked=false;window.dispatchEvent(new Event('xc-skin-effects-change'));await sleep(100);
  const sameLayerAfterUnblock=avatar.getChildByName('xcTenYearDynamic')===layer;
+ const entrance={};
+ if(spec.id===744001){
+   entrance.started=await player.playEnter(avatar,Laya.stage,()=>!blocked);
+   const actor=Laya.stage.getChildByName('xcTenYearEnter');
+   entrance.replaced=layer.alpha===0&&actor?.parent===Laya.stage&&!avatar.skinTex.visible;
+   entrance.frames=[actor.index];entrance.a=capture('entrance-a');
+   await sleep(550);entrance.frames.push(actor.index);entrance.b=capture('entrance-b');
+   entrance.stillPlaying=!actor.destroyed;
+   const start=Date.now();
+   while(!actor.destroyed && Date.now()-start<12500)await sleep(50);
+   entrance.elapsed=Date.now()-start;
+   entrance.restored=actor.destroyed&&layer.alpha===1&&avatar.getChildByName('xcTenYearDynamic')===layer;
+ }
  player.detach();await sleep(100);const disposed=capture('disposed');
- return {gear:verifySeatGear(),before,first,second,scaled,panned,pannedTransform,stablePan,withBlock,hidden,restored,disposed,fallbackHidden,fallbackRestoredOnHide,scaledTransform,stableScale,sameLayerAfterScale,sameLayerWhileBlocked,sameLayerAfterUnblock,mounted,after:player.status(),transform,logs,errors:window.errors};
+ const mobile=await checkMobile();clearInterval(tick);
+ return {mobile,entrance,gear:verifySeatGear(),before,first,second,scaled,panned,pannedTransform,stablePan,withBlock,hidden,restored,disposed,fallbackHidden,fallbackRestoredOnHide,scaledTransform,stableScale,sameLayerAfterScale,sameLayerWhileBlocked,sameLayerAfterUnblock,mounted,after:player.status(),transform,logs,errors:window.errors};
 };`);
 fs.writeFileSync(path.join(appDir,'main.js'),`
 const {app,BrowserWindow,protocol}=require('electron'),fs=require('fs'),path=require('path');
@@ -121,7 +246,7 @@ app.whenReady().then(async()=>{
   if(!file||!fs.existsSync(file))return callback({error:-6});
   callback({data:fs.readFileSync(file),mimeType:file.endsWith('.png')?'image/png':file.endsWith('.html')?'text/html':file.endsWith('.js')?'application/javascript':'application/octet-stream'});
  });
- const win=new BrowserWindow({show:false,webPreferences:{nodeIntegration:true,contextIsolation:false,enableRemoteModule:true}});
+ const win=new BrowserWindow({show:false,webPreferences:{backgroundThrottling:false,nodeIntegration:true,contextIsolation:false,enableRemoteModule:true}});
  try{await win.loadURL('https://web.sanguosha.com/220/h5_2/xc-dynamic-probe/index.html');
  const result=await win.webContents.executeJavaScript('(async()=>{try{return await run()}catch(e){return {error:String(e.stack||e),errors:window.errors}}})()');
  fs.writeFileSync(path.join(__dirname,'result.json'),JSON.stringify({electron:process.versions.electron,requests,...result},null,2));
@@ -135,6 +260,20 @@ child.on('exit',()=>{
  assert(!r.error,r.error);assert.deepEqual(r.errors,[]);
  assert.deepEqual(r.gear,{full:true,half:true,over:true,opened:true,direct:1,fromGear:0,toGear:0,nextClick:1,cleared:[true,true],clean:true});
  assert.equal(r.mounted.players,1);assert.equal(r.transform.layers,spec.layers.length);
+ if(handZip){
+   const {swap,...result}=r.mobile;
+   assert.deepEqual(result,{started:true,first:'ChuChang',changed:true,idle:'DaiJi',manual:true,stopped:'DaiJi',removed:true});
+   if(spec.id===744001){
+     assert(swap.frames>10&&swap.flashes===0&&swap.keptHand&&swap.keptTen&&swap.firstTen);
+     assert.equal(swap.firstHand,'ChuChang');
+     assert.deepEqual(swap.phases,['ten','ChuChang','DaiJi','enter','ten']);
+   }
+ }
+ if(spec.id===744001){
+   assert(r.entrance.started && r.entrance.replaced && r.entrance.stillPlaying && r.entrance.restored && r.entrance.elapsed<11000,
+     'real entrance replaces the portrait until STOPPED, then restores the same idle');
+   assert.notEqual(r.entrance.a,r.entrance.b,'real entrance pixels change');
+ }
  assert(r.fallbackHidden&&r.fallbackRestoredOnHide,'real engine static layer is hidden during playback and restored on native hide');
  assert(Math.abs(r.scaledTransform.scale/r.transform.scale-0.8)<0.000001&&r.stableScale&&r.sameLayerAfterScale,'real engine overall scaling preserves the player and does not accumulate transforms');
  assert.notEqual(r.scaled,r.first,'scaled overall animation changes actual rendered pixels');

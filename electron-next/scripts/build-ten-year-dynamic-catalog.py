@@ -82,6 +82,17 @@ for item in items:
     audit.append(note)
 hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 rows.sort(key=lambda row: row[9]['id'])
+# Use the same base-form and placement rules as the live catalog workers.
+project = """
+const fs=require('fs'), {addEntrances}=require(process.argv[1]);
+const read=file=>JSON.parse(fs.readFileSync(file,'utf8'));
+const rows=read(0);
+addEntrances(rows,read(process.argv[2]),read(process.argv[3]));
+process.stdout.write(JSON.stringify(rows));
+"""
+rows = json.loads(subprocess.check_output(
+    ['node', '-e', project, str(ROOT / 'electron-next/src/electron/skin-catalog-ten.js'),
+     str(paths[1]), str(args.versions)], input=json.dumps(rows).encode('utf-8')))
 out = ROOT / 'electron-next/src/features/ten-year-dynamic-catalog.js'
 if args.output_dir:
     (args.output_dir / 'dynamic.json').write_text(json.dumps(rows, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')

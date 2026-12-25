@@ -96,6 +96,24 @@ async function run(){
   assert.equal(projected.data.catalog.skins.length,1)
   assert.equal(projected.audit.noStatic,1)
   assert.deepEqual(projected.data.catalog.skins[0][8],[['赵云','赵云']])
+  const skin={SkinID:7111,SkinGradeType:7,ShowFrame:1,Resource:'7111',DynamicDebut:{TopY:80,BottomScale:75}}
+  fake.GameItemConfig.ItemConf=[{ItemID:1,SkinID:11101,RelationSkinItemID:2},{ItemID:2,SkinID:7111}]
+  fake.GeneralSkinInfoConfig.SkinConf.push(skin)
+  const project=()=>projectTen(fake,base.ten).data
+  const entry=()=>project().dynamicCatalog[0][9].enter
+  assert.deepEqual(entry(),{file:'chuchang.sk',version:'',placement:'near',x:[0,0],y:[80,0],scale:[1,0.75]})
+  fake.GeneralSkinInfoConfig.SkinConf[0].IsNewChuChang=1
+  assert.equal(entry().placement,'seat')
+  skin.IsNoChuChangEffect=1
+  assert.equal(entry(),undefined,'no invented default when the dynamic form opts out')
+  fake.GeneralSkinInfoConfig.SkinSpineConf=[
+    {SkinID:7111,EnterSceneAnimateInfoInGame:[{Index:2,FileName:'wrong'},{Index:1,FileName:'daiji6'}]},
+    {SkinID:7111,AwakeType:7,EnterSceneAnimateInfoInGame:[{Index:1,FileName:'awake'}]}]
+  assert.deepEqual(entry(),{file:'daiji6.sk',version:'',placement:'frame'})
+  const unsafe=project()
+  fmt.validate('ten',unsafe,base.ten)
+  unsafe.dynamicCatalog[0][9].enter.file='../arbitrary.sk'
+  assert.throws(()=>fmt.validate('ten',unsafe,base.ten),/dynamic-enter/)
   if(process.argv[2]){
     const {readFileSync}=require('node:fs')
     const read=file=>JSON.parse(readFileSync(path.join(process.argv[2],file+'.json')))

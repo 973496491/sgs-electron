@@ -13,7 +13,7 @@ const preferences = source.slice(source.indexOf('  function createLocalOptimizat
 const factory = new Function('window','appendLocalSkinDebugLine','notifyLocalSkinInfo',
   preferences + 'return createLocalOptimizationPreferences()');
 const key = 'xcLocalOptimization.v1';
-const defaults = { enabled: false, skin: true, vertical: false, skinName: false };
+const defaults = { enabled: false, skin: true, otherPlayers: false, vertical: false, skinName: false };
 for (const first of [undefined,'true','false','"true"','invalid']) {
   for (const second of [undefined,'true','false','1']) {
     const data = new Map([['xcLocalSkinEnabled',first],['xcVerticalNameEnabled',second]]);
@@ -21,7 +21,7 @@ for (const first of [undefined,'true','false','"true"','invalid']) {
     const localStorage={ getItem:k=>data.get(k)??null, setItem(k,v){if(reject)throw Error('quota');data.set(k,v);} };
     const read=()=>factory({localStorage},()=>{},()=>errors++);
     const store=read(), skin=first==='true', vertical=second==='true';
-    const initial=first==null && second==null ? defaults : { enabled:skin||vertical,skin,vertical,skinName:false };
+    const initial=first==null && second==null ? defaults : { enabled:skin||vertical,skin,vertical,otherPlayers:false,skinName:false };
     assert.deepEqual(store.get(),initial);
     assert(store.set('skinName',true));
     assert.deepEqual(read().get(),{...initial,skinName:true});

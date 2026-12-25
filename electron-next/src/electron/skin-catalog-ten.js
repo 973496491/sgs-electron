@@ -7,6 +7,31 @@ const by=(rows,key)=>new Map(rows.map(row=>[row[key],row]))
 const cmp=(a,b)=>a<b?-1:a>b?1:0
 const comparePair=(a,b)=>cmp(a[0],b[0]) || cmp(a[1],b[1])
 function addPair(map,pair) {map.set(JSON.stringify(pair),pair)}
+// Shared by the embedded generator, Electron and browser worker. Only base forms
+// are worn here. The enter clip is optional and never part of idle validation.
+function addEntrances(rows,config,versions) {
+  const skins=by(config.SkinConf,'SkinID')
+  const baseSpine=by(config.SkinSpineConf.filter(s=>!s.AwakeType),'SkinID')
+  const number=(n,fallback=0)=>Number.isFinite(Number(n)) ? Number(n) : fallback
+  for (const row of rows) {
+    const spec=row[9], skin=skins.get(spec.id), still=skins.get(spec.staticId)
+    const frame=baseSpine.get(spec.id)?.EnterSceneAnimateInfoInGame?.find(item=>item.Index===1)
+    if (!skin || (!frame && skin.IsNoChuChangEffect)) continue
+    let file=frame ? frame.FileName : 'chuchang'
+    if (typeof file!=='string') continue
+    if (/^[\w-]+$/.test(file)) file+='.sk'
+    if (!/^[\w-]+\.sk$/.test(file)) continue
+    const placement=frame?'frame':skin.IsNewChuChang || still?.IsNewChuChang?'seat':'near'
+    const version=versions['res/assets/runtime/general/big/dynamic/'+spec.resource+'/'+file] || ''
+    const enter=spec.enter={file,version,placement}
+    if (placement==='near') {
+      const d=skin.DynamicDebut || {}
+      enter.x=[number(d.LeftX),number(d.RightX)]
+      enter.y=[number(d.TopY),number(d.BottomY)]
+      enter.scale=[d.TopScale,d.BottomScale].map(n=>number(n)>0?number(n)/100:1)
+    }
+  }
+}
 function projectTen(source,base) {
   const {generals,familyAliases}=base.catalog
   const families=new Set(generals.map(row=>row[1]))
@@ -96,7 +121,8 @@ function projectTen(source,base) {
     dynamicCatalog.push(row)
   }
   dynamicCatalog.sort((a,b)=>a[9].id-b[9].id)
+  addEntrances(dynamicCatalog,source.GeneralSkinInfoConfig,versions)
   return {data:{catalog:{generals,skins,versions:[...pages.values()].sort(comparePair),familyAliases},dynamicCatalog},audit}
 }
-module.exports={projectTen}
+module.exports={projectTen,addEntrances}
 

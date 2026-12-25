@@ -613,6 +613,11 @@
     },
     {
       "sourceRoot": "repo",
+      "source": "electron-next/src/features/other-seat-skin.js",
+      "target": "modules/features/other-seat-skin.js"
+    },
+    {
+      "sourceRoot": "repo",
       "source": "electron-next/src/features/native-skin-tabs.js",
       "target": "modules/features/native-skin-tabs.js"
     },

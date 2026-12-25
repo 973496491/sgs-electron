@@ -9,6 +9,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   const offset = value => typeof value === 'number' && Number.isFinite(value) ? Math.max(-200, Math.min(200, Math.round(value))) : 0;
   const DISPLAY_STORAGE = 'xcTenYearDisplayBySkin.v1';
   const MOTION_STORAGE = 'xcTenYearMotionMode.v1';
+  const ENTRANCE_STORAGE = 'xcTenYearEntrance.v1';
   const defaults = { static: 100, dynamic: 100, staticX: 0, staticY: 0, dynamicX: 0, dynamicY: 0 };
   let settings = null, hover = null;
   function readTable(key) {
@@ -23,10 +24,11 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     }
     return result;
   }
-  let inherited = defaults, displays = {}, motionModes = {};
+  let inherited = defaults, displays = {}, motionModes = {}, entranceModes = {};
   try { inherited = normalize(readTable(SCALE_STORAGE), defaults); } catch (_) {}
   try { displays = readTable(DISPLAY_STORAGE); } catch (_) {}
   try { motionModes = readTable(MOTION_STORAGE); } catch (_) {}
+  try { entranceModes = readTable(ENTRANCE_STORAGE); } catch (_) {}
   // Placement is shared by skin ID. Playback is a per-account choice on the full source key.
   const motionKey = (owner, row) => JSON.stringify([owner, row[0]]);
   function tenYearMoving(row, owner = account()) {
@@ -46,6 +48,18 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     else next[key] = false;
     storage.setItem(MOTION_STORAGE, JSON.stringify(next));
     motionModes = next;
+  }
+  function introMode(target) {
+    const mode = target.row[10] ? mobile.profile(target).mode :
+      entranceModes[motionKey(target.owner,target.row)];
+    return mode === 'idle' ? 'idle' : 'enter';
+  }
+  function saveTenYearIntro(target, mode) {
+    const next = readTable(ENTRANCE_STORAGE), key = motionKey(target.owner,target.row);
+    if (mode === 'idle') next[key] = 'idle';
+    else delete next[key];
+    storage.setItem(ENTRANCE_STORAGE, JSON.stringify(next));
+    entranceModes = next;
   }
   function displayFor(target) {
     return normalize(target && displays[target.id], inherited);
@@ -174,7 +188,10 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     else delete pages[gid];
     if (Object.keys(pages).length) next[owner].__voicePages=pages;
     else delete next[owner].__voicePages;
-    storage.setItem(STORAGE, JSON.stringify(next)); saved = next;
+    storage.setItem(STORAGE, JSON.stringify(next));
+    if (!row || saved[owner]?.[gid] !== next[owner][gid])
+      for (const [slot, record] of entrances) if (record.gid === gid) entrances.delete(slot);
+    saved = next;
     worn.delete(gid);
     if (restoreForm) formChoices.set(gid,restoreForm);
     else formChoices.delete(gid);
@@ -203,7 +220,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     pendingImages.add(cancel);
     image.onload = () => done(image.naturalWidth > 0); image.onerror = () => done(false); image.src = url;
   }));
-  async function validate(row, signal) {
+  async function validate(row, signal, deferMotion = false) {
     if (row[10]) return mobile.validate(row,signal || new window.AbortController().signal);
     const key = String(row[0]);
     let pending = checked.get(key);
@@ -217,7 +234,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     }
     // Image results may survive a scene change; SK templates are released by their
     // owner and must be prepared again before committing a new dynamic selection.
-    try { return (await Promise.all([pending, tenYearMoving(row) ?
+    try { return (await Promise.all([pending, !deferMotion && tenYearMoving(row) ?
       dynamic?.prepare(row[9]) || Promise.reject(Error('动态播放器不可用')) : null]))[0]; }
     catch (error) { if (checked.get(key) === pending) checked.delete(key); throw error; }
   }
@@ -351,9 +368,61 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   function cancelPreviews(state) {
     for (const job of state.previews.values()) job.cancel();
   }
-  function fixItems(view) {
+  // The seat selector needs card previews but must never install the account click handler.
+  function bindSeatPreview(view) {
+    cancelView(view);
+    if (views.has(view)) return () => cancelView(view);
+    const state = { token:0, disposed:false, scene:context().scene, account:account(), previews:new Map(), undo:[] };
+    views.set(view, state);
+    return () => {
+      if (views.get(view) !== state) return;
+      state.disposed = true;
+      cancelView(view);
+      views.delete(view);
+    };
+  }
+  async function seatSource(gid, data, signal) {
+    const key = entryId(data);
+    const row = rowFor(key) || (mobile?.online && mobile.byId.get(key));
+    if (!active || !row || !data.__xcVoicePage || sourceLabel(gid, row, data.__xcVoicePage) !== data.__xcVoicePage)
+      throw Error('皮肤来源页已变化');
+    await validate(row, signal, true);
+    if (!active || signal.aborted || rowFor(key) !== row) throw Error('皮肤目录已变化');
+    return { row, url:urls(row).big };
+  }
+  // Other players use their own Laya layer as the player key. Never route them
+  // through targetFor(), setChoice(), self voice, gear or the self entrance map.
+  function seatMotion(layer, target, row, current) {
+    const profile = { owner:account(), gid:target.id, row, id:String(row[9]?.id ?? row[0]) };
+    const player = row[10] ? mobile?.motion : dynamic;
+    let playing = false, entered = false;
+    const live = () => current() && !target.seat.IsDead && moving(profile);
+    const allowed = () => live() && !effectsBlocked();
+    function ready(available = true) {
+      if (entered || !playing || !live()) return;
+      entered = true;
+      if (!available || !allowed() || introMode(profile) !== 'enter') return;
+      if (row[10]) player.play?.(layer,'enter');
+      else if (row[9]?.enter) player.playEnter?.(layer,target.scene,allowed)?.catch?.(error => log('他人出场失败 '+error.message));
+    }
+    function stop() {
+      playing = false;
+      player?.stop(layer);
+    }
+    function update(resized) {
+      if (playing && effectsBlocked()) player?.stopEnter?.(layer);
+      const next = !!player && canSwitchMotion(row) && live();
+      if (playing === next && !resized) return;
+      if (!next) { if (playing) stop(); return; }
+      playing = true;
+      try { player.show(layer, row[10] ? row : row[9], live, () => dynamicTransform(profile), ready); }
+      catch (error) { stop(); log('他人动态回退静态 '+error.message); }
+    }
+    return { update, stop };
+  }
+  function fixItems(view, selected = choice(view.realGeneralID)) {
     if (!active) return;
-    const selected = choice(view.realGeneralID), id = selected && String(selected[0]);
+    const id = selected && String(selected[0]);
     for (const item of view.itemList || []) {
       const entry = entryId(item.skinData);
       if (!entry && !id) continue;
@@ -458,8 +527,9 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       const seated = () => [Number(seat?.GeneralId),Number(seat?.General2Id)].includes(gid);
       if (row[10] && (!canApply() || !seated())) return;
       const loading = row[10] ? state.loading = new window.AbortController() : null;
-      log('检查' + (row[10] ? '手杀' : '') + (tenYearMoving(row) ? '动态与静态回退' : '静态图片') + '：' + row[2]);
-      return validate(row,loading?.signal).then(() => {
+      const deferMotion = !!dynamic?.prepareSwap && canApply() && seated();
+      log('检查' + (row[10] ? '手杀' : '') + (!deferMotion && tenYearMoving(row) ? '动态与静态回退' : '静态图片') + '：' + row[2]);
+      return validate(row,loading?.signal,deferMotion).then(() => {
         const now = context();
         if (!active || state.disposed || state.token !== token || now.scene !== c.scene || account(now) !== account(c)) return;
         if (Number(this.realGeneralID)!==gid || entryId(item.skinData)!==source ||
@@ -472,7 +542,8 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
         item.isUsing = false; item.dynamicState = 0;
         if (Object.getOwnPropertyDescriptor(item, 'IsUsing')?.writable) item.IsUsing = false;
         if (Object.getOwnPropertyDescriptor(item, 'DynamicState')?.writable) item.DynamicState = 0;
-        log('选择' + (tenYearMoving(row) ? '动态' : '静态') + '皮肤：gid=' + gid + ' ' + row[2] + '（' + (row[10] ? '手杀' : '十周年') + row[0] + '）');
+        const animated = row[10] ? mobile.hasMotion(row) && moving({owner:account(c),gid,row}) : tenYearMoving(row);
+        log('选择' + (animated ? '动态' : '静态') + '皮肤：gid=' + gid + ' ' + row[2] + '（' + (row[10] ? '手杀' : '十周年') + row[0] + '）');
         const alternate = !row[9] && dynamicCatalog.find(candidate => candidate[9].staticId === row[0]);
         if (alternate) log('同页动态项：' + alternate[2] + '（需单独选择）');
         try {
@@ -547,6 +618,9 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     const owner = portraitOwner(avatar), texture = avatar?.skinTex?.texture;
     if (!owner || !texture || texture.destroyed || owner.scene.IsReplay || owner.scene.replayBar ||
         owner.scene.IsViewer || owner.ui?.viewer || owner.card.IsShibing) return null;
+    const swap = swaps.get(avatar);
+    if (swap && !swap.committing && samePortrait(swap.target,owner) && texture === swap.previousTexture)
+      return swap.previousSource;
     if (portrait?.texture === texture) {
       if (!samePortrait(portrait, owner)) return null;
       if (portrait.row) return portrait.label ? { label: portrait.label, family: portrait.family } : null;
@@ -564,10 +638,14 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     try { onPortraitChange(); } catch (error) { log('刷新姓名失败 ' + error.message); }
   }
   function resetPortrait() {
+    for (const avatar of swaps.keys()) cancelSwap(avatar);
     portrait = loadingPortrait = null;
     clearForms();
     worn.clear();
-    for (const avatar of renderedAvatars) requests.delete(avatar);
+    for (const avatar of renderedAvatars) {
+      requests.delete(avatar);
+      dynamic?.stop(avatar); mobile?.motion?.stop(avatar);
+    }
     for (const view of boundViews) cancelView(view);
   }
   function beginPortrait(avatar, target, args) {
@@ -599,23 +677,217 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     return { scale: value.dynamic, x: value.dynamicX, y: value.dynamicY };
   }
   function applyDynamicSettings(target) {
+    if (swaps.has(target.avatar)) return;
     if (target.row[10]) showDynamic(target.avatar,target.row);
     else if (moving(target)) dynamic?.setTransform?.(target.avatar, dynamicTransform(target));
   }
+  // A portrait can be rebuilt several times per deal, even on a cache hit.
+  // Remember the appearance independently of the current avatar/player.
+  const entrances = new Map();
+  let entranceMatch;
+  function endMatch() {
+    entrances.clear();
+    entranceMatch = null;
+  }
+  function currentMatch(c) {
+    const id = c.gameId || window.__xcLayaFacade?.('GameContext')?.LastGameID;
+    if (id && String(id) !== '0') return String(id);
+  }
+  function syncMatch(c) {
+    const owner = account(c), id = currentMatch(c), prior = entranceMatch;
+    if (!owner || !c.scene) return;
+    if (!prior || prior.owner !== owner || (id && prior.id ? id !== prior.id : prior.scene !== c.scene))
+      entrances.clear();
+    const sameScene = prior?.owner === owner && prior.scene === c.scene;
+    entranceMatch = { owner, scene:c.scene, id:id || (sameScene ? prior.id : undefined) };
+  }
+  function slotOf(target) {
+    const primary = target.ui?.seatAvatar || getAvatars()?.[0];
+    return target.avatar === primary ? 'main' : 'deputy';
+  }
+  function effectsBlocked() {
+    return !!window.__xcIsSkinEffectsBlocked?.() ||
+      window.__xcLayaFacade?.('GameContext')?.ShowGameSkinEffects === false;
+  }
+  function stopEntrance(avatar) {
+    dynamic?.stopEnter?.(avatar);
+    mobile?.motion?.stopEnter?.(avatar);
+  }
+  function effectsChanged() {
+    if (!effectsBlocked()) return;
+    for (const swap of swaps.values()) swap.entry.abort();
+    for (const record of entrances.values()) record.done = true;
+    for (const avatar of renderAvatars()) stopEntrance(avatar);
+  }
+  function allowed(target) {
+    const scene = target.scene;
+    return !scene.destroyed && !scene.IsViewer && !scene.IsReplay && !scene.replayBar &&
+      !target.ui?.viewer && !target.seat.IsDead && !target.seat.destroyed && !effectsBlocked() &&
+      sameTarget(target,targetFor(target.avatar)) && moving(target);
+  }
+  async function playEntrance(target) {
+    try {
+      if (!allowed(target)) return false;
+      if (target.row[10]) return !!mobile.motion.play(target.avatar,'enter');
+      return !!(await dynamic?.playEnter?.(target.avatar,target.scene,()=>allowed(target)));
+    } catch (error) {
+      log('出场失败，保留待机 ' + error.message);
+      return false;
+    }
+  }
+  function entranceReady(target) {
+    syncMatch(context());
+    const slot = slotOf(target), id = target.row[0];
+    let record = entrances.get(slot);
+    if (record?.gid !== target.gid || record.id !== id) {
+      record = { gid:target.gid, id, done:effectsBlocked() };
+      entrances.set(slot,record);
+    }
+    return (available = true) => {
+      if (record.done || entrances.get(slot) !== record || !sameTarget(target,targetFor(target.avatar))) return;
+      record.done = true;
+      if (available && introMode(target) === 'enter' && (target.row[10] || target.row[9]?.enter)) void playEntrance(target);
+    };
+  }
+  // Selection and native submission are immediate. Only the display waits for
+  // the native texture callback and the off-stage player, in either order.
+  const swaps = new Map(), displayed = new WeakMap();
+  // Keeping a live layer is only safe when the same general still occupies
+  // this slot. A recycled avatar must not show its former owner's fallback.
+  function checkDisplayed(avatar) {
+    const old = displayed.get(avatar);
+    if (!old) return;
+    const c = context(), t = old.target;
+    if (!avatar.destroyed && t.owner === account(c) && t.scene === c.scene &&
+        t.seat === c.selfSeat && avatar.seat === t.seat && t.card === avatar.generalCard &&
+        Number(t.card?.CardId) === t.gid && t.ui === c.scene?.SelfSeatUi) return;
+    displayed.delete(avatar);
+    dynamic?.stop(avatar); mobile?.motion?.stop(avatar);
+    if (!avatar.destroyed && old.texture && avatar.skinTex?.texture === old.texture) {
+      avatar.skinTex.texture = null;
+      if (avatar.oldTexture === old.texture) avatar.oldTexture = null;
+    }
+  }
+  function swapPlayer(target) {
+    if (!target || target.seat.IsDead || !moving(target)) return;
+    const player = target.row[10] ? mobile.hasMotion(target.row) && mobile.motion : dynamic;
+    return player?.prepareSwap ? player : null;
+  }
+  function cancelSwap(avatar) {
+    const job = swaps.get(avatar);
+    if (!job) return;
+    swaps.delete(avatar);
+    window.clearTimeout?.(job.timer);
+    job.entry.abort();
+    job.controller.abort();
+    job.prepared?.dispose();
+    job.complete = null;
+  }
+  function finishSwap(job) {
+    const {target} = job, {avatar} = target;
+    if (swaps.get(avatar) !== job || job.committing) return;
+    if (requests.get(avatar) !== target || !sameTarget(target,targetFor(avatar))) {
+      cancelSwap(avatar); return;
+    }
+    if (!job.complete || ((!job.loaded || !job.shown) && moving(target) && !target.seat.IsDead)) return;
+    job.committing = true;
+    try {
+      // Run the captured native callback and activate the prepared player in
+      // this same turn. Never let the native change mask animate the new still.
+      const animate = avatar.needShowChangeAni;
+      try {
+        if (animate) avatar.needShowChangeAni = false;
+        avatar.clearMaskTween?.(); avatar.clearTempStaticSkin?.(); avatar.clearEffect?.();
+        avatar.removeSkeleton?.();
+        job.complete();
+      } finally { if (animate) avatar.needShowChangeAni = animate; }
+    } finally {
+      if (swaps.get(avatar) === job) {
+        if (job.mounted) {
+          swaps.delete(avatar);
+          window.clearTimeout?.(job.timer);
+        } else cancelSwap(avatar);
+      }
+    }
+  }
+  function startSwap(target,player,previousSource) {
+    const {avatar,row} = target;
+    const controller = new window.AbortController(), entry = new window.AbortController();
+    const ready = entranceReady(target);
+    if (entrances.get(slotOf(target))?.done || introMode(target) !== 'enter' || !allowed(target)) entry.abort();
+    const job = {target,controller,entry,ready,shown:true,previousTexture:avatar.skinTex?.texture,previousSource};
+    swaps.set(avatar,job);
+    stopEntrance(avatar);
+    job.timer = window.setTimeout?.(()=>{
+      if (swaps.get(avatar) !== job) return;
+      log('换肤准备超时 '+row[0]);
+      if (!job.complete || !job.shown) {
+        cancelSwap(avatar); requests.delete(avatar);
+        if (loadingPortrait?.avatar === avatar) loadingPortrait = null;
+        return;
+      }
+      job.loaded = true; finishSwap(job);
+    },50000);
+    async function prepare() {
+      try {
+        const prepared = await player.prepareSwap({avatar,row,controller,entrySignal:entry.signal,
+          transform:()=>dynamicTransform(target)});
+        if (swaps.get(avatar) !== job) { prepared?.dispose(); return; }
+        job.prepared = prepared;
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        log('动态准备失败，使用静态图 '+row[0]+' '+error.message);
+      }
+      job.loaded = true;
+      finishSwap(job);
+    }
+    prepare().catch(error=>log('换肤显示失败 '+error.message));
+    return job;
+  }
+  // Enabling motion on a worn still needs no second native load or request.
+  function enableMotion(target) {
+    const {avatar,row} = target, player = swapPlayer(target), current = requests.get(avatar);
+    entrances.delete(slotOf(target));
+    const pending = swaps.get(avatar);
+    if (pending) {
+      pending.ready = entranceReady(target);
+      return;
+    }
+    if (player && sameTarget(current,target) && avatar.__xcTenYearFitted) {
+      const job = startSwap(current,player,portraitSource(avatar));
+      job.complete = () => mountSwap(job);
+    } else showDynamic(avatar,row);
+  }
+  function mountSwap(job) {
+    const {target,prepared,ready} = job, {avatar} = target;
+    if (!prepared || !moving(target) || target.seat.IsDead) return;
+    const live = () => sameTarget(target,targetFor(avatar)) && moving(target);
+    try {
+      prepared.mount(live,ready,job.shown);
+      job.mounted = true;
+      log('换肤衔接完成 '+target.row[0]);
+    } catch (error) {
+      log('动态挂载失败，使用静态图 '+target.row[0]+' '+error.message);
+    }
+  }
   function showDynamic(avatar, row) {
+    const swap = swaps.get(avatar);
+    if (swap) { finishSwap(swap); return; }
     const target = targetFor(avatar);
     if (row?.[10] && target?.row===row && avatar.__xcTenYearFitted) {
       dynamic?.stop(avatar);
       const mode=mobile.profile(target).mode;
       if(mode==='off' || !mobile.hasMotion(row)) mobile.motion?.stop(avatar);
-      else mobile.motion.show(avatar,row,()=>sameTarget(target,targetFor(avatar)) && moving(target),()=>dynamicTransform(target),mode==='enter');
+      else mobile.motion.show(avatar,row,()=>sameTarget(target,targetFor(avatar)) && moving(target),()=>dynamicTransform(target),entranceReady(target));
       return;
     }
     mobile?.motion?.stop(avatar);
     if (!row?.[9] || target?.row !== row || !moving(target)) { dynamic?.stop(avatar); return; }
-    dynamic?.show(avatar, row[9], () => sameTarget(target, targetFor(avatar)) && moving(target), () => dynamicTransform(target));
+    dynamic?.show(avatar, row[9], () => sameTarget(target, targetFor(avatar)) && moving(target),
+      () => dynamicTransform(target), entranceReady(target));
   }
   function fit(avatar) {
+    if (swaps.has(avatar) && !swaps.get(avatar).committing) return;
     const target = targetFor(avatar);
     if (!target) return;
     const display = displayFor(target);
@@ -666,6 +938,10 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   function sync() {
     if (!active) return;
     const current = context();
+    syncMatch(current);
+    for (const [avatar,job] of swaps) {
+      if (!sameTarget(job.target,targetFor(avatar))) cancelSwap(avatar);
+    }
     for (const [avatar,job] of restoringMedia) {
       if(avatar.destroyed || avatar.generalCard!==job.card || avatar.seat!==current.selfSeat ||
          current.scene!==job.scene || account(current)!==job.owner) {
@@ -692,6 +968,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     const avatars = renderAvatars(current);
     syncGear(current);
     for (const avatar of renderedAvatars) {
+      checkDisplayed(avatar);
       if (!avatar.destroyed && avatar.seat === current.selfSeat && avatars.includes(avatar)) continue;
       dynamic?.stop(avatar); mobile?.motion?.stop(avatar);
       if (avatar.__xcTenYearFitted) resetFit(avatar);
@@ -716,7 +993,19 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       add('loadSkin', function (original, args) {
         const target = targetFor(this);
         if (this === hover?.avatar) refreshGear();
-        dynamic?.stop(this); mobile?.motion?.stop(this);
+        checkDisplayed(this);
+        const player = swapPlayer(target);
+        if (player && sameTarget(swaps.get(this)?.target,target)) return;
+        const previousSource = player && portraitSource(this);
+        cancelSwap(this);
+        const shown = displayed.get(this);
+        if (player && sameTarget(shown?.target,target) && shown.texture === this.skinTex?.texture &&
+            player.mounted(this,target.row)) {
+          requests.set(this,target);
+          return;
+        }
+        if (!target) displayed.delete(this);
+        if (!player) { dynamic?.stop(this); mobile?.motion?.stop(this); }
         requests.delete(this);
         if (!target && this.__xcTenYearFitted) resetFit(this);
         if (target) {
@@ -726,32 +1015,48 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
           this.__xcTenYearIssuedURLs ||= new Set(); this.__xcTenYearIssuedURLs.add(url);
           requests.set(this, target);
         }
+        const swap = player && startSwap(target,player,previousSource);
         const job = beginPortrait(this, target, args);
         if (!job && !target) return original.apply(this, args);
         // UP.loadSkin passes the callback by reference, including for synchronous cache hits.
         const restore = wrap(this, 'loadSkinComplete', function (complete, result) {
           if (job && (loadingPortrait !== job || !samePortrait(job, portraitOwner(this)))) return;
           if (target && (requests.get(this) !== target || !sameTarget(target, targetFor(this)))) return;
-          const value = complete.apply(this, result);
-          finishPortrait(job, result[0]);
-          return value;
+          const deliver = () => {
+            const value = complete.apply(this, result);
+            finishPortrait(job, result[0]);
+            return value;
+          };
+          if (!swap) return deliver();
+          if (swaps.get(this) !== swap) return;
+          if (!result[0]) { cancelSwap(this); return deliver(); }
+          swap.complete = deliver;
+          finishSwap(swap);
         }, true);
         try { return original.apply(this, args); }
         catch (error) {
+          if (swap && swaps.get(this) === swap) cancelSwap(this);
           if (requests.get(this) === target) requests.delete(this);
           finishPortrait(job, null);
           throw error;
         } finally { restore?.(); }
       });
       add('SetSkin', function (original, args) {
-        const row = avatarChoice(this);
-        if (!row) return original.apply(this, args);
+        const target = targetFor(this), row = target?.row;
+        if (!row) { cancelSwap(this); return original.apply(this, args); }
+        if (swapPlayer(target)) {
+          const value = this.loadSkin(urls(row).big);
+          this.skinItemID = Number(args[0]) || 0; this.skinBaseVO = null; this.skinVO = null;
+          return value;
+        }
         this.skinItemID = Number(args[0]) || 0; this.skinBaseVO = null; this.skinVO = null;
         for (const name of ['clearMaskTween', 'clearTempStaticSkin', 'clearEffect', 'removeSkeleton']) this[name]?.();
         return this.loadSkin(urls(row).big);
       });
       add('loadSkinComplete', function (original, args) {
         const target = targetFor(this), row = target?.row, url = typeof args[1] === 'string' ? args[1] : args[0]?.url;
+        const pending = swaps.get(this);
+        if (pending && !pending.committing) return;
         if (url && this.__xcTenYearIssuedURLs?.has(url) &&
             !sameTarget(requests.get(this), target)) return;
         if (url && row && url !== urls(row).big) return;
@@ -770,11 +1075,23 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
           return this.loadDefaultSkin();
         }
         const result = original.apply(this, args);
-        if (row && args[0] && sameTarget(target, targetFor(this))) { this.removeSkeleton?.(); fit(this); this.__xcTenYearFitted = true; showDynamic(this, row); }
+        if (row && args[0] && sameTarget(target, targetFor(this))) {
+          const swap = swaps.get(this);
+          if (!swap?.committing) this.removeSkeleton?.();
+          fit(this); this.__xcTenYearFitted = true;
+          displayed.set(this,{target,texture:this.skinTex?.texture});
+          if (swap?.committing) mountSwap(swap);
+          else showDynamic(this,row);
+        }
         return result;
       }, true);
       for (const name of ['removeSkeleton', 'clearSkin', 'Reset', 'destroy', 'SetGray']) add(name, function (original, args) {
+        if (name !== 'removeSkeleton') {
+          if (swaps.has(this)) requests.delete(this);
+          cancelSwap(this);
+        }
         if (name === 'clearSkin' || name === 'Reset' || name === 'destroy') {
+          displayed.delete(this);
           if (loadingPortrait?.avatar === this) loadingPortrait = null;
           if (portrait?.avatar === this) portrait = null;
           requests.delete(this);
@@ -785,7 +1102,9 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
             else { hover.pressed = null; hover.gear.visible = false; closeSettings(); }
           }
         }
-        dynamic?.stop(this); mobile?.motion?.stop(this);
+        if (!swaps.has(this) || swaps.get(this).committing) {
+          dynamic?.stop(this); mobile?.motion?.stop(this);
+        }
         const result = original.apply(this, args);
         if (name === 'clearSkin' || name === 'Reset' || name === 'destroy') {
           if (context().scene?.SelfSeatUi?.seatAvatar === this) notifyPortrait();
@@ -793,7 +1112,12 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
         return result;
       });
       add('ShowSkeleton', function (original, args) {
-        const result = original.apply(this, args); dynamic?.visible(this, args[0]); mobile?.motion?.visible(this,args[0]); return result;
+        const job = swaps.get(this);
+        if (job) job.shown = !!args[0];
+        const result = original.apply(this, args);
+        dynamic?.visible(this, args[0]); mobile?.motion?.visible(this,args[0]);
+        if (job?.shown) finishSwap(job);
+        return result;
       });
       for (const name of ['ShowType', 'ClearFilter']) add(name, function (original, args) {
         const result = original.apply(this, args), row = avatarChoice(this);
@@ -806,7 +1130,9 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   function attach() {
     if (active) return;
     const token=++lifecycle;
-    active = true; dynamic?.attach(); onSeatReady();
+    active = true;
+    window.addEventListener?.('xc-skin-effects-change',effectsChanged);
+    dynamic?.attach(); onSeatReady();
     mobile?.offline?.attach().then(()=>{
       if (active && token===lifecycle) { mediaRevision++; onSeatReady(); }
     });
@@ -840,7 +1166,8 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       restoreMobile(avatar);
       const target = targetFor(avatar), row = target?.row;
       if (row && !sameTarget(requests.get(avatar), target)) {
-        avatar.removeSkeleton?.(); avatar.loadSkin(urls(row).big);
+        if (!swapPlayer(target)) avatar.removeSkeleton?.();
+        avatar.loadSkin(urls(row).big);
       } else if (row) {
         if (avatar.__xcTenYearFitted) fit(avatar);
         showDynamic(avatar, row);
@@ -849,6 +1176,9 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     }
   }
   function detach(restoring) {
+    for (const avatar of swaps.keys()) cancelSwap(avatar);
+    window.removeEventListener?.('xc-skin-effects-change',effectsChanged);
+    endMatch();
     active = false; portrait = loadingPortrait = null; clearForms(); worn.clear();
     for(const job of restoringMedia.values())job.request.abort();
     restoringMedia.clear();
@@ -868,6 +1198,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     avatarScene = null; avatarAccount = null;
     for (const avatar of renderedAvatars) {
       const overridden = requests.has(avatar) || avatar.__xcTenYearFitted;
+      displayed.delete(avatar);
       requests.delete(avatar);
       resetFit(avatar);
       if (!overridden || !sameScene || avatar.destroyed || avatar.seat !== c.selfSeat ||
@@ -890,7 +1221,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
     for (const group of dialog.querySelectorAll('[data-placement]'))
       group.hidden = group.dataset.placement !== mode;
-    settings.renderMobile?.();
+    settings.renderActions?.();
     for (const [key, inputs] of Object.entries(settings.inputs)) {
       inputs.range.value = inputs.number.value = String(display[key]);
       const { min, max } = inputs.range;
@@ -1093,6 +1424,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       status.toggleAttribute('data-error', error);
     }
     const owner = settings = { target, dialog, inputs: {}, switchable, message };
+    let replayId = 0;
     const live = () => {
       if (settings !== owner) return false;
       if (dialog.isConnected && sameTarget(target, targetFor())) return true;
@@ -1108,7 +1440,9 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
           log('播放模式保存失败 ' + error.message);
           message('保存失败，保留原模式', true); return;
         }
-        showDynamic(target.avatar, target.row);
+        replayId++;
+        if (enabled) enableMotion(target);
+        else showDynamic(target.avatar, target.row);
         renderSettings(); message('已保存');
       });
     }
@@ -1143,12 +1477,50 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       hint.textContent = '正值向右、向下移动，超出牌框的部分会被裁切。';
       section.appendChild(hint); body.appendChild(section);
     }
-    if (target.row[10]) owner.renderMobile = mobile.settings(body, target, live, changeForm, patch => {
-      if (patch.mode) {
-        mobile.motion.stop(target.avatar);
-        showDynamic(target.avatar, target.row);
-      } else if ('skill' in patch) sync();
-    }, message);
+    async function replay() {
+      if (!live() || !moving(target)) return;
+      if (effectsBlocked()) { message('皮肤特效已屏蔽'); return; }
+      if (swaps.has(target.avatar)) { message('正在准备新皮肤'); return; }
+      const id = ++replayId;
+      stopEntrance(target.avatar);
+      message('正在准备入场');
+      const ok = await playEntrance(target);
+      if (id === replayId && live() && moving(target))
+        message(effectsBlocked() ? '皮肤特效已屏蔽' : ok ? '已播放入场' : '当前入场动作不可用');
+    }
+    function introChanged(mode) {
+      replayId++;
+      stopEntrance(target.avatar);
+      if (mode === 'enter') {
+        entrances.delete(slotOf(target));
+        const job = swaps.get(target.avatar);
+        if (job) job.ready = entranceReady(target);
+        else showDynamic(target.avatar,target.row);
+      }
+    }
+    if (target.row[10]) owner.renderActions = mobile.settings(body, target, live, changeForm, patch => {
+      if (patch.mode) introChanged(patch.mode);
+      else if ('skill' in patch) sync();
+    }, message, replay);
+    else if (switchable && target.row[9]?.enter) {
+      const section = document.createElement('section');
+      section.innerHTML = `<div class="xc-skin-line"><span>十周年动态</span><select aria-label="十周年动态">
+        <option value="idle">动态待机</option><option value="enter">入场后待机</option>
+      </select><button type="button" data-play-enter>播放入场</button></div>`;
+      body.insertBefore(section,body.querySelector('[data-placement]'));
+      const select = section.querySelector('select');
+      owner.renderActions = () => { section.hidden = !moving(target); select.value = introMode(target); };
+      select.onchange = () => {
+        if (!live() || !moving(target)) return;
+        try { saveTenYearIntro(target,select.value); }
+        catch (error) {
+          log('入场设置保存失败 ' + error.message);
+          owner.renderActions(); message('保存失败，保留原设置',true); return;
+        }
+        message('已保存'); introChanged(select.value);
+      };
+      section.querySelector('button').onclick = replay;
+    }
     dialog.querySelector('[data-reset]').addEventListener('click', () => {
       if (live() && commitDisplay(target, null)) message('已恢复默认位置和缩放');
     });
@@ -1161,12 +1533,12 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       if (active && token===lifecycle) { mediaRevision++; onSeatReady(); done(); }
     });
   } : null;
-  return { attach, detach, updateCatalog, catalogSnapshot, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
+  return { bindSeatPreview, seatSource, seatMotion, attach, detach, updateCatalog, catalogSnapshot, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
     unmountSettings, setScales, getScales: () => {
       const { static, dynamic } = displayFor(targetFor()); return { static, dynamic };
     },
     setDisplaySettings, getDisplaySettings: () => displayFor(targetFor()), resetDisplaySettings: () => commitDisplay(targetFor(), null),
-    portraitSource, resetPortrait, label: gid => generals.get(Number(gid))?.label,
+    portraitSource, resetPortrait, endMatch, label: gid => generals.get(Number(gid))?.label,
     voiceSource, choice: gid => choice(gid), status: () => ({ active, staticRecords: staticCount,
       dynamicRecords: dynamicCount, dynamic: dynamic?.status(), avatarOwners: avatarHooks.size }) };
 };

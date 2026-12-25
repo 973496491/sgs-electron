@@ -127,8 +127,7 @@ async function browserChecks(model,code,lifecycle,tables,fixed){
       ensure(frames.size===1,'duplicate frames');flush();
       for(let i=0;i<10;i++){w.owner.request();tick();ensure(timers.size<=1,'duplicate retries');}
       drain();ensure(timers.size===0&&frames.size===0,'retry did not end');
-      ensure(logs.filter(args=>String(args[0]).includes('等待结束')).length===1,'budget reset by duplicate notifications');
-      ensure(logs.filter(args=>args[0].startsWith('[明牌框]')).every(args=>args[1]===false&&args[2]==='debug'),'log routing changed');
+      ensure(!logs.some(args=>String(args[0]).startsWith('[明牌框]')),'seat overlay log still emitted');
     });
     await check('closing switch cancels tasks; reopening recovers destroyed DOM',({w,d,frames,timers,seed,drain,ensure})=>{
       seed(1,[7]);w.getSeatUIs();w.owner.start();w.globalConfig.seatUISwitch=false;
@@ -174,63 +173,12 @@ async function browserChecks(model,code,lifecycle,tables,fixed){
     });
   }
   if(fixed&&lifecycle.includes('createSeatOverlayDiagnostics')){
-    const inspect=w=>w.dispatchEvent(new w.CustomEvent('xc:seat-overlay-diagnose',{detail:{source:'test'}}));
-    const seatLines=logs=>logs.filter(args=>args[0].startsWith('[明牌框]'));
-    const payload=line=>JSON.parse(line[0].slice(line[0].indexOf('{')));
-    await check('diagnostics inspect current model DOM CSS viewport and native state without recovery',({w,d,seed,logs,frames,timers,ensure})=>{
-      seed(1,[7]);w.getSeatUIs();d.getElementById('s2').innerHTML='';w.XC.isDebug=true;inspect(w);
-      const line=seatLines(logs).find(args=>args[0].includes(' inspect '));ensure(!!line,'inspect missing');
-      const data=payload(line);ensure(data.build==='seat-overlay-20261202-log-v1','missing diagnostic build');
-      ensure(data.state.issues.includes('seat-1:known-with-empty-mirror'),'model/mirror mismatch not diagnosed');
-      ensure(data.state.seats[1].model.known[0]===7&&data.state.page.dpr===w.devicePixelRatio,'snapshot fields missing');
-      ensure(!frames.size&&!timers.size&&!d.getElementById('s2').children.length,'inspect performed a repair');
-    });
-    await check('diagnostics do no snapshot or observer work while debug is closed',async({w,d,seed,logs,ensure})=>{
-      seed(1,[7]);w.getSeatUIs();inspect(w);d.getElementById('seatUI').style.display='none';await Promise.resolve();
-      ensure(!seatLines(logs).length,'closed diagnostics wrote or replayed logs');
-      w.XC.isDebug=true;inspect(w);ensure(seatLines(logs).length===1,'closed history was buffered');
-    });
-    await check('diagnostics observe root hiding and external removal without recreating it',async({w,d,logs,ensure})=>{
-      w.getSeatUIs();w.XC.isDebug=true;inspect(w);d.getElementById('seatUI').style.display='none';await Promise.resolve();
-      const hidden=seatLines(logs).find(args=>args[0].includes('dom:changed'));
-      ensure(payload(hidden).state.issues.includes('root-hidden'),'hidden root not reported');
-      d.getElementById('seatUI').remove();await Promise.resolve();
-      const removed=seatLines(logs).find(args=>args[0].includes('dom:root-changed'));
-      ensure(payload(removed).state.issues.includes('root-missing')&&!d.getElementById('seatUI'),'missing root not observed read-only');
-    });
-    await check('diagnostics explain missing mirror targets and explicit clearing',({w,seed,logs,ensure})=>{
-      seed(1,[7]);w.XC.isDebug=true;w.Zone._renderZone('5-1');
-      const write=seatLines(logs).find(args=>args[0].includes('mirror:write'));
-      ensure(payload(write).present===false&&payload(write).keys[0]==='7','missing target not diagnosed');
-      w.getSeatUIs();w.getSeatUIs(null);
-      ensure(seatLines(logs).some(args=>args[0].includes('mirror:clear-all')),'clear path missing');
-      ensure(seatLines(logs).some(args=>args[0].includes('seats:refresh')&&payload(args).caller.length),'clear caller missing');
-    });
-    await check('diagnostics record recovery trigger first result and timeout reason',({w,logs,drain,ensure})=>{
-      w.getSeatUIs();w.XC.isDebug=true;w.owner.start();drain();
-      const first=seatLines(logs).find(args=>args[0].includes('job:first'));
-      ensure(payload(first).result.reason==='native-seats-empty','wait reason absent');
-      const last=seatLines(logs).find(args=>args[0].includes('job:timeout'));
-      ensure(payload(last).attempts===40,'budget summary missing');
-      ensure(seatLines(logs).filter(args=>args[0].includes('job:first')).length===1,'polling flooded normal logs');
-    });
-    await check('closing diagnostics disconnects observers and rejects old callbacks',async({w,d,logs,ensure})=>{
-      w.getSeatUIs();w.XC.isDebug=true;inspect(w);const count=seatLines(logs).length;
-      w.dispatchEvent(new w.CustomEvent('xc:seat-overlay-diagnose',{detail:{stop:true}}));
-      d.getElementById('seatUI').remove();await Promise.resolve();ensure(seatLines(logs).length===count,'stopped observer still reports');
-      w.XC.isDebug=false;w.diagnostics.report('test',()=>{throw Error('must not read');},true);
-      ensure(seatLines(logs).length===count,'disabled snapshot accessed data');
-    });
-    await check('diagnostics failures cannot interrupt known-card repaint',({w,d,seed,logs,ensure})=>{
-      seed(1,[7]);w.getSeatUIs();w.XC.isDebug=true;const original=w.getComputedStyle;
-      w.getComputedStyle=()=>{throw Error('snapshot failure');};d.getElementById('sor2').remove();w.drawSeatUIs();
-      ensure(d.getElementById('s2').querySelector('.shoupai').dataset.key==='7','diagnostic failure blocked rendering');
-      w.getComputedStyle=original;ensure(seatLines(logs).some(args=>args[0].includes('diagnostic:error')),'diagnostic failure not visible');
-    });
-    await check('diagnostics log explicit debug category and preserve native/model state',({w,seed,logs,ensure})=>{
-      seed(1,[7]);w.getSeatUIs();w.XC.isDebug=true;const before=JSON.stringify(w.Zone.obj['5-1'].map(c=>[c.id,c.key]));inspect(w);inspect(w);
-      ensure(seatLines(logs).every(args=>args[1]===false&&args[2]==='debug'),'typed normal channel missing');
-      ensure(JSON.stringify(w.Zone.obj['5-1'].map(c=>[c.id,c.key]))===before,'diagnostics changed model');
+    await check('removed seat overlay diagnostics emit no logs or snapshot work',async({w,d,seed,logs,ensure})=>{
+      seed(1,[7]);w.getSeatUIs();w.XC.isDebug=true;
+      w.dispatchEvent(new w.CustomEvent('xc:seat-overlay-diagnose',{detail:{source:'test'}}));
+      d.getElementById('s2').innerHTML='';d.getElementById('seatUI').style.display='none';
+      w.Zone._renderZone('5-1');await Promise.resolve();
+      ensure(!logs.some(args=>String(args[0]).includes('[明牌框]')),'removed seat overlay log still emitted');
     });
   }
   document.getElementById('result').textContent=JSON.stringify(results);

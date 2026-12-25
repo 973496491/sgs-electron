@@ -102,7 +102,7 @@ module.exports = function createMobileSkins({window,catalog,assets,motion,log,of
   function setMotion(target,enabled) {
     const p=profile(target);
     const last=p.mode==='off'?p.lastMode:p.mode;
-    const mode=last==='enter'?'enter':'idle';
+    const mode=last==='idle'?'idle':'enter';
     saveProfile(target,enabled?{mode}:{mode:'off',lastMode:mode});
   }
   let skillClient, listener;
@@ -125,7 +125,7 @@ module.exports = function createMobileSkins({window,catalog,assets,motion,log,of
     });
     if (release) listener={seat,release};
   }
-  function settings(body,target,live,change,update,message) {
+  function settings(body,target,live,change,update,message,replay) {
     const doc=window.document, meta=target.row[10];
     const group=rows.filter(r=>r[10].root===meta.root && ready(r));
     const section=doc.createElement('section');
@@ -164,15 +164,16 @@ module.exports = function createMobileSkins({window,catalog,assets,motion,log,of
     const playable=hasMotion(target.row);
     if(playable) {
       const intro=select('手杀动态',[['idle','动态待机'],['enter','入场后待机']],
-        ()=>profile(target).mode==='enter'?'enter':'idle',mode=>save({mode}));
+        ()=>profile(target).mode==='idle'?'idle':'enter',mode=>save({mode}));
       const actions=doc.createElement('div');
       actions.className='xc-skin-actions';
       for(const [kind,title] of [['enter','播放入场'],['special','特殊演出']]) {
         const button=doc.createElement('button');
         button.type='button'; button.textContent=title;
         button.onclick=()=>{
-          if(live() && profile(target).mode!=='off')
-            message(motion.play(target.avatar,kind)?'播放中':'当前动作不可用');
+          if(!live() || profile(target).mode==='off') return;
+          if(kind==='enter') replay();
+          else message(motion.play(target.avatar,kind)?'播放中':'当前动作不可用');
         };
         actions.appendChild(button);
       }

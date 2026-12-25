@@ -12,6 +12,9 @@ function setup(){
   addChild(child){this.children.push(child);child.parent=this;return child;}
   scale(x,y){this.scaleX=x;this.scaleY=y;}
   pos(x,y){this.x=x;this.y=y;}
+  once(type,owner,fn){assert.equal(type,'stopped');this.stopped=fn;}
+  localToGlobal(p){return p;}
+  globalToLocal(p){return p;}
   destroy(){this.destroyed=true;for(const c of this.children)c.destroy();if(this.parent)this.parent.children=this.parent.children.filter(c=>c!==this);}
  }
  class Templet{
@@ -25,7 +28,8 @@ function setup(){
   buildArmature(mode){assert.equal(mode,1);const s=new Sprite();s.play=(name,loop)=>{s.name=name;s.loop=loop;};s.getBounds=()=>({x:-500,y:-350,width:1000,height:700});return s;}
   destroy(){this.destroyed=true;}
  }
- const window={Laya:{Sprite,Templet,Event:{COMPLETE:'complete',ERROR:'error'}},
+ const window={Laya:{Sprite,Templet,Event:{COMPLETE:'complete',ERROR:'error',STOPPED:'stopped'},
+  stage:Object.assign(new Sprite(),{width:1280,height:720}),Point:class{constructor(x,y){this.x=x;this.y=y;}}},
   setTimeout:fn=>{const key=++id;timers.set(key,fn);return key;},clearTimeout:key=>timers.delete(key),
   addEventListener:(key,fn)=>listeners.set(key,fn),removeEventListener:(key,fn)=>{if(listeners.get(key)===fn)listeners.delete(key);},
   __xcIsSkinEffectsBlocked:()=>blocked};
@@ -161,5 +165,78 @@ function setup(){
   'native seat route plays action index zero without inventing or requiring big-SK play name');seat.owner.detach();
  const noAction=setup(),invalid=noAction.owner.prepare(seatSpec);noAction.instances[0].names=[];noAction.load();await assert.rejects(invalid,/缺少座位待机/);await flush();
  check(noAction.owner.status().templates===0&&noAction.instances.every(t=>t.destroyed),'empty seat action list rejects selection and releases templates');
+ for(const placement of ['near','seat','frame']){
+  const e=setup(),scene=e.window.Laya.stage;
+  const entry={...spec,enter:{...spec.enter,placement}};
+  e.owner.attach();e.owner.show(e.avatar,entry,()=>true);e.load();await flush();
+  const idle=e.avatar.children[0],start=()=>e.owner.playEnter(e.avatar,scene,()=>true);
+  const error=start();e.instances.at(-1).emit('error');
+  check(!await error&&idle.alpha===1&&!e.avatar.skinTex.visible,'missing '+placement+' clip preserves idle');
+  const late=start();e.owner.stopEnter(e.avatar);e.load();
+  check(!await late&&e.timers.size===0&&scene.children.length===0,'late clip cannot mount');
+  const task=start();e.load();
+  check(await task&&idle.alpha===0&&!await start(),'one entrance owns the portrait');
+  const layer=placement==='frame'?e.avatar:scene, actor=layer.children.at(-1);
+  check(actor.loop===false&&actor.mouseEnabled===false&&Number.isFinite(actor.x+actor.y)&&
+    layer.children.length===(placement==='frame'?2:1),'non-looping '+placement+' player in expected parent');
+  const origin=actor.x;
+  e.owner.setTransform(e.avatar,{x:10});
+  check(actor.x===origin+10,'entry tracks placement changes without restarting');
+  actor.stopped();await flush();
+  check(actor.destroyed&&idle.alpha===1&&e.avatar.children[0]===idle&&!e.avatar.skinTex.visible,'stop restores same idle');
+  check(await start(),'manual replay from cache');
+  const old=layer.children.at(-1);
+  e.owner.visible(e.avatar,false);
+  check(old.destroyed&&e.avatar.skinTex.visible&&!idle.visible,'native hide cuts current entrance');
+  e.owner.visible(e.avatar,true);
+  check(await start(),'replay after show');
+  old.stopped();await flush();
+  check(idle.alpha===0,'late finish cannot release new entrance');
+  for(const timeout of [...e.timers.values()])timeout();
+  check(idle.alpha===1&&e.timers.size===0,'missing STOPPED bounded by deadline');
+  await start();e.owner.detach();
+  check(!scene.children.length&&!e.timers.size&&e.avatar.skinTex.visible,'detach releases all '+placement+' effects');
+ }
+ {
+  const swap=setup(),{owner,avatar,instances,window,timers}=swap;
+  owner.attach();
+  owner.show(avatar,seatSpec,()=>true);swap.load();await flush();
+  const old=avatar.children[0], scene=window.Laya.stage;
+  const start=(controller,entry)=>owner.prepareSwap({avatar,row:{9:spec},controller,entrySignal:entry.signal,
+    transform:()=>({scale:100,x:0,y:0})});
+  const abortFirst=new AbortController(),entry=new AbortController();
+  const first=start(abortFirst,entry), second=start(new AbortController(),entry);
+  check(instances.length===4&&!old.destroyed,'two preparations share old idle and three new templates');
+  abortFirst.abort();
+  instances.filter(t=>!t.url.includes('chuchang')).forEach(t=>t.emit('complete'));await flush();
+  check(avatar.children.length===1&&avatar.children[0]===old&&!old.destroyed,'new idle stays off the seat while enter loads');
+  swap.load();const staged=await second;
+  check(!await first&&!!staged&&avatar.children.length===1,'one cancelled consumer cannot clear another or reveal the still');
+  staged.mount(()=>true,ok=>{if(ok)void owner.playEnter(avatar,scene,()=>true);},true);
+  check(old.destroyed&&scene.children.length===1&&avatar.children[0].alpha===0&&!avatar.skinTex.visible,
+    'new entrance and hidden idle replace old player synchronously');
+  scene.children[0].stopped();await flush();
+  check(avatar.children[0].alpha===1&&timers.size===0,'entered player returns to the same idle');
+  owner.detach();
+ }
+ for(const action of ['timeout','blocked','missing']){
+  const h=setup(),entry=new AbortController();
+  h.owner.attach();
+  const next=h.owner.prepareSwap({avatar:h.avatar,row:{9:spec},controller:new AbortController(),
+    entrySignal:entry.signal,transform:()=>({})});
+  const clip=h.instances.find(t=>t.url.includes('chuchang'));
+  for(const instance of h.instances)if(instance!==clip)instance.emit('complete');
+  await flush();
+  if(action==='blocked')entry.abort();
+  else if(action==='missing')clip.emit('error');
+  else for(const callback of [...h.timers.values()])callback();
+  const prepared=await next;
+  let playable=true;
+  prepared.mount(()=>true,ok=>{playable=ok;},true);
+  clip.emit('complete');await flush();
+  check(!playable&&h.avatar.children.length===1&&h.avatar.skinTex.visible===false&&!h.timers.size,
+    action+' activates idle with no late entrance');
+  h.owner.detach();
+ }
  process.stdout.write('ten-year-dynamic: '+count+' resource/render/lifecycle checks passed\n');
 })().catch(error=>{process.stderr.write(error.stack+'\n');process.exitCode=1;});

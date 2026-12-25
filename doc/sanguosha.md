@@ -40,6 +40,15 @@
 
 - **2026-12-24 觉醒按钮与首绘**　同一快照的 Nai.DataProvider 只有 setter，可同步触发 drawRenderers。Uis.RendererData 首次赋值会初始化 Vrs，所有分类都构建 JueXingbtn。UF 通过 super.on 处理自身 onMouse，通过覆写的 on/off 把 ChangeSkinJxState 等外部回调转给 eventDispatcher，再由 onMouse 转发事件。普通扁平按钮 loi 和列表行 showSprite 直接派发。已将 UF.on/off 与本机旧版 Laya.EventDispatcher 组合做离线复现，未注入当前微端。
 
+<a id="other-seat-skin-native"></a>
+## 其他座位换肤按钮与头像显示（2026-12-26，仅调查）
+
+复用 12 月 23 日普通版快照 `tmp/sgx-audit-20261223/main.js`。以下字符偏移仅适用于该文件。工具箱的使用方式与小抄迁移边界见[原生皮肤互通链路 2.14](原生皮肤互通链路.md#other-seat-skin)。
+
+- `IsFaceUp(t)`（22857874）在国战读取 `faceUpList[t]`。`OnSomeTextureOver`（22944600 附近）检查观战、`canChangeSkin`、本人或特定队友、选目标状态及皮肤资格。`onSKinClick`（22949185）只按 `isZhu` 取 `GeneralId / General2Id`，开窗参数没有座位身份。`ShowWindowAfterCloseOther`（389494）能转交附加参数，资源就绪后 `enterWindow(...this.args)`（13274572）可取回。
+- `ChangeSkinWindow` 注册为 `xcs`（481379），`enterWindow` 进入 `selectView.UpdateInfo`。`g0t`（10136076）读取本人当前皮肤和 `CurrentPlayer.ClientId`，`initSkinListData` 可能请求共享物品，`updateContent` 在建卡时绑定点击和合成。`destroy` 依据 `clickCheck` 调用 `closeSelectSure`（10141709），后者调用 `SendClientGeneralSkinReq`。仅改窗口标题或传入别人的武将 ID 仍会进入本人链路。
+- 主头像 `seatAvatar.SetSkin`（13025524）、双将副头像 `seatAvatarFu.SetSkin`（16558128）及 `fuSeatUI.SetSKin`（22357630）存在不同入口。`SetSkin`（2686799 附近）会写 `generalCard.JueXingState` 并读 `IsDynamic`，同一正 ID 缺少形态及其他参数时可能直接返回。工具箱用临时显示对象隔离形态写入，显式传入形态触发重绘。只在离线模拟中调用了相关方法，未测试实际纹理、动画播放或客户端交互。
+
 ## 国战本人副将头像与点击事件（2026-12-15，仅复查）
 
 12 月 13 日普通版快照 `tmp/bubble-audit-20261213/main.js` 中，国战 cns 的主头像沿用 g2i / Isi，副将为 `fuSeatUI = new Ne(...)`。General_SkinChanged 经 `fuSeatUI.SetSKin(seat.SkinItem2ID)` 进入副将的 `seatAvatar.SetSkin`。Ne 使用 operateContainer，rLs.OnSomeTextureOver 在父类处理后隐藏玩家名。勿将其他座位的 seatAvatarFu 或主头像半牌测试当作本人副将覆盖证明。UP.clearSkin 清空 generalCard，Reset 还清空 seat。OL Laya 的 TouchManager.onMouseUp 会在按下与松开目标不同时向共同祖先派发点击。隔离复现与修复见[迁移报告第 24.7～24.8 节](十周年皮肤迁移到OL本地链路可行性报告.md)。

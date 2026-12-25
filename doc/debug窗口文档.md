@@ -22,6 +22,11 @@
 
 排查先看已启动、最近入口、双开关、状态与说明。花色与牌名ID 的 1→7 对应红桃无中生有。匹配为零看跳过原因，匹配有值而写入为零看记录失效与上次异常，写入有值而可见标签节点为零看超出原生两槽与显示布局。节点可见属性不能代替实战画面。仅做静态检查。
 
+## 2026-12-26：移除明牌框与八人将池调试日志
+
+- **明牌框**：明牌框诊断日志（`[明牌框] ...` JSON 快照）过长且会在正常对局刷屏，已整段移除输出：`createSeatOverlayDiagnostics.report()` 改为空操作，生命周期 `log` 置空，`restoreSeatZoneMirrors` 补画失败不再写日志，`openDebugFromButton` 不再派发 `xc:seat-overlay-diagnose`。明牌框的恢复、布局、补画、开关和清理逻辑未改动；诊断函数壳与 `mount()` 保留以兼容既有切片测试，但不再读取快照或安装观察器。`seat-overlay.cjs` 更新为验证不再输出任何明牌框日志（22 项通过），`debug-log-channels.cjs` 相应断言快照读取次数为 0 且普通/接口页均无 `[明牌框]`（32 项通过）。
+- **八人将池**：`eightPlayerGeneralPool.log` 不再调用 `appendLocalSkinDebugLine`，仅在存在可选诊断接收器 `window.__xcPoolDiagnosticSink` 时投递（生产环境不定义，不输出）；`openDebugFromButton` 删除 `inspect:request` 与 `inspect:unavailable` 两条直接打印，仍派发 `xc:eight-player-general-pool-diagnose` 供内部只读检查。按钮创建、点击资格、定位与清理逻辑未改。`eight-player-general-pool.cjs` 37 项通过（测试桩通过可选接收器读取内部诊断），`debug-log-channels.cjs` 断言调试面板与接口页均无 `[八人将池]`（32 项通过）。下方旧记录属于历史诊断批次。
+
 ## 2026-12-03：主面板还在但明牌框与标签同时失效
 
 - 本轮用户确认主面板/“打开调试”仍可操作。打开调试后新增`[小抄启动] inspect`，API打印关闭即可；失败当时重新打开调试，复制这行及附近`[小抄启动] error/hooks:ready/client:ready`和`[明牌框]`日志。快照本身只读，不初始化、不回放关闭期间日志。

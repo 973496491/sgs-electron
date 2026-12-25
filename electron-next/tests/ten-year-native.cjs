@@ -56,6 +56,7 @@ function setup(options = {}) {
     Reset() { this.clearSkin();this.seat=null; }
     ClearFilter() { this.skinTex.pos(0,0); }
     addRuntimeResRecord() {} removeSkeleton() { this.removed = true; }
+    ShowSkeleton(visible) { this.nativeVisible=visible; }
     getXline() { return 0; } SetSkin(id) { this.skinItemID=id;this.loadSkin('OL/' + id); }
     loadDefaultSkin() { this.loadSkin('OL/default'); }
   }
@@ -209,7 +210,7 @@ if (require.main === module) (async () => {
   const bridgeEnd=source.indexOf('  window.__xcGetServerSkinDefault',bridgeStart);
   const fallbackSeat={Index:2,PlayerInfo:{ClientId:42}};
   const relayWindow={XC:{userID:123}};
-  new Function('window','laya',source.slice(bridgeStart,bridgeEnd))(relayWindow,
+  new Function('game','window','laya',source.slice(bridgeStart,bridgeEnd))({isGameStart:true},relayWindow,
     {class:()=>undefined,gamescene:{SelfSeatUi:{seatAvatar:{seat:fallbackSeat}}}});
   check(relayWindow.__xcGetLocalSkinScene().selfSeat===fallbackSeat && relayWindow.__xcGetLocalSkinScene().account===123,
     'actual runtime bridge supports missing GameContext through native self avatar');
@@ -625,10 +626,11 @@ if (require.main === module) (async () => {
     JSON.parse(ab.data.get(displayKey))[744001].dynamic===85&&ab.data.get(oldKey)==='{"static":120,"dynamic":120}',
     'only A resets to 120, B remains 85, legacy defaults stay intact');
   controls.detach();
-  const deputyMounts=[];
+  const deputyMounts=[], deputyEntries=[];
   const dual=setup({data:new Map([[choiceKey,JSON.stringify({123:{8:'522401',346:'dynamic:744001'}})],
     [displayKey,JSON.stringify({744001:{static:125,dynamic:85}})]]),dynamicCatalog:dynamics,
-    dynamic:{...player,show:(avatar,spec,current,read)=>deputyMounts.push({avatar,current,read})}});
+    dynamic:{...player,show(avatar,spec,current,read,ready){deputyMounts.push({avatar,current,read});ready();},
+      playEnter(avatar){deputyEntries.push(avatar);return true;}}});
   const deputy=new dual.avatar.constructor(dual.seat,346);
   dual.ctx.scene.SelfSeatUi={seatAvatar:dual.avatar,fuSeatUI:{seatAvatar:deputy,operateContainer:{}}};
   dual.seat.General2Id=346;dual.extension.onSeatReady();
@@ -636,6 +638,8 @@ if (require.main === module) (async () => {
   check(deputyRequest,'late deputy enumerated even before native SetSkin');
   deputyRequest.resolve();
   const mountedDeputy=deputyMounts.at(-1);
+  dual.extension.onSeatReady();
+  check(deputyEntries.length===1&&deputyEntries[0]===deputy,'deputy entrance is independent of main and never replayed by seat sync');
   check(mountedDeputy.avatar===deputy&&mountedDeputy.current()&&mountedDeputy.read().scale===85&&Math.abs(deputy.skinTex.height-215)<1e-6,
     'deputy fallback and dynamic player use deputy settings');
   dual.extension.setScales({static:145});
@@ -771,7 +775,12 @@ if (require.main === module) (async () => {
   scoped.extension.detach();
 
   const oldStaticData=new Map([['xcTenYearMergedSkins.v1',JSON.stringify({123:{[horse]:'544001'}})]]);
-  const dyn=setup({dynamicCatalog:dynamics,dynamic:player,data:oldStaticData,buckets:{[horse]:[34601,34602]}});
+  const starts=[];
+  const dyn=setup({dynamicCatalog:dynamics,dynamic:{...player,
+    prepare:s=>player.prepare(s),
+    show(a,s,live,read,ready){player.show(a,s,live);ready();},
+    playEnter(avatar,scene,allowed){assert(allowed());starts.push(avatar);return true;}
+  },data:oldStaticData,buckets:{[horse]:[34601,34602]}});
   const olPair=dyn.h.manager.GetGeneralSkinIncludeHide(horse);
   olPair[0].skinname='OL静态';olPair[1].skinname='OL动态';olPair[1].canUpdateDynamic=()=>true;
   let dynView=dyn.open(horse).view;
@@ -790,7 +799,10 @@ if (require.main === module) (async () => {
   check(calls.some(c=>c[0]==='prepare'&&c[1]===744001),'dynamic templates validate before committing the preference');
   check(dynView.sent.length===1 && dynView.sent[0]===88 && dynView.closeSelectDynamicState===0 && dyn.seat.skin===0 && dyn.seat.dynamic===false, 'dynamic source IDs/state never enter native OL protocol or seat state');
   check(dyn.extension.choice(horse)[0]===sourceID,'dynamic source stored only in account-local preference');
+  check(starts.length===0,'selection alone never starts a scene effect');
   dyn.requests.at(-1).resolve();
+  dyn.extension.onSeatReady();
+  check(starts.length===1&&starts[0]===dyn.avatar,'actual click and texture completion start one entrance');
   check(calls.some(c=>c[0]==='show'&&c[1]===744001&&c[2]),'actual native texture completion mounts the selected dynamic');
   dynView=dyn.open(horse).view;
   dynamicItem=dynView.itemList.find(i=>i.skinData?.__xcTenYearEntry===sourceID);
@@ -798,6 +810,12 @@ if (require.main === module) (async () => {
   check(dynamicItem.IsUsing && !staticItem.IsUsing,'shared fallback image does not merge static and dynamic using markers');
   await staticItem.click();
   check(dyn.extension.choice(horse)[0]===244001,'switching to an unpaired static card retains an explicit static choice');
+  dynView=dyn.open(horse).view;
+  await dynView.itemList.find(i=>i.skinData?.__xcTenYearEntry===sourceID).click();
+  dyn.requests.at(-1).resolve();
+  check(starts.length===2,'returning to a previously worn dynamic also plays');
+  dynView=dyn.open(horse).view;
+  await dynView.itemList.find(i=>i.skinData?.__xcTenYearEntry==='244001').click();
   player.prepare=async()=>{throw Error('invalid SK texture');};
   dynView=dyn.open(horse).view;
   await dynView.itemList.find(i=>i.skinData?.__xcTenYearEntry===sourceID).click();

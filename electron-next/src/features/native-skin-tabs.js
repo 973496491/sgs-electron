@@ -1,6 +1,6 @@
 // OL picker tabs share the native list/render/pick lifecycle. GetWindow returns before Show;
 // enterWindow runs after resources/Init are ready, so it is the single page initialization entry.
-module.exports = function createNativeSkinTabs({ window, laya, groups = [], labels = {}, link, prepareView = () => {}, extension = null, voice = null, log = () => {} }) {
+module.exports = function createNativeSkinTabs({ window, laya, groups = [], labels = {}, link, prepareView = () => {}, other = null, extension = null, voice = null, log = () => {} }) {
   const WIDTH = 713, HEIGHT = 543, ROW = 28, GAP = 6, ARROW = 14, ARROW_GAP = 4, FONT = 13;
   // ahs is the currently registered in-game picker, not an obsolete SelectSkinWindow class.
   const NAMES = ['ChangeSkinWindow', 'SelectSkinWindow', 'ModifyShowSkinWindow'];
@@ -11,7 +11,7 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
   }
   let active = false, mounted = null, listUndo = null, managerUndo = null, eligibilityUndo = null;
   const windows = new Map(), pages = new Map(), scopes = [];
-  const pendingCatalogs = [];
+  const pendingCatalogs = [], otherViews = new WeakSet();
   function flushCatalogs() {
     if (!active || pages.size) return;
     while (pendingCatalogs.length) {
@@ -119,7 +119,7 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
     return object;
   }
   // Deactivate even when a later wrapper still calls ours; never overwrite that later wrapper.
-  function wrap(target, name, handler) {
+  function wrap(target, name, handler, retiredNoop = false) {
     if (!target || typeof target[name] !== 'function') {
       trace('挂钩跳过', { method: name, reason: 'method-missing', target: shape(target) });
       return null;
@@ -127,7 +127,7 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
     const original = target[name], own = Object.getOwnPropertyDescriptor(target, name);
     let enabled = true;
     const wrapper = function () {
-      return enabled ? handler.call(this, original, arguments) : original.apply(this, arguments);
+      return enabled ? handler.call(this, original, arguments) : retiredNoop ? undefined : original.apply(this, arguments);
     };
     try {
       Object.defineProperty(target, name, { value: wrapper, writable: true, configurable: true,
@@ -148,7 +148,7 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
     return active && pages.get(page.win) === page && !page.win.destroyed &&
       !page.win.closeing && !page.view.destroyed;
   }
-  function tabbed(page) { return current(page) && (page.tabs.length > 1 || page.external); }
+  function tabbed(page) { return current(page) && (page.tabs.length > 1 || page.external || !!page.request); }
   function appendExternal(list, generalID, tab, showAll = false) {
     // Native share-skin probing requests showAll=true. Local display entries must never
     // enter SendReqShareItem; the normal picker query still receives them.
@@ -285,6 +285,64 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
     scopes.push(page);
     try { return original.apply(receiver, args); } finally { scopes.pop(); }
   }
+  function closeOther(page) {
+    if (pages.get(page.win) !== page) return;
+    page.view.clickCheck = false;
+    try { if (!page.win.destroyed && !page.win.closeing) page.win.Close(); }
+    finally { releasePage(page, 'other-close'); }
+  }
+  function bindOther(page) {
+    const {win, view, request} = page;
+    const {target} = request;
+    otherViews.add(view);
+    const releasePreviews = extension?.bindSeatPreview?.(view);
+    if (releasePreviews) page.undo.push(releasePreviews);
+    page.undo.push(() => page.loading?.abort());
+    page.undo.push(() => { view.clickCheck = false; otherViews.delete(view); });
+    page.undo.push(other.bindPicker(request, () => closeOther(page)));
+    function isolate(name, handler) {
+      const undo = wrap(view, name, handler, true);
+      if (!undo) throw Error('他人选肤无法隔离 ' + name);
+      page.undo.push(undo);
+    }
+    const block = () => { view.clickCheck = false; };
+    isolate('closeSelectSure', block);
+    isolate('composeSkinClick', block);
+    isolate('initUsingSKinID', () => { view.usingSkinID = other.selectedRow(target) ? -1 : target.avatar.skinItemID ?? 0; });
+    isolate('initSkinListData', () => {
+      block();
+      view.closeSelectDynamicState = 0;
+      view.initSelectListData();
+    });
+    isolate('itemClick', (_original,args) => {
+      block();
+      const item = args[0]?.currentTarget;
+      if (!current(page) || !request.valid() || !item || !view.itemList.includes(item)) return;
+      page.loading?.abort();
+      if (item.skinData?.__xcTenYearEntry || item.skinData?.__xcMobileEntry) {
+        const job = page.loading = new window.AbortController();
+        const valid = () => !job.signal.aborted && page.loading === job && current(page) &&
+          request.valid() && view.itemList.includes(item);
+        other.chooseExternal(target, item.skinData, job.signal, valid).then(ok => {
+          if (ok && valid()) closeOther(page);
+        }).catch(error => failure('外部皮肤应用失败', error));
+      } else if (other.choose(target, item)) closeOther(page);
+    });
+    const title = wrap(win, 'updateSkinNum', () => {
+      win.Title = target.name + (target.deputy ? ' · 更换副将皮肤' : ' · 更换主将皮肤');
+    });
+    if (title) page.undo.push(title);
+  }
+  function prepareOtherItems(view) {
+    for (const item of view.itemList || []) {
+      item.hasSkin = true;
+      if (item.bg) item.bg.mouseEnabled = true;
+      if (item.blackbg) item.blackbg.visible = false;
+      if (item.composeBgClick) item.composeBg?.off?.(namespace().Event.CLICK, item, item.composeBgClick);
+      for (const name of ['composeBg','composeIcon','composeTxt1','composeTxt2','composeTxt','timeBg','timeLimiteTxt'])
+        if (item[name]) item[name].visible = false;
+    }
+  }
   function hookView(page) {
     const { view, win } = page;
     function hook(target, name, handler) {
@@ -304,8 +362,14 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
     });
     hook(view, 'updateContent', function (original, args) {
       voice?.close(view);
+      if (page.request) extension?.cancelView?.(view);
       applyLayout(page);
       const result = original.apply(this, args);
+      if (page.request) {
+        page.loading?.abort();
+        extension?.fixItems?.(view, other.selectedRow(page.request.target));
+        prepareOtherItems(view);
+      }
       if (page.voiceButton) page.voiceButton.visible = voiceEntries(page).length > 0;
       if (tabbed(page)) ensureTop(page);
       return result;
@@ -344,7 +408,7 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
       page.win.closeBtn = null;
     }
   }
-  function startPage(win, generalID) {
+  function startPage(win, generalID, request) {
     if (pages.has(win)) releasePage(pages.get(win), 'new-enter');
     flushCatalogs();
     const view = win.selectView, Laya = namespace();
@@ -353,25 +417,29 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
       trace('分页前置未满足', { ...diagnostic, hasView: !!view, viewDestroyed: !!view?.destroyed });
       return null;
     }
-    // Every picker instance needs a current local-selection owner, including single-page generals.
-    // Bind before native UpdateInfo builds cards/captures callbacks and before our instance wrappers.
-    trace('视图登记开始', diagnostic);
-    let registered;
-    try { registered = prepareView(view); }
-    catch (error) { failure('视图登记失败', error, diagnostic); throw error; }
-    trace('视图登记完成', { ...diagnostic, registered: registered ?? 'unknown',
-      localSendHook: !!view.closeSelectSure?.__localSkinDebugHooked });
+    if (!request) {
+      // Native UpdateInfo captures click handlers when it builds the cards.
+      trace('视图登记开始', diagnostic);
+      let registered;
+      try { registered = prepareView(view); }
+      catch (error) { failure('视图登记失败', error, diagnostic); throw error; }
+      trace('视图登记完成', { ...diagnostic, registered: registered ?? 'unknown',
+        localSendHook: !!view.closeSelectSure?.__localSkinDebugHooked });
+    } else view.clickCheck = false;
     if (!Laya?.Sprite || !installListHook()) {
       trace('分页依赖未满足', { ...diagnostic, sprite: typeof Laya?.Sprite, listHook: !!listUndo });
       return null;
     }
-    extension?.bindView(view);
-    const page = { win, view, generalID: Number(generalID), activeTab: 'self', external: !!extension?.pages(Number(generalID)).length,
+    if (!request) extension?.bindView(view);
+    const page = { win, view, request, generalID: Number(generalID), activeTab: 'self', external: !!extension?.pages(Number(generalID)).length,
       tabs: buildTabs(generalID, view, diagnostic), undo: [], bar: null, items: [], offset: 0, addedClose: null };
+    if (request && !page.tabs.length)
+      page.tabs.push({key:'self', self:true, label:request.target.name, ids:[Number(generalID)]});
     if (!page.tabs.some(tab => tab.key === 'self')) page.activeTab = page.tabs[0]?.key || 'self';
     pages.set(win, page); mounted = page;
     try {
-      if (page.tabs.length > 1 || page.external) { hookView(page); buildBar(page); }
+      if (request) bindOther(page);
+      if (tabbed(page)) { hookView(page); buildBar(page); }
     } catch (error) {
       failure('Tab创建失败', error, diagnostic);
       releasePage(page, 'build-error');
@@ -386,12 +454,23 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
     undo.push(wrap(win, 'enterWindow', function (original, args) {
       if (!active) return original.apply(this, args);
       trace('原生开窗进入', { requestedGeneralID: Number(args[0]) || 0, ...snapshot(this) });
+      const request = other?.claim(args[1], args[0]);
+      if (request === null) return;
       let page;
-      try { page = startPage(this, args[0]); }
+      try { page = startPage(this, args[0], request); }
       catch (error) { failure('初始化分页失败', error, { windowID: idOf(this) }); }
+      if (request && !page?.request) {
+        if (this.selectView) this.selectView.clickCheck = false;
+        this.Close?.();
+        return;
+      }
       let result;
-      try { result = page?.external ? scope(page, original, this, args) : original.apply(this, args); }
-      catch (error) { failure('原生开窗失败', error, { windowID: idOf(this) }); throw error; }
+      try { result = page?.external || request ? scope(page, original, this, args) : original.apply(this, args); }
+      catch (error) {
+        failure('原生开窗失败', error, { windowID: idOf(this) });
+        if (!request) throw error;
+        closeOther(page); return;
+      }
       if (page) applyLayout(page);
       trace('原生开窗完成', snapshot(this));
       logAfterFrame(page);
@@ -460,8 +539,8 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
   }
   function buildBar(page) {
     const Laya = namespace(), bar = new Laya.Sprite(), clip = new Laya.Sprite(), strip = new Laya.Sprite();
-    const importWidth=extension?.importMedia ? 70 : 0;
-    const width = WIDTH - 40, space = (voice && page.external ? 70 : 0) + importWidth;
+    const importWidth=!page.request && extension?.importMedia ? 70 : 0;
+    const width = WIDTH - 40, space = page.request ? 106 : (voice && page.external ? 70 : 0) + importWidth;
     const clipWidth = width - space - 2 * (ARROW + ARROW_GAP);
     bar.name = 'xcSkinTabs'; bar.size(width, ROW); bar.mouseEnabled = true;
     // Isolate this input before native flat-container handlers see it.
@@ -515,7 +594,17 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
         });
       });
     }
-    if (space>importWidth) {
+    if (page.request) {
+      const reset = new Laya.Sprite(), label = new Laya.Text();
+      reset.name = 'xcOtherSkinReset'; reset.size(100, ROW); reset.pos(width - 100, 0);
+      reset.mouseEnabled = true; label.text = '恢复原皮肤'; label.fontSize = FONT;
+      label.align = 'center'; label.valign = 'middle'; label.width = 100; label.height = ROW; label.mouseEnabled = false;
+      drawTab({ item: reset, label }, true); reset.addChild(label); bar.addChild(reset);
+      reset.on(Laya.Event.CLICK, null, event => {
+        event?.stopPropagation?.();
+        if (current(page) && page.request.valid() && other.restore(page.request.target)) closeOther(page);
+      });
+    } else if (space>importWidth) {
       // The native cards are flat draw objects. Keep audition outside their click/submission chain.
       const button = new Laya.Sprite(), caption = new Laya.Text();
       button.name = 'xcTenYearVoiceButton';
@@ -586,6 +675,7 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
       const {win, view} = page;
       const closed = () => win.destroyed || win.closeing || view.destroyed || win.selectView !== view;
       try {
+        if (page.request) { closeOther(page); continue; }
         releasePage(page, 'detach');
         if (closed()) continue;
         // The native empty-list path can synchronously close and destroy the picker.
@@ -618,6 +708,6 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
     return buildTabs(id, mounted?.view || { isShareSkin: false }).map(tab => ({ key: tab.key, label: tab.label, ids: tab.ids.slice() }));
   }
   window.__xcSkinTabsStatus = status; window.__xcSkinTabsPlan = plan;
-  return { attach, detach, stageCatalog, status, plan, selectTab, ensureMounted, diagnose, canUseNativeSkin,
+  return { isOtherView: view => otherViews.has(view), attach, detach, stageCatalog, status, plan, selectTab, ensureMounted, diagnose, canUseNativeSkin,
     get active() { return active; }, get tabs() { return mounted?.tabs || []; } };
 };

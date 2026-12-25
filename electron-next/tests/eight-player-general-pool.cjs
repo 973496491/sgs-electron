@@ -126,8 +126,9 @@ function harness(options = {}) {
     }
     const hall=new HallView();
     const appendLocalSkinDebugLine=(line,force,channel)=>{if(window.XC.isDebug)logs.push({line,force,channel});};
+    window.__xcPoolDiagnosticSink=(line,force,channel)=>{if(window.XC.isDebug)logs.push({line,force,channel});};
     ${options.noCore ? 'const eightPlayerGeneralPool={install(){},dispose(){}};' : controller}
-    const ensureLocalSkinDebugPanel=()=>{},installLocalSkinDebugResponseHook=()=>{},closeLocalSkinDebugPanel=()=>{},setDebugSwitchState=()=>{};
+    const ensureLocalSkinDebugPanel=()=>{},installLocalSkinDebugResponseHook=()=>{},closeLocalSkinDebugPanel=()=>{},setDebugSwitchState=()=>{},getLocalSkinDebugState=()=>({});
     ${debugOpen}
     globalThis.h={calls,logs,buttons,current,viewport:_kt,laya,Laya,NativeContext,hall,manager,window,listeners,controller:eightPlayerGeneralPool,Node,RenderHost,Button,a7i,Coi,
       openDebug(checked=true){openDebugFromButton({checked});},
@@ -230,17 +231,16 @@ test('a drawing exception cleans the host and retains the original diagnostic', 
 function snapshot(h){const line=h.logs.filter(row=>row.line.startsWith('[八人将池] inspect ')).at(-1);assert(line);return JSON.parse(line.line.slice('[八人将池] inspect '.length));}
 test('opening debug late samples the current page without installing or recreating anything', () => {
   const h=harness({debug:false});h.controller.start?.();h.install();const s=h.create(),b=h.entry(s),count=h.buttons.length;
-  assert.equal(h.logs.length,0);h.openDebug();const info=snapshot(h);
-  assert.equal(info.phase,'installed');assert.equal(info.attempts,1);assert.equal(info.current.isEightPlayer,true);
+  assert.equal(h.logs.length,0);h.openDebug();const info=snapshot(h);  assert.equal(info.phase,'installed');assert.equal(info.attempts,1);assert.equal(info.current.isEightPlayer,true);
   assert.equal(info.current.startUI,true);assert.equal(info.entry.drawed,true);assert.equal(info.entry.renderMatchesHost,true);
   assert.equal(info.hookCalls.createChildren,1);assert.equal(h.buttons.length,count);assert.equal(h.entry(s),b);assert.equal(h.calls.length,0);
-  assert(h.logs.some(row=>row.line==='[八人将池] inspect:request source=debug-open'));
+  assert(!h.logs.some(row=>row.line.includes('inspect:request')));
   assert(!h.logs.some(row=>/create:start|按钮已绘制/.test(row.line)));
 });
 test('debug open distinguishes a controller created before setProto from an unstarted core', () => {
   const h=harness({debug:false});h.openDebug();assert.equal(snapshot(h).phase,'created');assert.equal(snapshot(h).attempts,0);
   const missing=harness({debug:false,noCore:true});missing.openDebug();
-  assert(missing.logs.some(row=>row.line==='[八人将池] inspect:unavailable core-diagnostics-not-started'));
+  assert(!missing.logs.some(row=>/八人将池/.test(row.line)));
 });
 test('skipped installation reports exact missing capabilities after debug was initially off', () => {
   const h=harness({debug:false,missingTemplate:true});h.controller.start();h.install();h.create();h.openDebug();const info=snapshot(h);

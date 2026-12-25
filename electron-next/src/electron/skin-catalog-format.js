@@ -43,6 +43,13 @@ function validate(name, data, reference) {
       check(fallback && r[1]===fallback[1] && Number.isSafeInteger(s.id) && r[0]==='dynamic:'+s.id &&
         typeof s.resource==='string' && /^[\w-]+$/.test(s.resource) && ['seat','big'].includes(s.mode) &&
         s.layers.length && s.layers.every(l=>/^[\w-]+\.sk$/.test(l.file) && version(l.version)), 'dynamic-pair')
+      if (s.enter!==undefined) {
+        const e=s.enter
+        const pair=a=>Array.isArray(a) && a.length===2 && a.every(Number.isFinite)
+        check(e && typeof e.file==='string' && /^[\w-]+\.sk$/.test(e.file) && version(e.version) &&
+          ['near','seat','frame'].includes(e.placement) && (e.placement!=='near' ||
+          pair(e.x) && pair(e.y) && pair(e.scale) && e.scale.every(n=>n>0)), 'dynamic-enter')
+      }
     }
   } else {
     const {entries,assets,version} = data

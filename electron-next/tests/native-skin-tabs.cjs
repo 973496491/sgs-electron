@@ -131,7 +131,7 @@ function makeWindowClass() {
     InitData() {}
     LoadRes() {}
     // Native entry: GetWindow returns the instance, then Show drives its wrapped enterWindow.
-    Show(id) { this.args = [id]; if (this.loading) this.isShowWait = true; else this.enterWindow(id); }
+    Show(id, ...rest) { this.args = [id, ...rest]; if (this.loading) this.isShowWait = true; else this.enterWindow(...this.args); }
     enterWindow() {}
   };
 }
@@ -202,7 +202,7 @@ function makeViewClass(options = {}) {
   class NativeItem {
     static COMPSE_SKIN_CLICK = 'compose';
     constructor() { this.width = 154; this.height = 182; this.handlers = {}; }
-    InitData(data, using) { this.SkinID = data.skinID; this.HasSkin = true; this.IsUsing = using; this.DynamicState = 1; }
+    InitData(data, using) { this.skinData = data; this.SkinID = data.skinID; this.HasSkin = true; this.IsUsing = using; this.DynamicState = 1; }
     InitBaseData(name, image, level, owned, using, id) {
       this.SkinID = id; this.HasSkin = owned; this.IsUsing = using; this.DynamicState = 0;
     }
@@ -298,7 +298,7 @@ function harness(options = {}) {
     present = publish;
     // Native GetWindow returns before Show; the entry hook must be in place before UpdateInfo.
     wm.GetWindow(win.name);
-    win.Show(generalID);
+    win.Show(generalID, ...(options.extraArgs?.() || []));
     return { win, view };
   }
   function publish() { present = true; }

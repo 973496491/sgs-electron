@@ -1,0 +1,126 @@
+// Actual native picker fixture and native-skin-tabs, with a local Laya seat and no network.
+const assert = require('node:assert/strict');
+const { harness } = require('./native-skin-tabs.cjs');
+const create = require('../src/features/other-seat-skin');
+const tabs = require('../src/features/native-skin-tabs');
+function setup(extension) {
+  let skin, request, registrations=0, context, dispatcher, picker;
+  const h=harness({extraArgs:()=>request?[request]:[], prepareView(){registrations++;},
+    createTabs(args) {
+      if (typeof extension==='function') extension=extension(args.window,()=>context,args.storage);
+      skin=create({ window:args.window,getContext:()=>context,manager:()=>h.manager,extension,
+        lookup:name=>name==='WindowManager'?h.wm:name==='GameEventDispatcher'?dispatcher:{},log:s=>h.logs.push(s) });
+      return tabs({...args,other:skin,extension});
+    }});
+  h.window.Laya.stage={}; h.window.AbortController=AbortController;
+  h.window.Image=class {
+    naturalWidth=256; naturalHeight=300;
+    set src(v){if(v)queueMicrotask(()=>this.onload?.());}
+  };
+  const L=h.window.Laya;
+  L.Texture2D=class {loadImageSource(){} destroy(){this.destroyed=true;}};
+  L.Texture=class {destroy(){this.destroyed=true;}};
+  L.Sprite=class extends L.Sprite {constructor(){super();this.graphics.drawTexture=()=>{};}};
+  h.manager.HaveOnlineByGeneralId=()=>false;
+  h.manager.SendReqShareItem=()=>assert.fail('share request');
+  const delayed=[];
+  function avatar(general) {
+    return {skinTex:{visible:true},width:146,height:172,children:[],addChild:h.window.Laya.Sprite.prototype.addChild,
+      removeChild:h.window.Laya.Sprite.prototype.removeChild,generalCard:general,skinItemID:general.SkinId,loadSkinComplete(value){this.loaded=value;},
+      SetSkin(id,x,y,z,form) { this.generalCard.JueXingState=form;this.skinItemID=id;
+        delayed.push(this.loadSkinComplete.bind(this,id)); }};
+  }
+  function seatUI(index) {
+    const general={CardId:389,SkinId:38901},second={CardId:389,SkinId:38902};
+    const seat={Index:index,IsSelf:!index,General:general,GeneralId:389,General2:second,General2Id:389,
+      IsFaceUp(n){return !n||this.revealed;},PlayerInfo:{ClientId:index+42}};
+    const buttons=[];
+    const top={seat, width:154,height:154,isZhu:true,render:{},
+      get Activated(){return this.activated;},set Activated(v){this.activated=v;},
+      onSKinClick(){assert.fail('native click');},OnSomeTextureOut(){},
+      addDrawChild(b){buttons.push(b);},removeDrawChild(b){buttons.splice(buttons.indexOf(b),1);b.destroyed=true;},
+      OnSomeTextureOver(){
+        if(!this.seat.IsSelf || !h.manager.HaveOnlineByGeneralId(389))return;
+        this.skinBtn={width:26,height:24,x:90,y:27,on(k,obj,fn){this.click=fn;},off(){this.click=null;}};
+        this.addDrawChild(this.skinBtn);
+      }};
+    return {seat,seatAvatar:avatar(general),seatAvatarFu:avatar(second),otherTopManager:top,buttons};
+  }
+  const mine=seatUI(0),a=seatUI(1),b=seatUI(2);
+  const scene={SelfSeatUi:mine,seatContainer:{seatUIs:[mine,a,b]}};
+  context={scene,selfSeat:mine.seat,account:42};
+  dispatcher={ShowWindowAfterCloseOther(name,other,id,token) {
+    request=token;
+    try {picker=h.open(id,true,name,!!dispatcher.wait);}
+    finally {request=null;}
+  }};
+  h.tabs.attach();skin.configure(true);
+  return {a,b,mine,scene,skin,h,context,delayed,dispatcher,get registrations(){return registrations;},
+    open(ui=a,n=0){ui.otherTopManager.OnSomeTextureOver();ui.buttons[n].click();return picker;}};
+}
+function card(p,id){return p.view.itemList.find(i=>i.SkinID===id);}
+function ol() {
+  const f=setup(),{a,b,mine,scene,skin,h,delayed}=f;
+  const top=a.otherTopManager;
+  top.OnSomeTextureOver();assert.equal(a.buttons.length,1);assert.equal(mine.buttons.length,0);
+  a.seat.revealed=true;skin.refresh();assert.equal(a.buttons.length,2);
+  top.Activated=true;assert.equal(a.buttons.length,0);top.Activated=false;skin.refresh();
+  const p=f.open(a,1);
+  assert.equal(f.registrations,0);assert(h.tabs.isOtherView(p.view));
+  p.view.closeSelectSure();p.view.composeSkinClick({SkinID:38901});
+  assert.deepEqual(p.view.sent,[]);assert(!p.win.closed);
+  h.tabs.selectTab('peer:528');const picked=card(p,52801);picked.click();
+  assert(p.win.closed);assert.deepEqual(p.view.sent,[]);
+  assert.equal(a.seatAvatarFu.skinItemID,52801);assert.equal(a.seat.General2.JueXingState,undefined);
+  assert.equal(a.seatAvatarFu.generalCard,a.seat.General2);
+  assert.deepEqual([a,b,mine].map(ui=>ui.seatAvatar.skinItemID),[38901,38901,38901]);
+  a.seatAvatarFu.skinItemID=38902;skin.refresh();assert.equal(a.seatAvatarFu.skinItemID,52801);
+  a.seat.General2.SkinId=38901;skin.refresh();assert.equal(a.seatAvatarFu.skinItemID,38901);
+  delayed[0]();assert.equal(a.seatAvatarFu.loaded,undefined);
+  const classic=f.open();card(classic,0).click();assert.equal(a.seatAvatar.skinItemID,0);
+  const reset=f.open();reset.win.children.find(c=>c.name==='xcSkinTabs').children.find(c=>c.name==='xcOtherSkinReset').click();
+  assert.equal(a.seatAvatar.skinItemID,38901);
+  const active=f.open();const stale=card(active,38902);a.seat.PlayerInfo.ClientId++;skin.refresh();stale.click();
+  assert(active.win.closed);assert.deepEqual(active.view.sent,[]);assert.equal(a.seatAvatar.skinItemID,38901);
+  f.dispatcher.wait=true;const pending=f.open();skin.configure(false);
+  assert(!pending.win.isShowWait);assert(!a.buttons.length);
+  const own=h.open(389,true,'ChangeSkinWindow');card(own,38902).click();
+  assert.deepEqual(own.view.sent,[38902]);assert.equal(f.registrations,1);
+  for(const key of ['IsViewer','IsReplay']){scene[key]=true;skin.configure(true);top.OnSomeTextureOver();assert(!a.buttons.length);skin.configure(false);scene[key]=false;}
+  h.tabs.detach();
+}
+async function cross() {
+  const actors=new Set(), enters=[];
+  const player={attach(){},reset(){},detach(){},prepare(){},stop(layer){actors.delete(layer);},
+    show(layer,row,live,transform,ready){assert(live());actors.add(layer);ready();},
+    playEnter(layer){enters.push(layer);},play(layer){enters.push(layer);}};
+  const ten=['dynamic:10',10,'天籁',1,null,null,0,0,[[1,'甲']],{resource:'ten',id:10,enter:{}}];
+  const phone=['mobile:11',11,'清音',1,null,null,0,0,[[1,'甲']],null,{motion:1}];
+  const mobile={byId:new Map([[phone[0],phone]]),pages:new Map([[1,new Map([['甲',[phone]]])]]),
+    urls:()=>({seat:'seat',big:'big'}),ready:()=>true,hasMotion:()=>true,profile:()=>({}),
+    watch(){},validate:async()=>true,clear(){},motion:player};
+  const f=setup((window,getContext,storage)=>require('../src/features/ten-year-native')({
+    window,getContext,storage, getAvatars:()=>[], loadImage:async()=>({width:256,height:300}),
+    catalog:{generals:[[389,1,'甲']],skins:[]},dynamicCatalog:[ten],dynamic:player,mobile
+  }));
+  const {h,skin,a,b}=f;
+  const tick=()=>new Promise(done=>setImmediate(done));
+  const select=(ui,key)=>{
+    const p=f.open(ui), item=p.view.itemList.find(i=>i.skinData?.[key]);
+    assert(item,key+' missing');item.click();return p;
+  };
+  const first=select(a,'__xcTenYearEntry');await tick();
+  assert(first.win.closed,h.logs.slice(-2).join(' '));assert.equal(a.seatAvatar.skinTex.visible,false);
+  const second=select(b,'__xcMobileEntry');await tick();
+  assert(second.win.closed);assert.equal(actors.size,2);assert.equal(enters.length,2);
+  assert.equal(h.storage.getItem('xcTenYearMergedSkins.v1'),null);
+  const late=select(a,'__xcMobileEntry');late.win.Close();await tick();
+  assert.equal(actors.size,2);assert(actors.has(enters[0]));
+  card(f.open(a),38902).click();assert.equal(actors.size,1);assert.equal(a.seatAvatar.skinTex.visible,true);
+  assert.equal(b.seatAvatar.skinTex.visible,false);assert.deepEqual(first.view.sent,[]);
+  skin.configure(false);assert.equal(actors.size,0);assert.equal(b.seatAvatar.skinTex.visible,true);
+  h.tabs.detach();
+}
+ol();
+cross().then(()=>process.stdout.write('other-seat-skin: ten-year/mobile seat layers, motion and stale selection passed\n')).catch(e=>{process.stderr.write(e.stack);process.exitCode=1;});
+process.stdout.write('other-seat-skin: OL selector, secondary slots, stale callbacks, restore and account isolation passed\n');

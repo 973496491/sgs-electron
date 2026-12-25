@@ -304,7 +304,7 @@ test('untyped logs appear only in API tab when API printing is enabled', h => {
   assert(h.run(`/legacy/.test(getLocalSkinDebugState().responseBody.textContent)`));
   assert(h.run(`/unqualified/.test(getLocalSkinDebugState().responseBody.textContent)`));
 });
-test('pool diagnostic snapshots and missing-core fallback stay in normal logs with API printing off', h => {
+test('pool logs are removed from the debug panel even when API printing is off', h => {
   h.run(`const poolListeners=new Map();
     globalThis.CustomEvent=class {constructor(type,init){this.type=type;this.detail=init.detail;}};
     globalThis.addEventListener=(type,fn)=>poolListeners.set(type,fn);
@@ -312,15 +312,7 @@ test('pool diagnostic snapshots and missing-core fallback stay in normal logs wi
     globalThis.dispatchEvent=event=>poolListeners.get(event.type)?.(event);
     ${slice('  function setDebugSwitchState(', '  function insertDebugButton(')}
     setApi(false);openDebugFromButton({checked:true});drain();`);
-  assert(h.run(`/八人将池.*inspect:request/.test(getLocalSkinDebugState().panelBody.textContent)`));
-  assert(h.run(`/八人将池.*inspect:unavailable/.test(getLocalSkinDebugState().panelBody.textContent)`));
-  h.run(`getLocalSkinDebugState().panelBody.textContent='';
-    (function(){const laya={scene:null,class:()=>null},Laya={ClassUtils:{getClass:()=>null}};
-      ${slice('  const eightPlayerGeneralPool = (() => {', '  async function setProto()')}
-    })();
-    openDebugFromButton({checked:true});drain();`);
-  assert(h.run(`/八人将池.*inspect .*"phase":"created"/.test(getLocalSkinDebugState().panelBody.textContent)`));
-  assert(!h.run(`getLocalSkinDebugState().panelBody.textContent.includes('[八人将池] inspect:unavailable')`));
+  assert(!h.run(`/八人将池/.test(getLocalSkinDebugState().panelBody.textContent)`));
   assert(!h.run(`/八人将池/.test(getLocalSkinDebugState().responseBody.textContent)`));
 });
 test('sha-count late debug snapshot and missing-core fallback print in the normal log with API off', h => {
@@ -358,13 +350,12 @@ test('seat overlay inspection uses the normal log with API printing off and does
     seatDiagnostics.mount();setApi(false);XC.isDebug=false;
     seatDiagnostics.report('closed',()=>{throw Error('closed history read');},true);
     openDebugFromButton({checked:true});drain();`);
-  assert.equal(h.run('seatSnapshotReads'),1);
-  assert(h.run(`/明牌框.*inspect.*seat-snapshot-current/.test(getLocalSkinDebugState().panelBody.textContent)`));
+  assert.equal(h.run('seatSnapshotReads'),0);
+  assert(!h.run(`/明牌框/.test(getLocalSkinDebugState().panelBody.textContent)`));
   assert(!h.run(`/明牌框/.test(getLocalSkinDebugState().responseBody.textContent)`));
-  assert(!h.run(`getLocalSkinDebugState().panelBody.textContent.includes('[明牌框] inspect:unavailable')`));
   assert(!h.run(`getLocalSkinDebugState().panelBody.textContent.includes('closed history')`));
   h.run('openDebugFromButton({checked:false});seatDiagnostics.report("closed-again",{},true);');
-  assert.equal(h.run('seatSnapshotReads'),1);
+  assert.equal(h.run('seatSnapshotReads'),0);
 });
 test('card-effect host diagnostics stay visible with API logging off and do not repeat on unchanged refresh', h => {
   h.run(`setApi(false);

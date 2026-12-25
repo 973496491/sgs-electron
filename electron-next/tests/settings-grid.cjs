@@ -119,11 +119,11 @@ async function browserChecks() {
     caption.querySelector('.xc-settings-gear').dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));
     assert(settings().open&&!dialogNode()&&input.checked===before);
     const items=Array.from(settings().querySelectorAll('input'));
-    assert(items.map(n=>n.getAttribute('aria-label')).join(',')==='本地皮肤,竖向名字,皮肤名字');
-    assert(items.map(n=>+n.checked).join('')==='100');
+    assert(items.map(n=>n.getAttribute('aria-label')).join(',')==='本地皮肤,切换他人皮肤,竖向名字,皮肤名字');
+    assert(items.map(n=>+n.checked).join('')==='1000');
     const switches=Array.from(settings().querySelectorAll('label.switch'));
-    assert(switches.length===3,'three global switches in optimization dialog');
-    assert(settings().getBoundingClientRect().bottom-switches[2].getBoundingClientRect().bottom<48,'dialog fits its rows');
+    assert(switches.length===4,'four global switches in optimization dialog');
+    assert(settings().getBoundingClientRect().bottom-switches[3].getBoundingClientRect().bottom<48,'dialog fits its rows');
     for (const [i,toggle] of switches.entries()) {
       const track=toggle.querySelector('input[role=switch] + .slider'),status=toggle.querySelector('.slider + .status');
       assert(track&&status&&items[i].parentNode===toggle&&getComputedStyle(items[i]).opacity==='0','no visible checkbox');
@@ -132,10 +132,10 @@ async function browserChecks() {
       assert(toggle.getBoundingClientRect().right<=settings().getBoundingClientRect().right,'switch stays in dialog');
     }
     switches[0].querySelector('.slider').click();
-    settings().querySelector('label[for="'+items[2].id+'"]').click();
+    settings().querySelector('label[for="'+items[3].id+'"]').click();
     assert(getComputedStyle(switches[0].querySelector('.status'),'::before').content==='"关"');
-    assert(getComputedStyle(switches[2].querySelector('.status'),'::before').content==='"开"');
-    assert(!settings().querySelector('[data-dependency]').hidden&&items[2].checked&&prefs().skinName&&!prefs().skin);
+    assert(getComputedStyle(switches[3].querySelector('.status'),'::before').content==='"开"');
+    assert(!settings().querySelector('[data-dependency]').hidden&&items[3].checked&&prefs().skinName&&!prefs().skin);
     settings().querySelector('button').click();
     assert(!settings()&&!input.checked&&starts===2);
     items[0].click();assert(!prefs().skin,'detached input cannot save');
@@ -360,7 +360,7 @@ async function browserChecks() {
   });
   function assertDescriptions(){
     for(const [id,text] of Object.entries({
-      localSkinThemeSwitch:'点击齿轮设置本地皮肤、竖向名字和皮肤名字',
+      localSkinThemeSwitch:'点击齿轮设置本地皮肤、切换他人皮肤、竖向名字和皮肤名字',
       xcTopMarqueeToggle:'关闭顶部烦人的公告跑马灯',
     })){
       const input=document.getElementById(id),item=input.closest('.xc-settings-flow-item,.switch-container[data-tooltip]');assert(item.getAttribute('data-tooltip')===text,id+' tooltip');
@@ -454,17 +454,17 @@ async function browserChecks() {
     document.getElementById('xcTenYearScaleDialog').querySelector('[data-reset]').click();
     assert(tenYear.getScales().static===100&&tenYear.getScales().dynamic===100&&tenYear.getDisplaySettings().staticX===0&&tenYear.getDisplaySettings().dynamicY===0,'reset restores zoom and pan defaults');
   });
-  check('all 16 preference combinations, effective branches and disabled presets',()=>{
+  check('all 32 preference combinations, effective branches and disabled presets',()=>{
     const master=document.getElementById('localSkinThemeSwitch');
-    for (let mask=0;mask<16;mask++) {
-      const [enabled,skin,vertical,skinName]=[8,4,2,1].map(flag=>!!(flag&mask));
+    for (let mask=0;mask<32;mask++) {
+      const [enabled,skin,vertical,skinName,otherPlayers]=[16,8,4,2,1].map(flag=>!!(flag&mask));
       if (master.checked!==enabled) master.click();
       document.getElementById('localSkinThemeLabel').click();
       for(const input of settings().querySelectorAll('input')) {
-        if(input.checked!==({skin,vertical,skinName})[input.name])input.click();
+        if(input.checked!==({skin,vertical,skinName,otherPlayers})[input.name])input.click();
       }
       const saved=prefs();
-      assert(saved.enabled===enabled&&saved.skin===skin&&saved.vertical===vertical&&saved.skinName===skinName,'saved '+mask);
+      assert(saved.enabled===enabled&&saved.skin===skin&&saved.vertical===vertical&&saved.skinName===skinName&&saved.otherPlayers===otherPlayers,'saved '+mask);
       assert(window.__localSkinDebug.started===(enabled&&skin)&&nameState.vertical===(enabled&&vertical)&&
         nameState.skinName===(enabled&&skin&&skinName),'effective '+mask);
       assert(settings().querySelector('[data-dependency]').hidden===skin);

@@ -32884,8 +32884,10 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     verifiedAt: "2026-12-25",
     sourceFile: "electron-next/src/features/ten-year-dynamic.js",
     decodedIndexes: {},
-    searchKeywords: ["十周年动态", "SK动态待机", "ten-year-dynamic", "RelationSkinItemID", "dynamic:744001", "Templet", "buildArmature", "play", "103候选", "舐伤伴君", "静态回退", "xc-skin-effects-change", "模板取消", "静态544001", "gid346", "动态前置标识", "皮肤屏蔽保留待机", "同页动态项", "乐貂蝉", "1338", "7133801", "8133801", "月下翩跹", "锦年踏歌", "daiji2.sk", "553候选", "ShowFrame", "SmallStandByAnimateInfos", "GeneralAvatarSprite", "座位SK", "本地皮肤设置", "动静切换", "xcTenYearMotionMode.v1", "tenYearMoving", "saveMotion"],
+    searchKeywords: ["十周年动态", "SK动态待机", "ten-year-dynamic", "RelationSkinItemID", "dynamic:744001", "Templet", "buildArmature", "play", "103候选", "舐伤伴君", "静态回退", "xc-skin-effects-change", "模板取消", "静态544001", "gid346", "动态前置标识", "皮肤屏蔽保留待机", "同页动态项", "乐貂蝉", "1338", "7133801", "8133801", "月下翩跹", "锦年踏歌", "daiji2.sk", "553候选", "ShowFrame", "SmallStandByAnimateInfos", "GeneralAvatarSprite", "座位SK", "本地皮肤设置", "动静切换", "xcTenYearMotionMode.v1", "tenYearMoving", "saveMotion", "换肤出场动效", "xcTenYearEntrance.v1", "addEntrances", "EnterSceneAnimateInfoInGame", "chuchang.sk", "daiji6.sk", "DynamicDebut", "entranceReady", "playEnter", "stopEnter", "动态换肤无缝衔接", "startSwap", "prepareSwap", "mountSwap", "finishSwap", "cancelSwap", "needShowChangeAni"],
     chain: [
+      "2026-12-25 动态换肤无缝衔接。ten-year-native.swaps 按本人主副将头像并行等待静态纹理回调和播放器，ten-year-dynamic.prepareSwap 保留待机与出场模板，finishSwap 同步切换并抑制原生换装遮罩。重复回包复用已挂载实例。缺出场直达待机，动态准备失败保留新静态。明文，无新解码索引。",
+      "2026-12-25 出场动效。addEntrances 写独立 row[9].enter，未觉醒 Index=1 框内优先，其次按禁用标记和 IsNewChuChang 选 seat/near。主副将 showDynamic → entranceReady → playEnter → STOPPED，失败保留待机。xcTenYearEntrance.v1 记按账号和来源选择的 idle。LastGameID 或场景去重，endMatch 清局，xc-skin-effects-change 终止入场。明文，无新解码索引。",
       "2026-12-25 本人主将 xcTenYearSeatGear → xcTenYearScaleDialog → saveMotion → showDynamic。十周年保留 dynamic:来源ID，按账号与完整来源保存静态例外。tenYearMoving 控制 validate 和播放，静态跳过 SK 并 stop 恢复底图。没有选肤按钮、临时预览或 OL 改动。回归 skin-motion-settings.cjs，无新增解码索引。",
       "2026-12-15 起缩放、平移由本人武将牌悬停齿轮 xcTenYearSeatGear 打开，见 tenYearMergedStaticSkins 和迁移报告第 24 节。本地优化齿轮只管理三个开关，见 skinNameSource。",
       "2026-11-21 旧面板齿轮与平移。播放器setTransform({scale,x,y})维护当前根Sprite变换，resize在参考bounds居中后加x/y逻辑像素，不随图像倍率放大偏移；背景/人物/前景整体移动，scrollRect不改，越界裁切。原setScale仅代理scale补丁，不清偏移；native从xcTenYearDisplayScale.v1的dynamic/dynamicX/dynamicY显式传入，默认100/0/0，平移-200~200。加载中/换局/重复调整、旧场景清理与静态底图恢复沿原链。37播放器和Electron10.4.5双层/座位SK实际80%+右18上13像素通过，游戏内待验收，见报告21节。",
@@ -32941,9 +32943,11 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     sourceFile: "electron-next/src/features/mobile-skins.js",
     reference: "doc/手杀皮肤获取与迁移分析.md",
     migrationPlan: "doc/手杀皮肤迁移任务列表.md",
-    searchKeywords: ["手杀皮肤", "移动版皮肤", "createMobileCatalogue", "cloud-505", "mobileSkinPartialLength", "Content-Range", "readMobileSpine36", "3207001", "__xcMobileEntry", "xcMobileMedia.v1", "xcMobileSkinActions.v1", "mobile-motion", "mobile-actions.cjs", "手杀选肤缩略图", "prepareMobilePreview", "fitMobileThumbnail", "defalutTex", "cancelPreviews", "本地皮肤设置", "手杀动静切换", "setMotion", "lastMode", "skin-motion-settings.cjs"],
+    searchKeywords: ["手杀皮肤", "移动版皮肤", "createMobileCatalogue", "cloud-505", "mobileSkinPartialLength", "Content-Range", "readMobileSpine36", "3207001", "__xcMobileEntry", "xcMobileMedia.v1", "xcMobileSkinActions.v1", "mobile-motion", "mobile-actions.cjs", "手杀选肤缩略图", "prepareMobilePreview", "fitMobileThumbnail", "defalutTex", "cancelPreviews", "本地皮肤设置", "手杀动静切换", "setMotion", "lastMode", "skin-motion-settings.cjs", "手杀出场动效", "入场后待机", "播放入场", "ChuChang", "DaiJi", "entranceReady", "stopEnter", "蛇年七夕", "出场前闪静态图", "prepareSwap", "换肤衔接完成", "skin-swap.cjs"],
     decodedIndexes: {},
     chain: [
+      "2026-12-25 修复蛇年七夕 cloud-505 出场前闪静态图。mobile-motion.prepareSwap 在旧待机继续播放时准备新 ZIP、骨骼和取景。ten-year-native.finishSwap → mountSwap → entranceReady 同步挂载并触发出场，未交接前保留旧名字和画面。取消新任务释放未挂载实例，旧回调不影响新选择。明文，无新解码索引。",
+      "2026-12-25 手杀出场动效。默认 enter，保留显式 idle/off/lastMode。mobile-motion.show 就绪后由 ten-year-native.entranceReady 按局、主副将与来源去重。playEntrance → motion.play → effects.enter → ChuChang，完成回到 DaiJi。屏蔽只停入场，不打断特殊演出。明文，无新解码索引。",
       "2026-12-25 手杀动静切换仅在已穿戴主将的本地皮肤设置中。hasMotion → setMotion → saveProfile 写 xcMobileSkinActions.v1，off 保存 lastMode，再开启恢复 enter 或 idle。静态停用动作，形态与技能绑定保留；关闭面板保留已存偏好，换将退出清理。无新增解码索引。",
       "2026-12-25 手杀缩略图等比居中。ten-year-native.fixItems 仅对 __xcMobileEntry 调用 prepareMobilePreview → fitMobileThumbnail。原生 KU/zF 缓存命中直接读 skinImg.texture，忽略 defalutTex 和 1×1 占位，真实纹理 COMPLETE 后在 (4,5) 的 146×172 槽内完整显示。state.previews 按卡片清理请求和监听。局内座位仍走 fit(avatar)，无新增解码索引。",
       "工具箱 openMobile → yjcm-picker → local.mobile → createMobileCatalogue → 云清单与配置 → applyYjcm 或 rememberYjcm。新引用保留 cloud-、char- 与 #形态。旧画廊只用于旧引用。",
@@ -34981,6 +34985,21 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "beforeLocalRefresh / 原始回包 → rememberPortrait → prepareRestore → 本人 SetGeneralSkin。保留已存选肤与调整，不发送换肤请求。旧锁定行为见 localSkinPluginAssessment 历史记录。"
     ]
   },
+  otherSeatSkinInvestigation: {
+    title: "切换他人皮肤 / 房间内其他角色换肤（2026-12-26 已接入 2.0.5）",
+    verifiedAt: "2026-12-26",
+    sourceFile: "electron-next/src/features/other-seat-skin.js",
+    docFile: "doc/原生皮肤互通链路.md#other-seat-skin",
+    deliveryFile: "doc/切换他人皮肤迁移任务列表.md",
+    searchKeywords: ["切换他人皮肤", "其他座位", "恢复原皮肤", "otherPlayers", "attachOtherSeatSkin", "otherTopManager", "seatAvatarFu", "ChangeSkinWindow", "selectOtherNative", "drawSkin", "syncSelectedSkin", "createOtherSeatSkin", "other-seat-skin.js", "bindPicker", "bindOther", "claim", "chooseExternal", "xcOtherSeatPortrait", "bindSeatPreview", "seatSource", "seatMotion", "OS10"],
+    decodedIndexes: {},
+    chain: [
+      "工具箱明文。otherTargets 检查 IsFaceUp(0/1)，按座位与主副将槽位区分，复核场景、武将和头像。attachOtherSeatSkin → openOther → enterOther 通过一次性请求绑定目标窗口。",
+      "他人窗口拦截 itemClick / composeSkinClick / closeSelectSure。selectOtherNative → chooseNative → drawSkin 用临时 generalCard 调用 avatar.SetSkin。OL 重绘可补回，真实皮肤 ID 改变、停用或换局撤销覆盖。",
+      "小抄 2.0.5 已接入：other-seat-skin.js 的 configure 受总开关、本地皮肤、otherPlayers 与运行状态控制；openOther → GameEventDispatcher → nativeSkinTabs.enterWindow 由 claim 认领一次性请求，bindOther 在建卡前隔离本人登记与提交，choose / chooseExternal 应用 OL 或跨端条目，restore / reset 恢复。主脚本与 release-files.json 同步登记，持安装锁部署主脚本、other-seat-skin、native-skin-tabs、ten-year-native 与 version.json；验证与回退见任务列表 OS10。仍无新增混淆索引。"
+    ]
+  },
+
   localSkinPluginAssessment: {
     title: "本地皮肤插件化评估 / 停用后重开窗口（仅调查，暂不迁移）",
     verifiedAt: "2026-12-20",

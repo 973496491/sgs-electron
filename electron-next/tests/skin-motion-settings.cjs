@@ -12,7 +12,7 @@ async function exercise() {
   const modes='xcTenYearMotionMode.v1', actions='xcMobileSkinActions.v1', choices='xcTenYearMergedSkins.v1';
   const key=JSON.stringify(['123',5,'cloud-505']);
   const saved=new Map([[choices,JSON.stringify({123:{2:'dynamic:700201',5:'cloud-505',8:'244001'},999:{2:'dynamic:700201'}})],
-    [actions,JSON.stringify({[key]:{mode:'enter',skill:'11',action:'special'}})]]);
+    [actions,JSON.stringify({[key]:{skill:'11',action:'special'}})]]);
   const initial=saved.get(choices);
   let reject=false, loads=0, preparations=0, sent=0, voice=0;
   const storage={getItem:k=>saved.get(k),setItem(k,v){if(reject)throw Error('quota');saved.set(k,v);}};
@@ -34,13 +34,20 @@ async function exercise() {
   const ctx={account:123,selfSeat:seat,scene:{SelfSeatUi:{stateContainer:state,seatAvatar:avatar}}};
   const win={document,AbortController,localStorage:storage,XC:{initMap:{voiceTargets:{5:[{id:11,name:'龙胆'}]}}},
     Laya:{Sprite,Event:events,Point:class {constructor(x,y){Object.assign(this,{x,y});}}}};
-  const ten={attach(){},detach(){},reset(){},stop(){this.playing=false;},async prepare(){preparations++;},
-    show(a,s,live){this.live=live;this.playing=true;},setTransform(){}};
-  const hand={stop(){this.playing=false;},reset(){},show(a,row,live,transform,enter){this.playing=true;this.live=live;this.enter=enter;},play(){return this.playing;}};
+  let blocked=false;
+  win.__xcIsSkinEffectsBlocked=()=>blocked;
+  win.addEventListener=window.addEventListener.bind(window);
+  win.removeEventListener=window.removeEventListener.bind(window);
+  const ten={count:0,attach(){},detach(){},reset(){},stop(){this.playing=false;},async prepare(){preparations++;},
+    show(a,s,live,t,ready){this.live=live;this.playing=true;ready?.();},setTransform(){},
+    playEnter(){this.count++;return true;},stopEnter(){this.cancelled=true;}};
+  const hand={count:0,stop(){this.playing=false;this.enter=false;},reset(){},
+    show(a,row,live,t,ready){this.playing=true;this.live=live;ready?.();},
+    play(a,k){if(k==='enter'){this.count++;this.enter=true;}return this.playing;}};
   const mobile=createMobile({window:win,log(){},motion:hand,assets:{url:i=>'image/'+i,clear(){}},
     catalog:{assets:[['face.png'],['art.jpg'],['idle.zip']],entries:[
       ['cloud-505','蛇年七夕',[['赵云','赵云']],0,1,2,'',null,[],'505',[],-1]]}});
-  const dynamicRow=['dynamic:700201','500201','动态·飞龙在天',5,'',0,'','',[['关羽','关羽']],{id:700201,staticId:500201}];
+  const dynamicRow=['dynamic:700201','500201','动态·飞龙在天',5,'',0,'','',[['关羽','关羽']],{id:700201,staticId:500201,enter:{file:'chuchang.sk'}}];
   function mount(){
     const api=createNative({window:win,storage,getContext:()=>ctx,getAvatars:()=>[avatar],mobile,dynamic:ten,
       catalog:{generals:[[2,'关羽','关羽'],[5,'赵云','赵云']],skins:[[244001,'244001','随兄入蜀',1,'',0,'','',[]]]},
@@ -70,6 +77,30 @@ async function exercise() {
   }
   open();layout();
   check(active('dynamic') && ten.playing,'ten-year starts dynamic');
+  const tenMode=()=>panel().querySelector('[aria-label="十周年动态"]');
+  check(ten.count===1 && tenMode()?.value==='enter','ten-year default entrance');
+  api.onSeatReady();avatar.ShowType();avatar.loadSkin('native/repaint');
+  check(ten.count===1,'same skin redraw never replays');
+  blocked=true;window.dispatchEvent(new Event('xc-skin-effects-change'));
+  panel().querySelector('[data-play-enter]').click();
+  check(ten.cancelled && ten.count===1 && ten.playing,'blocking stops only the entrance');
+  blocked=false;window.dispatchEvent(new Event('xc-skin-effects-change'));
+  panel().querySelector('[data-play-enter]').click();
+  check(ten.count===2,'manual replay');
+  ctx.gameId='23';api.onSeatReady();
+  api.resetPortrait();api.onSeatReady();
+  check(ten.count===2,'late game id and duplicate start preserve the same entrance');
+  ctx.gameId='24';api.onSeatReady();api.onSeatReady();
+  check(ten.count===3,'new match in a reused scene plays once');
+  ctx.scene={SelfSeatUi:ctx.scene.SelfSeatUi};api.onSeatReady();open();
+  check(ten.count===3,'same match reconnect does not count as a new selection');
+  blocked=true;ctx.gameId='25';api.onSeatReady();
+  blocked=false;api.onSeatReady();
+  check(ten.count===3,'blocked entrance is not queued on unblock');
+  ctx.scene.IsViewer=true;ctx.gameId='26';api.onSeatReady();ctx.scene.IsViewer=false;
+  check(ten.count===3,'no observer entrance');
+  api.endMatch();api.onSeatReady();
+  check(ten.count===4,'explicit game end clears the record');
   const before=loads, prior=ten.live, previousVoice=voice;
   reject=true;mode('static').click();reject=false;
   check(ten.playing && active('dynamic') && !saved.has(modes),'failed save preserves ten-year mode');
@@ -87,8 +118,21 @@ async function exercise() {
   ctx.account=123;api.onSeatReady();open();
   mode('dynamic').click();await api.validate(dynamicRow);
   check(ten.playing && preparations===1,'resumed ten-year dynamic');
+  const resumed=ten.count;
+  reject=true;tenMode().value='idle';tenMode().dispatchEvent(new Event('change'));reject=false;
+  check(tenMode().value==='enter','failed save keeps intro');
+  tenMode().value='idle';tenMode().dispatchEvent(new Event('change'));
+  mode('static').click();mode('dynamic').click();
+  check(ten.count===resumed && tenMode().value==='idle','ten explicit idle survives off/on');
+  tenMode().value='enter';tenMode().dispatchEvent(new Event('change'));
+  const again=ten.count;mode('static').click();mode('dynamic').click();
+  check(ten.count===again+1,'restore dynamic replays once');
   const retired=mode('static');switchTo(5);retired.click();
   check(!panel() && hand.enter,'switch releases panel and restores mobile enter');
+  api.onSeatReady();avatar.ShowType();
+  check(hand.count===1,'mobile default entrance once per selection');
+  avatar.loadSkin('native/repaint');api.onSeatReady();
+  check(hand.count===1,'mobile controller rebuild does not replay');
   open();layout();
   const profile=()=>JSON.parse(saved.get(actions))[key];
   const priorMobile=hand.live, mobileLoads=loads;
@@ -100,7 +144,7 @@ async function exercise() {
   panel().querySelector('[data-reset]').click();
   check(active('static') && profile().mode==='off','reset only changes placement');
   mode('dynamic').click();
-  check(hand.playing && hand.enter && profile().mode==='enter','mobile restores enter mode');
+  check(hand.count===2 && hand.playing && hand.enter && profile().mode==='enter','mobile restores enter mode');
   const intro=panel().querySelector('[aria-label="手杀动态"]');
   intro.value='idle';intro.dispatchEvent(new Event('change'));
   mode('static').click();mode('dynamic').click();
