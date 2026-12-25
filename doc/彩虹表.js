@@ -32724,6 +32724,11 @@ function daxiaochaoRainbowLookup(decoder, index) {
 // Manual lookup notes. Keep these small and searchable; the generated table above
 // remains the source of truth for decoder/index mappings.
 DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
+  transitionBlock: {
+    title: "屏蔽设置 / 屏蔽过场结算 xcTransitionBlock（2026-12-25）",
+    decodedIndexes: { _0x3812: { "333":"SetData", "338":"GameResultWindow", "568":"ShowBossIcon", "901":"autoBotSwitch", "911":"scene", "1062":"GameZhanJiWindow", "1205":"cityView", "1216":"GameMvpWindow", "1222":"RogueComChangeWindow", "1336":"laterClose", "1429":"__SetData", "1455":"ShowBossEffect", "1534":"effectBlockSwitch", "1676":"skipMvpWindowSwitch", "1716":"win" } },
+    notes: ["xcSettingsBlocking[0] 为 effectBlockSwitch，blockEffectDialog 第14项 xcTransitionBlock → transitionBlock.setEnabled，参与总关。transitionBlock.setData → ShowNext 微任务复核 isFight / ShowRuQin / showRuqin，旧 onlyCallback 2.1 分支优先。开窗 L → closeResult 按 gameResult 去重，战绩页保留旧开关。"]
+  },
   localSgxMigration: {
     title: "本地三国秀 / local-sgx 事件隔离、区服与皮肤秀（2026-12-24）",
     verifiedAt: "2026-12-24",
@@ -33256,7 +33261,7 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     decodedIndexes: { _0x871b: { "139": "blockEffectDialog", "145": "effectBlockSwitch", "380": "skipWindowSwitch", "387": "blockEffectContainer", "305": "seatUISwitch", "498": "skinPaperSwitch", "551": "cardBackThemeSwitch" } },
     chain: [
       "2026-12-22 四分区名称字号：D[16] 的 .xc-settings-grid 下 .explanation 和 .xc-settings-caption 统一为 13px。移除 #xcSettingsTrailing 的 14px 覆盖，insertDebugButton → layoutDebugButton → settingsLayout.place 归位的「打开调试」#localSkinDebugLabel 与常用设置、屏蔽设置、普通设置同字号，齿轮 SVG 仍为 12px。按用户要求跳过本地测试。",
-      "2026-12-21 屏蔽设置四列弹窗：D[16] 移除两个分类标题，xcSettingsBlocking 仅五阶特效/权御全显/屏蔽设置。addFrame → _0x5fdac7 → blockEffectPanel，blockEffectDialog 按4+4+4+1排列。总开关由13项汇总，手动开启只打开设置，关闭清空13项。skipWindowSwitch 只汇总原5项，globalConfig.effectBlockSwitch 只汇总原6项。_0x4484c9 跳过弹窗和入口；_0x4bdee5 跳过旧特效汇总回填，blockingPreferences 按子项保存。initFrame(true)/Exit 释放事件和延迟打开任务。",
+      "2026-12-21 屏蔽设置四列弹窗：D[16] 移除两个分类标题，xcSettingsBlocking 仅屏蔽设置/五阶特效/权御全显。addFrame → _0x5fdac7 → blockEffectPanel，blockEffectDialog 按4+4+4+2排列。总开关由14项汇总，手动开启只打开设置，关闭清空14项。skipWindowSwitch 只汇总原5项，globalConfig.effectBlockSwitch 只汇总原6项。_0x4484c9 跳过弹窗和入口；_0x4bdee5 跳过旧特效汇总回填，blockingPreferences 按子项保存。initFrame(true)/Exit 释放事件和延迟打开任务。",
       "2026-11-10按用户最终更正，仅水平间距减3px，非垂直：D模板16 .xc-settings-grid原column-gap=0、三等分；横向padding由0改两侧各4.5px，总内容宽少9px，相邻按钮中心距离少3px、左右外列各内移3px增加边框留白。row-gap8px、上下padding8/12px及全部事件/状态/生命周期保持。settings-grid真实Chromium20项通过，含三组实际几何对照与原缩放/补位/齿轮/弹窗/重建；仅编码模板该属性变化，未游戏内实测。回退padding为8px 0 12px即可。",
       "屏蔽弹窗居中02:28已持锁备份原子同步主脚本；备份before-block-dialog-center-20261109-022801-521.bak，源目标SHA256=7a19e630baf8b5184a169caa1b63cea5c36e4b0da42923a83b3c6dc1b9a1c67d，实际语法通过，版本仍1.0.7。未热注入，待重载。",
       "屏蔽设置弹窗居中：blockEffectContainer.explanation -> _0x5fdac7的o原按入口right+10/top定位，网格移位后仍跟随按钮。现blockEffectDialog的--dialog-left/top固定50%，复用fixed/translate居中游戏视口，maxWidth/maxHeight=视口减32px且overflowY:auto。原勾选/汇总/100ms手动入口/resize/关闭按钮/遮罩链保留，无新生命周期状态。修前居中断言失败，修后常规/小窗口各19项（含主面板缩放、重开、可见边界）通过；未游戏内实测。回退仅o函数，不回退列表/齿轮。",

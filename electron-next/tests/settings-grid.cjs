@@ -11,7 +11,7 @@ const template=strings.filter(t=>t.length>3000).map(decode).find(t=>t.includes('
 const factories=['hand-cards','top-marquee','deck-visibility','ten-year-native'].map((name,i)=>'const '+['createHand','createMarquee','createDeck','createTenYear'][i]+'='+require('../src/features/'+name+'.js').toString()+';').join('\n');
 const helpers=slice('  function findSwitchContainer(', '  function setLocalSkinSwitchState(')+slice('  function layoutClonedSwitchButton(', '  function setDebugSwitchState(')+slice('  function insertDebugButton(', '  // 皮肤屏蔽按钮：');
 const layout=slice('  const settingsLayout = (() => {','  // 仅拥有秒杀区域')+slice('  const secKillPanel = (() => {','  function addFrame() {')+slice('  function _0x3f649d(', '  const _0x1b7acc =');
-const owners=slice('  const quanYuDisplay =','  function _0x43fd79({')+slice('  // 皮肤屏蔽按钮：','  window.__xcInstallSkinEffectButton =');
+const owners=slice('  const transitionBlock =','  function _0x43fd79({')+slice('  // 皮肤屏蔽按钮：','  window.__xcInstallSkinEffectButton =');
 const tooltips=slice('  let _0x5ee876 = !1,','  function _0x208a6c()');
 function originalFunction(name){const i=source.indexOf('  function '+name+'('),j=source.indexOf('\n  }\n',i);assert(i>=0&&j>i);return source.slice(i,j+5);}
 const popups=['initCardThemePopup','_0x208a6c','_0x310ee8','_0x5fdac7'].map(originalFunction).join('\n');
@@ -262,11 +262,11 @@ async function browserChecks() {
   });
   const blockDialog=()=>document.getElementById('blockEffectDialog'),master=()=>document.getElementById('effectBlockSwitch');
   const cells=()=>[...blockDialog().querySelectorAll('.dialog-content > .switch-container')];
-  const names=['屏蔽广告','屏蔽MVP结算','屏蔽开包动画','屏蔽公告','屏蔽弹幕','屏蔽老仙特效','屏蔽牌局互动','屏蔽锦囊特效','屏蔽击杀特效','屏蔽进场动画','屏蔽回血特效','皮肤屏蔽','屏蔽他人动态'];
+  const names=['屏蔽广告','屏蔽MVP结算','屏蔽开包动画','屏蔽公告','屏蔽弹幕','屏蔽老仙特效','屏蔽牌局互动','屏蔽锦囊特效','屏蔽击杀特效','屏蔽进场动画','屏蔽回血特效','皮肤屏蔽','屏蔽他人动态','屏蔽过场结算'];
   function checkDialogLayout(){
     const panel=blockDialog();
     assert(panel.querySelector('h3').textContent==='屏蔽设置'&&!panel.querySelector('.cardback-title'),'single heading');
-    const rows=cells();assert(rows.map(node=>node.querySelector('.explanation').textContent).join()===names.join(),'13 indexed cells');
+    const rows=cells();assert(rows.map(node=>node.querySelector('.explanation').textContent).join()===names.join(),'14 indexed cells');
     const box=panel.getBoundingClientRect();
     assert(Math.abs(box.width-Math.min(480,document.documentElement.clientWidth-32))<1,'dialog width '+box.width);
     assert(panel.scrollWidth<=panel.clientWidth,'no horizontal scroll');
@@ -279,14 +279,14 @@ async function browserChecks() {
       if(i>=4)assert(r.top>=rows[i-4].getBoundingClientRect().bottom&&Math.abs(r.left-rows[i-4].getBoundingClientRect().left)<1,'new row '+i);
     });
   }
-  check('one heading and 4+4+4+1 centered cells',()=>{blockDialog().showModal();checkDialogLayout();blockDialog().close();});
+  check('one heading and 4+4+4+2 centered cells',()=>{blockDialog().showModal();checkDialogLayout();blockDialog().close();});
   master().click();await new Promise(resolve=>setTimeout(resolve,140));
   check('master opens without enabling effects',()=>{
     assert(blockDialog().open&&!master().checked&&!globalConfig.effectBlockSwitch&&!globalConfig.skipWindowSwitch);
     blockDialog().close();
   });
   const prefControls=()=>cells().map(cell=>cell.querySelector('input'));
-  check('all 13 independent changes update the master without mixing the two legacy groups',()=>{
+  check('all 14 independent changes update the master without mixing the two legacy groups',()=>{
     for(const input of prefControls()){
       const local=input.dataset.group==='local',win=input.dataset.group==='skipWindow';
       input.click();
@@ -302,7 +302,7 @@ async function browserChecks() {
     assert(prefControls().every(input=>input.checked)&&master().checked,'mixed');
     master().click();
     assert(!master().checked&&prefControls().every(input=>!input.checked),'master off');
-    assert(!marquee.isBlocked()&&!window.__xcIsSkinEffectsBlocked()&&saved.get('xcTopMarqueeBlocked')==='false'&&localStorage.getItem('xcSkinEffectsBlocked')==='false','local prefs');
+    assert(localStorage.getItem('xcTransitionBlock')==='false'&&!marquee.isBlocked()&&!window.__xcIsSkinEffectsBlocked()&&saved.get('xcTopMarqueeBlocked')==='false'&&localStorage.getItem('xcSkinEffectsBlocked')==='false','local prefs');
     assert(!globalConfig.effectBlockSwitch&&!globalConfig.skipWindowSwitch&&quanYuDisplay.allSelected);
     for(const key of blockingPreferences)assert(settingsWrites.get(key)===false&&localStorage.getItem(Id_Key_Value.find(([k])=>k===key)[1])==='false',key+' off persisted');
   });
@@ -332,7 +332,7 @@ async function browserChecks() {
     assert(heading.compareDocumentPosition(daily)&Node.DOCUMENT_POSITION_FOLLOWING);
   });
   check('blocking list has one row in the requested order',()=>{
-    assert(ordered(blocking()).map(n=>n.querySelector('input').id).join(',')==='generalSwitch,xcQuanYuDisplayToggle,effectBlockSwitch');
+    assert(ordered(blocking()).map(n=>n.querySelector('input').id).join(',')==='effectBlockSwitch,generalSwitch,xcQuanYuDisplayToggle');
   });
   check('four settings sections have exact titles, shared style and requested order',()=>{
     const headings=Array.from(setting().querySelectorAll(':scope > h4[data-xc-settings-heading]'));
@@ -493,7 +493,7 @@ async function browserChecks() {
 const browser=['C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find(fs.existsSync);assert(browser);
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'xc-settings-grid-test-')),file=path.join(dir,'test.html');
 const html=template.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/url\([^)]*\)/g,'none').replace(/\bsrc="https?:[^"]*"/g,'');
-const stubs='const LOCAL_SKIN_SWITCH_ID="localSkinThemeSwitch",LOCAL_SKIN_LABEL_ID="localSkinThemeLabel",LOCAL_SKIN_TEXT="本地优化",DEBUG_SWITCH_ID="localSkinDebugSwitch",DEBUG_LABEL_ID="localSkinDebugLabel",DEBUG_TEXT="打开调试",DEBUG_BUTTON_X_OFFSET=0;const nativeSkinLink={getHolder:()=>({GetOnlineSKinList(){},SendClientGeneralSkinReq(){}})};window.SGSMODULE=[];window.__xcLayaFacade=()=>({GetWindow(){}});let starts=0,stops=0;function runLocalSkinEnableInline(){starts++;window.__localSkinDebug={started:true,stop(){if(this.started)stops++;this.started=false;}};return true}function notifyLocalSkinError(e){throw e}function notifyLocalSkinInfo(){}function setDebugSwitchState(i){i.checked=false}function openDebugFromButton(){}const laya={gamescene:null};function _0x43fd79(){}function appendLocalSkinDebugLine(){}';
+const stubs='const LOCAL_SKIN_SWITCH_ID="localSkinThemeSwitch",LOCAL_SKIN_LABEL_ID="localSkinThemeLabel",LOCAL_SKIN_TEXT="本地优化",DEBUG_SWITCH_ID="localSkinDebugSwitch",DEBUG_LABEL_ID="localSkinDebugLabel",DEBUG_TEXT="打开调试",DEBUG_BUTTON_X_OFFSET=0;const skinCatalogClient={start(){},stop(){}};const nativeSkinLink={getHolder:()=>({GetOnlineSKinList(){},SendClientGeneralSkinReq(){}})};window.SGSMODULE=[];window.__xcLayaFacade=()=>({GetWindow(){}});let starts=0,stops=0;function runLocalSkinEnableInline(){starts++;window.__localSkinDebug={started:true,stop(){if(this.started)stops++;this.started=false;}};return true}function notifyLocalSkinError(e){throw e}function notifyLocalSkinInfo(){}function setDebugSwitchState(i){i.checked=false}function openDebugFromButton(){}const laya={gamescene:null};function _0x43fd79(){}function appendLocalSkinDebugLine(){}';
 const tables=require('../../doc/彩虹表.js').tables;
 const preferences=[
   'const settingsWrites=new Map(),recSetting=({settingKey,value})=>settingsWrites.set(settingKey,value),_0x2dd085=()=>{};',
