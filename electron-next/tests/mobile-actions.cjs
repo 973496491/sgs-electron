@@ -103,6 +103,17 @@ async function run(){
   controller.show(avatar,mobile.byId.get('cloud-505'),()=>true,()=>({scale:100}));
   controller.reset();resolve(new ArrayBuffer(2));await flush();
   assert.equal(controller.play(avatar,'enter'),false);
+  const pending=[],added=[],disposed=[];
+  const motion=createMotion({window:win,assets,log,player:{
+    openMobileZip(){return {};},createMobileMotion:()=>new Promise(done=>pending.push(done))
+  }});
+  const target={seat,width:146,height:172,addChild(actor){added.push(actor.id);}};
+  const actor=id=>({actor:{id,scale(){},pos(){}},fit:()=>true,setPlaying(){},dispose(){disposed.push(id);}});
+  const start=()=>motion.show(target,mobile.byId.get('cloud-505'),()=>true,()=>({scale:100,x:0,y:0}));
+  start();await flush();motion.stop(target);start();await flush();
+  pending[1](actor(2));await flush();pending[0](actor(1));await flush();
+  assert.deepEqual(added,[2],'a retired motion cannot mount after rapid static/dynamic clicks');
+  assert.deepEqual(disposed,[1]);motion.stop(target);assert.deepEqual(disposed,[1,2]);
   process.stdout.write('PASS mobile forms, sound hook sharing, binding priority, mute, cleanup\n');
 }
 run().catch(e=>{process.stderr.write(e.stack+'\n');process.exitCode=1;});

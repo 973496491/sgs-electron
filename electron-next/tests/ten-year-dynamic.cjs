@@ -80,6 +80,14 @@ function setup(){
  const loadingBlocked=setup();loadingBlocked.owner.attach();loadingBlocked.owner.show(loadingBlocked.avatar,spec,()=>true);loadingBlocked.block(true);loadingBlocked.load();await flush();
  check(loadingBlocked.avatar.children.length===1,'enabling attack-effects blocking while loading cannot discard idle completion');loadingBlocked.owner.detach();
 
+ const restart=setup();restart.owner.attach();
+ restart.owner.show(restart.avatar,spec,()=>true);restart.owner.stop(restart.avatar);
+ restart.owner.show(restart.avatar,spec,()=>true);restart.load();await flush();
+ check(restart.avatar.children.length===1 && !restart.avatar.skinTex.visible,'rapid off/on during SK load only mounts the current player');
+ restart.owner.stop(restart.avatar);
+ check(!restart.avatar.children.length && restart.avatar.skinTex.visible,'switching back to static immediately restores the base texture');
+ restart.owner.detach();
+
  const stale=setup();stale.owner.attach(()=>{});let current=true;stale.owner.show(stale.avatar,spec,()=>current);current=false;stale.load();await flush();
  check(stale.avatar.children.length===0&&stale.owner.status().players===0,'late completion cannot attach after a selection/scene/account change');stale.owner.detach();
  const cancelled=setup();cancelled.owner.attach(()=>{});cancelled.owner.show(cancelled.avatar,spec,()=>true);cancelled.owner.detach();await flush();

@@ -32881,11 +32881,12 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   },
   tenYearDynamicIdleSkins: {
     title: "十周年SK动态待机 / 同皮肤动态优先展示 / 本地源ID隔离",
-    verifiedAt: "2026-11-24",
+    verifiedAt: "2026-12-25",
     sourceFile: "electron-next/src/features/ten-year-dynamic.js",
     decodedIndexes: {},
-    searchKeywords: ["十周年动态", "SK动态待机", "ten-year-dynamic", "RelationSkinItemID", "dynamic:744001", "Templet", "buildArmature", "play", "103候选", "舐伤伴君", "静态回退", "xc-skin-effects-change", "模板取消", "静态544001", "gid346", "动态前置标识", "皮肤屏蔽保留待机", "同页动态项", "乐貂蝉", "1338", "7133801", "8133801", "月下翩跹", "锦年踏歌", "daiji2.sk", "553候选", "ShowFrame", "SmallStandByAnimateInfos", "GeneralAvatarSprite", "座位SK"],
+    searchKeywords: ["十周年动态", "SK动态待机", "ten-year-dynamic", "RelationSkinItemID", "dynamic:744001", "Templet", "buildArmature", "play", "103候选", "舐伤伴君", "静态回退", "xc-skin-effects-change", "模板取消", "静态544001", "gid346", "动态前置标识", "皮肤屏蔽保留待机", "同页动态项", "乐貂蝉", "1338", "7133801", "8133801", "月下翩跹", "锦年踏歌", "daiji2.sk", "553候选", "ShowFrame", "SmallStandByAnimateInfos", "GeneralAvatarSprite", "座位SK", "本地皮肤设置", "动静切换", "xcTenYearMotionMode.v1", "tenYearMoving", "saveMotion"],
     chain: [
+      "2026-12-25 本人主将 xcTenYearSeatGear → xcTenYearScaleDialog → saveMotion → showDynamic。十周年保留 dynamic:来源ID，按账号与完整来源保存静态例外。tenYearMoving 控制 validate 和播放，静态跳过 SK 并 stop 恢复底图。没有选肤按钮、临时预览或 OL 改动。回归 skin-motion-settings.cjs，无新增解码索引。",
       "2026-12-15 起缩放、平移由本人武将牌悬停齿轮 xcTenYearSeatGear 打开，见 tenYearMergedStaticSkins 和迁移报告第 24 节。本地优化齿轮只管理三个开关，见 skinNameSource。",
       "2026-11-21 旧面板齿轮与平移。播放器setTransform({scale,x,y})维护当前根Sprite变换，resize在参考bounds居中后加x/y逻辑像素，不随图像倍率放大偏移；背景/人物/前景整体移动，scrollRect不改，越界裁切。原setScale仅代理scale补丁，不清偏移；native从xcTenYearDisplayScale.v1的dynamic/dynamicX/dynamicY显式传入，默认100/0/0，平移-200~200。加载中/换局/重复调整、旧场景清理与静态底图恢复沿原链。37播放器和Electron10.4.5双层/座位SK实际80%+右18上13像素通过，游戏内待验收，见报告21节。",
       "2026-11-21整体缩放设置已接入：ten-year-native保存xcTenYearDisplayScale.v1静态/动态百分比(50~200,步进5,默认100)，setScales经dynamic.setScale对根Sprite按固定bounds乘倍率居中重排，不重建或重下载。动态成功挂载且可见才临时隐藏skinTex.visible防缩小露底形成双层人物，visible(false)/stop/reset/detach/失败恢复原可见值，原本隐藏不误开启。118原生链/34播放器/27设置DOM及Electron10.4.5三套SK缩放/回退像素通过；游戏内待验收，架构表及迁移报告20节记录真实入口/状态所有权/部署。无新decoder索引。",
@@ -32940,9 +32941,10 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     sourceFile: "electron-next/src/features/mobile-skins.js",
     reference: "doc/手杀皮肤获取与迁移分析.md",
     migrationPlan: "doc/手杀皮肤迁移任务列表.md",
-    searchKeywords: ["手杀皮肤", "移动版皮肤", "createMobileCatalogue", "cloud-505", "mobileSkinPartialLength", "Content-Range", "readMobileSpine36", "3207001", "__xcMobileEntry", "xcMobileMedia.v1", "xcMobileSkinActions.v1", "mobile-motion", "mobile-actions.cjs", "手杀选肤缩略图", "prepareMobilePreview", "fitMobileThumbnail", "defalutTex", "cancelPreviews"],
+    searchKeywords: ["手杀皮肤", "移动版皮肤", "createMobileCatalogue", "cloud-505", "mobileSkinPartialLength", "Content-Range", "readMobileSpine36", "3207001", "__xcMobileEntry", "xcMobileMedia.v1", "xcMobileSkinActions.v1", "mobile-motion", "mobile-actions.cjs", "手杀选肤缩略图", "prepareMobilePreview", "fitMobileThumbnail", "defalutTex", "cancelPreviews", "本地皮肤设置", "手杀动静切换", "setMotion", "lastMode", "skin-motion-settings.cjs"],
     decodedIndexes: {},
     chain: [
+      "2026-12-25 手杀动静切换仅在已穿戴主将的本地皮肤设置中。hasMotion → setMotion → saveProfile 写 xcMobileSkinActions.v1，off 保存 lastMode，再开启恢复 enter 或 idle。静态停用动作，形态与技能绑定保留；关闭面板保留已存偏好，换将退出清理。无新增解码索引。",
       "2026-12-25 手杀缩略图等比居中。ten-year-native.fixItems 仅对 __xcMobileEntry 调用 prepareMobilePreview → fitMobileThumbnail。原生 KU/zF 缓存命中直接读 skinImg.texture，忽略 defalutTex 和 1×1 占位，真实纹理 COMPLETE 后在 (4,5) 的 146×172 槽内完整显示。state.previews 按卡片清理请求和监听。局内座位仍走 fit(avatar)，无新增解码索引。",
       "工具箱 openMobile → yjcm-picker → local.mobile → createMobileCatalogue → 云清单与配置 → applyYjcm 或 rememberYjcm。新引用保留 cloud-、char- 与 #形态。旧画廊只用于旧引用。",
       "云版本 462011，隔离 Electron 10.4.5 的 fetch 分段响应缺 Content-Range，fallback 2122 项。单独改用 XHR 读取分段并保留原校验后 official 2234 项。普通 Chrome 跨域路径另验，见架构表手杀皮肤节。",

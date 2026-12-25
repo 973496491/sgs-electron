@@ -90,6 +90,21 @@ module.exports = function createMobileSkins({window,catalog,assets,motion,log,of
   } catch (_) { log('手杀形态偏好读取失败'); }
   const profileKey=t=>JSON.stringify([t.owner,t.gid,t.row[0]]);
   const profile=t=>config[profileKey(t)]||{};
+  function saveProfile(target,patch) {
+    const next={...config,[profileKey(target)]:{...profile(target),...patch}};
+    window.localStorage.setItem(key,JSON.stringify(next));
+    config=next;
+  }
+  function hasMotion(row) {
+    const id=row[10].motion;
+    return !!motion && id>=0 && (assets.online || available(id));
+  }
+  function setMotion(target,enabled) {
+    const p=profile(target);
+    const last=p.mode==='off'?p.lastMode:p.mode;
+    const mode=last==='enter'?'enter':'idle';
+    saveProfile(target,enabled?{mode}:{mode:'off',lastMode:mode});
+  }
   let skillClient, listener;
   function connect(client) { skillClient=client; }
   function unwatch() { listener?.release(); listener=null; }
@@ -103,62 +118,89 @@ module.exports = function createMobileSkins({window,catalog,assets,motion,log,of
       if(targets.length!==1 || seat.IsDead) return;
       const target=targets[0], p=profile(target);
       if ('skill:'+p.skill!==action.target) return;
-      if (p.action==='special') motion.play(target.avatar,'special');
+      if (p.action==='special') {
+        if (p.mode!=='off') motion?.play(target.avatar,'special');
+      }
       else if (target.row[10].transitions.includes(p.action)) change(target,p.action);
     });
     if (release) listener={seat,release};
   }
-  function settings(dialog,target,live,change,update) {
-    const doc=window.document, meta=target.row[10], id=profileKey(target);
+  function settings(body,target,live,change,update,message) {
+    const doc=window.document, meta=target.row[10];
     const group=rows.filter(r=>r[10].root===meta.root && ready(r));
     const section=doc.createElement('section');
-    section.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px';
-    const info=doc.createElement('small');
-    function save(patch) {
-      if (!live()) return;
-      const next={...config,[id]:{...profile(target),...patch}};
-      try { window.localStorage.setItem(key,JSON.stringify(next)); }
-      catch (_) { info.textContent='保存失败，保留原设置'; return; }
-      config=next; update(); info.textContent='设置已保存';
-    }
-    function select(label,items,value,handler) {
-      const el=doc.createElement('select');
+    const controls=[];
+    function select(label,items,read,handler) {
+      const line=doc.createElement('label'), el=doc.createElement('select');
+      line.className='xc-skin-line';
+      line.textContent=label;
       el.setAttribute('aria-label',label);
-      el.style.cssText='max-width:100%;padding:4px;color:#fff;background:#473929';
       for (const [code,title] of items) {
         const option=doc.createElement('option');
         option.value=code; option.textContent=title; el.appendChild(option);
       }
-      el.value=String(value);
-      el.onchange=()=>{if(live()) handler(el.value);};
-      section.appendChild(el);
+      el.onchange=()=>{ if(live()) handler(el.value); };
+      controls.push(()=>{ el.value=String(read()); });
+      line.appendChild(el); section.appendChild(line);
+      return line;
     }
-    if(group.length>1) select('手杀形态',group.map(r=>[r[0],r[2]]),target.row[0],next=>{
-      info.textContent='正在验证形态';
-      change(target,next,true).then(ok=>{ if(live()) info.textContent=ok?'已切换':'形态不可用'; });
-    });
-    const p=profile(target);
-    if(meta.motion>=0) {
-      select('手杀动态',[['idle','动态待机'],['enter','入场后待机'],['off','只用静态']],p.mode||'idle',mode=>save({mode}));
-      for(const [kind,title] of [['enter','入场'],['special','特殊演出']]) {
-        const button=doc.createElement('button');
-        button.textContent=title;
-        button.onclick=()=>{ if(live()) info.textContent=motion.play(target.avatar,kind)?'播放中':'当前动作不可用'; };
-        section.appendChild(button);
+    function render() {
+      for (const refresh of controls) refresh();
+    }
+    function save(patch) {
+      try { saveProfile(target,patch); }
+      catch (error) {
+        log('手杀设置保存失败 '+error.message);
+        render(); message('保存失败，保留原设置',true); return;
       }
+      update(patch); render(); message('已保存');
+    }
+    if(group.length>1) select('手杀形态',group.map(r=>[r[0],r[2]]),()=>target.row[0],next=>{
+      message('正在验证形态');
+      change(target,next,true).then(ok=>{
+        if(live()) { render(); message(ok?'已切换':'形态不可用',!ok); }
+      });
+    });
+    const playable=hasMotion(target.row);
+    if(playable) {
+      const intro=select('手杀动态',[['idle','动态待机'],['enter','入场后待机']],
+        ()=>profile(target).mode==='enter'?'enter':'idle',mode=>save({mode}));
+      const actions=doc.createElement('div');
+      actions.className='xc-skin-actions';
+      for(const [kind,title] of [['enter','播放入场'],['special','特殊演出']]) {
+        const button=doc.createElement('button');
+        button.type='button'; button.textContent=title;
+        button.onclick=()=>{
+          if(live() && profile(target).mode!=='off')
+            message(motion.play(target.avatar,kind)?'播放中':'当前动作不可用');
+        };
+        actions.appendChild(button);
+      }
+      section.appendChild(actions);
+      controls.push(()=>{ intro.hidden=actions.hidden=profile(target).mode==='off'; });
     }
     const choices=meta.transitions.filter(to=>byId.has(to) && ready(byId.get(to))).map(to=>[to,'变为 '+byId.get(to)[2]]);
-    if (meta.motion>=0) choices.push(['special','特殊演出']);
+    const hasTransitions=choices.length>0;
+    if (playable) choices.push(['special','特殊演出']);
     const skills=window.XC?.initMap?.voiceTargets?.[target.gid]||[];
     if (choices.length && skills.length) {
-      const action=p.action||choices[0][0];
-      select('本人技能触发',[['','不自动触发'],...skills.map(s=>[s.id,'发动 '+s.name])],p.skill||'',skill=>save({skill,action:profile(target).action||action}));
-      select('触发动作',choices,action,value=>save({action:value}));
+      const action=()=>profile(target).action||choices[0][0];
+      const skillLine=select('本人技能触发',[['','不自动触发'],...skills.map(s=>[s.id,'发动 '+s.name])],
+        ()=>profile(target).skill||'',skill=>save({skill,action:action()}));
+      const actionLine=select('触发动作',choices,action,value=>save({action:value}));
+      if (playable) controls.push(()=>{
+        const off=profile(target).mode==='off';
+        skillLine.hidden=actionLine.hidden=off && !hasTransitions;
+        actionLine.querySelector('option[value="special"]').disabled=off;
+      });
     }
-    section.appendChild(info);
-    if(section.children.length>1) dialog.appendChild(section);
+    if(section.children.length) {
+      controls.push(()=>{ section.hidden=Array.from(section.children).every(child=>child.hidden); });
+      body.appendChild(section);
+    }
+    return render;
   }
   function clear() { unwatch(); audio.clear(); assets.clear(); offline?.clear(); }
   return {updateCatalog,snapshot,rows,byId,pages,urls,validate,motion,query,ready,offline,online:assets.online,
-    listable,needsSeat,prepareSeat,audioUrl,audioBytes,clear,settings,profile,connect,watch};
+    listable,needsSeat,prepareSeat,audioUrl,audioBytes,clear,settings,profile,hasMotion,setMotion,connect,watch};
 };

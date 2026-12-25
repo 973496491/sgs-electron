@@ -8,6 +8,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     Math.max(50, Math.min(200, Math.round(value / 5) * 5)) : 100;
   const offset = value => typeof value === 'number' && Number.isFinite(value) ? Math.max(-200, Math.min(200, Math.round(value))) : 0;
   const DISPLAY_STORAGE = 'xcTenYearDisplayBySkin.v1';
+  const MOTION_STORAGE = 'xcTenYearMotionMode.v1';
   const defaults = { static: 100, dynamic: 100, staticX: 0, staticY: 0, dynamicX: 0, dynamicY: 0 };
   let settings = null, hover = null;
   function readTable(key) {
@@ -22,9 +23,30 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     }
     return result;
   }
-  let inherited = defaults, displays = {};
+  let inherited = defaults, displays = {}, motionModes = {};
   try { inherited = normalize(readTable(SCALE_STORAGE), defaults); } catch (_) {}
   try { displays = readTable(DISPLAY_STORAGE); } catch (_) {}
+  try { motionModes = readTable(MOTION_STORAGE); } catch (_) {}
+  // Placement is shared by skin ID. Playback is a per-account choice on the full source key.
+  const motionKey = (owner, row) => JSON.stringify([owner, row[0]]);
+  function tenYearMoving(row, owner = account()) {
+    return !!row[9] && motionModes[motionKey(owner, row)] !== false;
+  }
+  function moving(target) {
+    return target.row[10] ? mobile.profile(target).mode !== 'off' : tenYearMoving(target.row, target.owner);
+  }
+  function canSwitchMotion(row) {
+    return row[10] ? mobile.hasMotion(row) : !!row[9] && !!dynamic?.show;
+  }
+  function saveMotion(target, enabled) {
+    if (target.row[10]) return mobile.setMotion(target, enabled);
+    const next = readTable(MOTION_STORAGE);
+    const key = motionKey(target.owner, target.row);
+    if (enabled) delete next[key];
+    else next[key] = false;
+    storage.setItem(MOTION_STORAGE, JSON.stringify(next));
+    motionModes = next;
+  }
   function displayFor(target) {
     return normalize(target && displays[target.id], inherited);
   }
@@ -195,7 +217,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     }
     // Image results may survive a scene change; SK templates are released by their
     // owner and must be prepared again before committing a new dynamic selection.
-    try { return (await Promise.all([pending, row[9] ?
+    try { return (await Promise.all([pending, tenYearMoving(row) ?
       dynamic?.prepare(row[9]) || Promise.reject(Error('动态播放器不可用')) : null]))[0]; }
     catch (error) { if (checked.get(key) === pending) checked.delete(key); throw error; }
   }
@@ -436,7 +458,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       const seated = () => [Number(seat?.GeneralId),Number(seat?.General2Id)].includes(gid);
       if (row[10] && (!canApply() || !seated())) return;
       const loading = row[10] ? state.loading = new window.AbortController() : null;
-      log('检查' + (row[10] ? '手杀' : '') + (row[9] ? '动态与静态回退' : '静态图片') + '：' + row[2]);
+      log('检查' + (row[10] ? '手杀' : '') + (tenYearMoving(row) ? '动态与静态回退' : '静态图片') + '：' + row[2]);
       return validate(row,loading?.signal).then(() => {
         const now = context();
         if (!active || state.disposed || state.token !== token || now.scene !== c.scene || account(now) !== account(c)) return;
@@ -450,7 +472,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
         item.isUsing = false; item.dynamicState = 0;
         if (Object.getOwnPropertyDescriptor(item, 'IsUsing')?.writable) item.IsUsing = false;
         if (Object.getOwnPropertyDescriptor(item, 'DynamicState')?.writable) item.DynamicState = 0;
-        log('选择' + (row[9] ? '动态' : '静态') + '皮肤：gid=' + gid + ' ' + row[2] + '（' + (row[10] ? '手杀' : '十周年') + row[0] + '）');
+        log('选择' + (tenYearMoving(row) ? '动态' : '静态') + '皮肤：gid=' + gid + ' ' + row[2] + '（' + (row[10] ? '手杀' : '十周年') + row[0] + '）');
         const alternate = !row[9] && dynamicCatalog.find(candidate => candidate[9].staticId === row[0]);
         if (alternate) log('同页动态项：' + alternate[2] + '（需单独选择）');
         try {
@@ -578,20 +600,20 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   }
   function applyDynamicSettings(target) {
     if (target.row[10]) showDynamic(target.avatar,target.row);
-    else if (target.row[9]) dynamic?.setTransform?.(target.avatar, dynamicTransform(target));
+    else if (moving(target)) dynamic?.setTransform?.(target.avatar, dynamicTransform(target));
   }
   function showDynamic(avatar, row) {
     const target = targetFor(avatar);
     if (row?.[10] && target?.row===row && avatar.__xcTenYearFitted) {
       dynamic?.stop(avatar);
       const mode=mobile.profile(target).mode;
-      if(mode==='off') mobile.motion?.stop(avatar);
-      else mobile.motion?.show(avatar,row,()=>sameTarget(target,targetFor(avatar)),()=>dynamicTransform(target),mode==='enter');
+      if(mode==='off' || !mobile.hasMotion(row)) mobile.motion?.stop(avatar);
+      else mobile.motion.show(avatar,row,()=>sameTarget(target,targetFor(avatar)) && moving(target),()=>dynamicTransform(target),mode==='enter');
       return;
     }
     mobile?.motion?.stop(avatar);
-    if (!row?.[9] || target?.row !== row) { dynamic?.stop(avatar); return; }
-    dynamic?.show(avatar, row[9], () => sameTarget(target, targetFor(avatar)), () => dynamicTransform(target));
+    if (!row?.[9] || target?.row !== row || !moving(target)) { dynamic?.stop(avatar); return; }
+    dynamic?.show(avatar, row[9], () => sameTarget(target, targetFor(avatar)) && moving(target), () => dynamicTransform(target));
   }
   function fit(avatar) {
     const target = targetFor(avatar);
@@ -861,9 +883,18 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   }
   function renderSettings() {
     if (!settings) return;
-    const display = displayFor(settings.target);
+    const { target, dialog, switchable } = settings;
+    const display = displayFor(target);
+    const mode = switchable && moving(target) ? 'dynamic' : 'static';
+    for (const button of dialog.querySelectorAll('[data-mode]'))
+      button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
+    for (const group of dialog.querySelectorAll('[data-placement]'))
+      group.hidden = group.dataset.placement !== mode;
+    settings.renderMobile?.();
     for (const [key, inputs] of Object.entries(settings.inputs)) {
       inputs.range.value = inputs.number.value = String(display[key]);
+      const { min, max } = inputs.range;
+      inputs.range.style.setProperty('--fill', (display[key] - min) * 100 / (max - min) + '%');
     }
   }
   function setScales(values) {
@@ -884,7 +915,8 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       storage.setItem(DISPLAY_STORAGE, JSON.stringify(next));
       displays = next;
     } catch (error) {
-      log('显示设置保存失败：' + error.message); notify('本地皮肤显示设置保存失败，保留原设置'); renderSettings(); return false;
+      log('显示设置保存失败：' + error.message); notify('本地皮肤显示设置保存失败，保留原设置');
+      settings?.message('保存失败，保留原设置', true); renderSettings(); return false;
     }
     for (const avatar of renderAvatars()) {
       const current = targetFor(avatar);
@@ -892,7 +924,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       if (avatar.__xcTenYearFitted) fit(avatar);
       applyDynamicSettings(current);
     }
-    renderSettings(); return true;
+    settings?.message('已保存'); renderSettings(); return true;
   }
   // Keep the button inside the native hover ancestry, outside both transformed art layers.
   function createGear(Laya) {
@@ -991,48 +1023,112 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     settings = null;
     old?.dialog.remove();
   }
+  // Keep the gear self-contained: this dialog also opens before the main settings grid exists.
+  const panelCss = `
+    #xcTenYearScaleDialog{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483646;pointer-events:auto;
+      width:406px;max-width:calc(100vw - 24px);max-height:calc(100vh - 28px);display:flex;flex-direction:column;overflow:hidden;
+      background:#201d19;color:#f3e7ce;border:1px solid #947745;border-radius:10px;box-shadow:0 12px 42px #000a;font:14px/1.5 "Microsoft YaHei",sans-serif}
+    #xcTenYearScaleDialog:focus{outline:none}
+    #xcTenYearScaleDialog,#xcTenYearScaleDialog *{box-sizing:border-box}
+    #xcTenYearScaleDialog [hidden]{display:none!important}
+    #xcTenYearScaleDialog header,#xcTenYearScaleDialog footer,#xcTenYearScaleDialog .xc-skin-line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    #xcTenYearScaleDialog header,#xcTenYearScaleDialog footer{flex:none;background:#29241d;padding:12px 18px}
+    #xcTenYearScaleDialog header{border-bottom:1px solid #94774566;color:#f2de9c;font-size:16px;letter-spacing:1px}
+    #xcTenYearScaleDialog footer{border-top:1px solid #94774566}
+    #xcTenYearScaleDialog .xc-skin-body{overflow:auto;overscroll-behavior:contain;min-height:0;padding:14px 18px 16px;scrollbar-width:thin;scrollbar-color:#79603e #201d19}
+    #xcTenYearScaleDialog .xc-skin-body::-webkit-scrollbar{width:6px}
+    #xcTenYearScaleDialog .xc-skin-body::-webkit-scrollbar-thumb{background:#79603e;border-radius:3px}
+    #xcTenYearScaleDialog .xc-skin-source{flex:none;color:#f2de9c;font-size:12px;padding:2px 8px;background:#473922;border-radius:4px}
+    #xcTenYearScaleDialog .xc-skin-name{flex:1;overflow-wrap:anywhere;font-size:13px}
+    #xcTenYearScaleDialog .xc-skin-mode{margin-top:14px}
+    #xcTenYearScaleDialog .xc-skin-options{display:flex;border:1px solid #947745;border-radius:6px;overflow:hidden}
+    #xcTenYearScaleDialog button,#xcTenYearScaleDialog select,#xcTenYearScaleDialog input[type=number]{font:inherit;font-size:13px;color:inherit;background:#312a21;border:1px solid #947745;border-radius:5px;padding:5px 10px;cursor:pointer}
+    #xcTenYearScaleDialog button{white-space:nowrap}
+    #xcTenYearScaleDialog [data-close]{font:22px/26px Arial;width:28px;padding:0;background:transparent;border-color:transparent}
+    #xcTenYearScaleDialog [data-mode]{border:0;border-radius:0;padding:5px 20px}
+    #xcTenYearScaleDialog button:hover{background:#53412a}
+    #xcTenYearScaleDialog button:focus-visible,#xcTenYearScaleDialog input:focus-visible,#xcTenYearScaleDialog select:focus-visible{outline:2px solid #e6bc78;outline-offset:-2px}
+    #xcTenYearScaleDialog [aria-pressed=true]{background:#ebca88;color:#2b2116;font-weight:bold}
+    #xcTenYearScaleDialog section{border-top:1px solid #94774566;padding-top:13px;margin-top:14px;display:grid;gap:10px}
+    #xcTenYearScaleDialog section strong{font-size:13px;color:#f2de9c}
+    #xcTenYearScaleDialog .xc-skin-field{display:grid;grid-template-columns:56px minmax(42px,1fr) 62px 17px;align-items:center;gap:8px;font-size:13px}
+    #xcTenYearScaleDialog input[type=range]{appearance:none;-webkit-appearance:none;min-width:0;width:100%;height:5px;margin:0;border:0;border-radius:3px;background:linear-gradient(to right,#d9b26c var(--fill),#544a3d var(--fill));cursor:pointer}
+    #xcTenYearScaleDialog input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;background:#f5d797;border-radius:50%;box-shadow:0 0 0 2px #2f281e}
+    #xcTenYearScaleDialog input[type=number]{min-width:0;width:100%;padding:4px 3px;background:#191612;border-color:#706043;text-align:center;cursor:text;font-variant-numeric:tabular-nums}
+    #xcTenYearScaleDialog small,#xcTenYearScaleDialog .xc-skin-field span{color:#c5bdad;font-size:12px}
+    #xcTenYearScaleDialog [role=status][data-error]{color:#ffa594}
+    #xcTenYearScaleDialog label.xc-skin-line{font-size:13px}
+    #xcTenYearScaleDialog select{min-width:0;max-width:65%;flex:1;padding:5px 7px;text-overflow:ellipsis}
+    #xcTenYearScaleDialog .xc-skin-actions{display:flex;gap:8px}
+    #xcTenYearScaleDialog .xc-skin-actions button{flex:1}
+    @media(max-width:360px){#xcTenYearScaleDialog .xc-skin-body,#xcTenYearScaleDialog header,#xcTenYearScaleDialog footer{padding:10px 12px}
+      #xcTenYearScaleDialog .xc-skin-field{gap:5px;grid-template-columns:54px minmax(34px,1fr) 54px 16px}}
+  `;
   function openSettings(target) {
     const document = window.document;
     if (!document?.body || !sameTarget(target, targetFor())) return;
     if (settings?.dialog.isConnected && sameTarget(target, settings.target)) {
-      renderSettings(); settings.dialog.querySelector('input')?.focus({ preventScroll: true }); return;
+      renderSettings(); settings.dialog.focus({ preventScroll: true }); return;
     }
     closeSettings();
     const dialog = document.createElement('div');
-    dialog.id = 'xcTenYearScaleDialog';
+    dialog.id = 'xcTenYearScaleDialog'; dialog.tabIndex = -1;
     dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-labelledby', 'xcTenYearScaleTitle');
-    dialog.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:340px;max-width:calc(100vw - 40px);max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;padding:18px;background:#262626;color:#eee;border:1px solid #9b8154;border-radius:8px;box-shadow:0 8px 30px #0009;z-index:2147483646;font:14px sans-serif;pointer-events:auto;';
-    dialog.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><strong id="xcTenYearScaleTitle">本地皮肤设置</strong><button type="button" data-close aria-label="关闭皮肤设置">关闭</button></div>' +
-      '<p style="margin:0 0 14px;line-height:1.6">调整本地皮肤，实时生效并自动保存。<br>右移、下移为正，左移、上移为负。<br>牌框大小不变，超出部分裁切。</p>';
-    const identity = document.createElement('strong');
-    identity.textContent = target.row[2] + ' · ID ' + target.id;
-    dialog.insertBefore(identity, dialog.querySelector('p'));
-    const owner = settings = { target, dialog, inputs: {} };
+    dialog.innerHTML = `<style>${panelCss}</style>
+      <header><strong id="xcTenYearScaleTitle">本地皮肤设置</strong><button type="button" data-close aria-label="关闭皮肤设置">×</button></header>
+      <div class="xc-skin-body">
+        <div class="xc-skin-line"><span class="xc-skin-source"></span><span class="xc-skin-name"></span></div>
+        <div class="xc-skin-line xc-skin-mode">播放模式<div class="xc-skin-options" role="group" aria-label="播放模式">
+          <button type="button" data-mode="static">静态</button><button type="button" data-mode="dynamic">动态</button>
+        </div></div>
+      </div>
+      <footer><small role="status" aria-live="polite">更改自动保存</small><button type="button" data-reset>恢复缩放与位置</button></footer>`;
+    const body = dialog.querySelector('.xc-skin-body'), status = dialog.querySelector('[role=status]');
+    body.querySelector('.xc-skin-source').textContent = target.row[10] ? '手杀' : '十周年';
+    body.querySelector('.xc-skin-name').textContent = target.row[2].replace(/^动态·/, '') + ' · ID ' + target.id;
+    const switchable = canSwitchMotion(target.row);
+    if (!switchable) body.querySelector('.xc-skin-mode').remove();
+    function message(text, error = false) {
+      status.textContent = text;
+      status.toggleAttribute('data-error', error);
+    }
+    const owner = settings = { target, dialog, inputs: {}, switchable, message };
     const live = () => {
       if (settings !== owner) return false;
       if (dialog.isConnected && sameTarget(target, targetFor())) return true;
       closeSettings(); return false;
     };
-    if (target.row[10]) mobile.settings(dialog,target,live,changeForm,()=>{
-      mobile.motion?.stop(target.avatar); sync(); showDynamic(target.avatar,target.row);
-    });
+    for (const button of dialog.querySelectorAll('[data-mode]')) {
+      button.addEventListener('click', () => {
+        if (!live()) return;
+        const enabled = button.dataset.mode === 'dynamic';
+        if (enabled === moving(target)) return;
+        try { saveMotion(target, enabled); }
+        catch (error) {
+          log('播放模式保存失败 ' + error.message);
+          message('保存失败，保留原模式', true); return;
+        }
+        showDynamic(target.avatar, target.row);
+        renderSettings(); message('已保存');
+      });
+    }
     dialog.querySelector('[data-close]').addEventListener('click', () => { if (live()) closeSettings(); });
-    dialog.addEventListener('keydown', event => { if (event.key === 'Escape' && live()) closeSettings(); });
+    dialog.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && live()) { event.stopPropagation(); closeSettings(); }
+    });
     for (const [kind, title] of [['static', '静态皮肤'], ['dynamic', '动态皮肤']]) {
       const section = document.createElement('section');
-      const heading = document.createElement('strong'); heading.textContent = title;
-      section.appendChild(heading); section.style.cssText = 'border-top:1px solid #555;padding-top:12px;margin-top:14px;';
+      section.dataset.placement = kind;
+      section.innerHTML = '<strong>' + title + '</strong>';
       for (const [key, text, min, max, step, unit] of [[kind, '缩放', 50, 200, 5, '%'],
         [kind + 'X', '水平平移', -200, 200, 1, 'px'], [kind + 'Y', '垂直平移', -200, 200, 1, 'px']]) {
-        const row = document.createElement('div'); row.style.cssText = 'margin:14px 0;';
+        const row = document.createElement('div'); row.className = 'xc-skin-field';
         const label = document.createElement('label'); label.textContent = text;
         label.htmlFor = 'xcTenYearScale-' + key;
-        const line = document.createElement('div'); line.style.cssText = 'display:flex;align-items:center;gap:8px;margin-top:8px;';
         const range = document.createElement('input'), number = document.createElement('input');
         range.type = 'range'; number.type = 'number';
         range.id = label.htmlFor; number.id = range.id + '-number';
         for (const input of [range, number]) { input.min = String(min); input.max = String(max); input.step = String(step); input.setAttribute('aria-label', title + text); }
-        range.style.cssText = 'flex:1;min-width:0;'; number.style.cssText = 'width:58px;box-sizing:border-box;';
         const suffix = document.createElement('span'); suffix.textContent = unit;
         owner.inputs[key] = { range, number };
         range.addEventListener('input', () => { if (live()) setDisplaySettings({ [key]: Number(range.value) }, target); });
@@ -1041,15 +1137,23 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
           if (number.value.trim() && Number.isFinite(number.valueAsNumber)) setDisplaySettings({ [key]: number.valueAsNumber }, target);
           else renderSettings();
         });
-        line.append(range, number, suffix); row.append(label, line); section.appendChild(row);
+        row.append(label, range, number, suffix); section.appendChild(row);
       }
-      dialog.appendChild(section);
+      const hint = document.createElement('small');
+      hint.textContent = '正值向右、向下移动，超出牌框的部分会被裁切。';
+      section.appendChild(hint); body.appendChild(section);
     }
-    const reset = document.createElement('button'); reset.type = 'button'; reset.textContent = '恢复本皮肤默认设置';
-    reset.setAttribute('data-reset', '');
-    reset.addEventListener('click', () => { if (live()) commitDisplay(target, null); });
-    dialog.appendChild(reset); document.body.appendChild(dialog);
-    renderSettings(); dialog.querySelector('input')?.focus({ preventScroll: true });
+    if (target.row[10]) owner.renderMobile = mobile.settings(body, target, live, changeForm, patch => {
+      if (patch.mode) {
+        mobile.motion.stop(target.avatar);
+        showDynamic(target.avatar, target.row);
+      } else if ('skill' in patch) sync();
+    }, message);
+    dialog.querySelector('[data-reset]').addEventListener('click', () => {
+      if (live() && commitDisplay(target, null)) message('已恢复默认位置和缩放');
+    });
+    document.body.appendChild(dialog);
+    renderSettings(); dialog.focus({ preventScroll: true });
   }
   const importMedia=mobile?.offline ? done=>{
     const token=lifecycle;
