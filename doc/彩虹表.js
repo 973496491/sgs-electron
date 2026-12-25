@@ -32936,13 +32936,14 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   },
   mobileSkinInvestigation: {
     title: "手杀皮肤 / 移动版云目录与本地选肤 M01～M11（已接入，待实战）",
-    verifiedAt: "2026-12-17",
+    verifiedAt: "2026-12-25",
     sourceFile: "electron-next/src/features/mobile-skins.js",
     reference: "doc/手杀皮肤获取与迁移分析.md",
     migrationPlan: "doc/手杀皮肤迁移任务列表.md",
-    searchKeywords: ["手杀皮肤", "移动版皮肤", "createMobileCatalogue", "cloud-505", "mobileSkinPartialLength", "Content-Range", "readMobileSpine36", "3207001", "__xcMobileEntry", "xcMobileMedia.v1", "xcMobileSkinActions.v1", "mobile-motion", "mobile-actions.cjs"],
+    searchKeywords: ["手杀皮肤", "移动版皮肤", "createMobileCatalogue", "cloud-505", "mobileSkinPartialLength", "Content-Range", "readMobileSpine36", "3207001", "__xcMobileEntry", "xcMobileMedia.v1", "xcMobileSkinActions.v1", "mobile-motion", "mobile-actions.cjs", "手杀选肤缩略图", "prepareMobilePreview", "fitMobileThumbnail", "defalutTex", "cancelPreviews"],
     decodedIndexes: {},
     chain: [
+      "2026-12-25 手杀缩略图等比居中。ten-year-native.fixItems 仅对 __xcMobileEntry 调用 prepareMobilePreview → fitMobileThumbnail。原生 KU/zF 缓存命中直接读 skinImg.texture，忽略 defalutTex 和 1×1 占位，真实纹理 COMPLETE 后在 (4,5) 的 146×172 槽内完整显示。state.previews 按卡片清理请求和监听。局内座位仍走 fit(avatar)，无新增解码索引。",
       "工具箱 openMobile → yjcm-picker → local.mobile → createMobileCatalogue → 云清单与配置 → applyYjcm 或 rememberYjcm。新引用保留 cloud-、char- 与 #形态。旧画廊只用于旧引用。",
       "云版本 462011，隔离 Electron 10.4.5 的 fetch 分段响应缺 Content-Range，fallback 2122 项。单独改用 XHR 读取分段并保留原校验后 official 2234 项。普通 Chrome 跨域路径另验，见架构表手杀皮肤节。",
       "项目 getMobileSkinCatalog → createMobileSkins → nativeSkinTabs.extension / tenYearNative。__xcMobileEntry 只在显示层使用，验证后按账号和 OL 将 ID 写 xcTenYearMergedSkins.v1，原生提交沿用默认 0。浏览器导入走 xcMobileMedia.v1。",

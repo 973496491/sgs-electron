@@ -24,7 +24,109 @@ const factory=(override={})=>create({catalog,assets:{...assets,...override},wind
 const mobile=factory();
 const find=(v,id='cloud-505')=>v.itemList.find(i=>i.skinData?.__xcMobileEntry===id);
 const pick=e=>find(e.open(5).view).click();
+// Native KU/zF resets to defalutTex on assignment. A cache hit completes inside
+// InitBaseData, before the picker has a chance to listen for COMPLETE.
+function picker(source,cache=new Map()) {
+  const env=setup({mobile:source,buckets:{5:[501]},createSkinImage(node) {
+    const events=new Map();
+    return {
+      ...node,x:4,y:5,defalutTex:{width:2,height:2},events,
+      posInteger(x,y){this.x=x|0;this.y=y|0;},
+      once(type,owner,fn){assert(!events.has(type),'duplicate thumbnail listener');events.set(type,{owner,fn});},
+      off(type,owner,fn){if(events.get(type)?.owner===owner && events.get(type).fn===fn)events.delete(type);},
+      set skin(url){
+        this.url=url;this.texture=this.defalutTex;
+        if(cache.has(url))this.complete(...cache.get(url));
+      },
+      get skin(){return this.url;},
+      complete(width,height){
+        const type=width?'complete':'error',listener=events.get(type);
+        if(width)this.texture={url:this.skin,width,height};
+        events.delete(type);listener?.fn.call(listener.owner,this);
+      }
+    };
+  }});
+  Object.assign(env.h.window.Laya.Event,{COMPLETE:'complete',ERROR:'error'});
+  return env;
+}
+async function testThumbnails() {
+  const url=mobile.urls(mobile.byId.get('cloud-505')).seat;
+  const bounds=img=>[img.x,img.y,img.width,img.height];
+  function portrait(img) {
+    assert.equal(img.height,172);
+    assert(Math.abs(img.width-93.81818)<.001,'138×253 portrait keeps its aspect ratio');
+    assert.deepEqual([img.x,img.y],[30,5]);
+    assert.equal(img.events.size,0);
+  }
+  for(const name of ['ChangeSkinWindow','SelectSkinWindow','ModifyShowSkinWindow']) {
+    const env=picker(mobile,new Map([[url,[138,253]]]));
+    const {view,win}=env.open(5,name),card=find(view);
+    portrait(card.skinImg);
+    assert(card.bg.mouseEnabled && card.width===154 && card.height===182);
+    assert.deepEqual(bounds(view.itemList.find(i=>i.skinData?.__xcTenYearEntry).skinImg),[4,5,146,172]);
+    assert.deepEqual(bounds(view.itemList.find(i=>i.SkinID===501).skinImg),[4,5,154,182]);
+    const other=find(view,'cloud-506').skinImg;
+    env.extension.fixItems(view);
+    assert.equal(other.events.size,2);
+    other.complete(300,400);
+    assert.deepEqual(bounds(other),[13,5,129,172]);
+    const failed=find(view,'cloud-504').skinImg;
+    failed.complete();
+    assert.equal(failed.events.size,0);
+    const closing=find(view,'cloud-503').skinImg;
+    win.Close();
+    assert.equal(closing.events.size,0);
+    portrait(find(env.open(5,name).view).skinImg);
+    env.state.stop();
+  }
+  const env=picker(mobile);
+  const {view}=env.open(5);
+  const stale=find(view).skinImg,late=stale.events.get('complete'),before=bounds(stale);
+  view.RefreshShareSkin();
+  assert.equal(stale.events.size,0);
+  stale.texture={url,width:138,height:253};late.fn.call(late.owner,stale);
+  assert.deepEqual(bounds(stale),before);
+  const leaving=find(view).skinImg;
+  env.h.tabs.selectTab('peer:302');
+  assert.equal(leaving.events.size,0);
+  env.h.tabs.selectTab('self');
+  const returning=find(view).skinImg;
+  returning.complete(138,253);portrait(returning);
+  const stopped=find(view,'cloud-506').skinImg;
+  env.state.stop();
+  assert.equal(stopped.events.size,0);
+  const wide=picker(mobile),landscape=find(wide.open(387).view,'cloud-7300101').skinImg;
+  landscape.complete(1460,800);
+  assert.deepEqual(bounds(landscape),[4,51,146,80]);
+  wide.state.stop();
+
+  const seat=mobile.byId.get('cloud-505')[10].seat;
+  let loaded=false;
+  const downloads=[];
+  const online=picker(factory({online:true,ready:id=>id!==seat || loaded,
+    url:id=>id===seat?(loaded?'blob:test#seat.png':''):assets.url(id),
+    image:(_,signal)=>new Promise(resolve=>downloads.push({signal,resolve}))}));
+  const browserView=online.open(5).view,removed=find(browserView);
+  browserView.updateContent();
+  assert.equal(downloads.length,2);
+  assert(downloads[0].signal.aborted);
+  const item=find(browserView);
+  assert.match(item.skinImg.skin,/^data:image\/gif/);
+  item.skinImg.complete(1,1);
+  loaded=true;
+  downloads[0].resolve({width:138,height:253});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(removed.skinImg.skin,/^data:image\/gif/);
+  assert.match(item.skinImg.skin,/^data:image\/gif/);
+  downloads[1].resolve({width:138,height:253});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(item.skinImg.skin,'blob:test#seat.png');
+  assert.equal(item.skinData.SkinSeatUrl,item.skinImg.skin);
+  item.skinImg.complete(138,253);portrait(item.skinImg);
+  online.state.stop();
+}
 async function exercise() {
+  await testThumbnails();
   const env=setup({mobile});
   const owners=new Map(staticCatalog.generals.map(([id,family])=>[family,id]));
   const visible=new Set();

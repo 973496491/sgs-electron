@@ -30,6 +30,7 @@ function setup(options = {}) {
       this.width = 154; this.height = 182; this.handlers = {}; this.flagList = ['a','b','c','d','e'];
       for (const k of ['bg','skinImg','skinName','flagTet','exTypeTet','blackbg','useTex','composeBg','composeIcon',
         'composeTxt1','composeTxt2','composeTxt','timeBg','timeLimiteTxt']) this[k] = node();
+      if (options.createSkinImage) this.skinImg = options.createSkinImage(this.skinImg);
       this.dynamicState = 0;
     }
     get SkinID() { return this.skinId; } get IsUsing() { return this.isUsing; }

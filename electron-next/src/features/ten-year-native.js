@@ -263,23 +263,71 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       if (own) Object.defineProperty(object, name, own); else delete object[name];
     };
   }
-  function prepareMobilePreview(view,item,row) {
-    const state=views.get(view), data=item.skinData;
-    if(!state || state.disposed || !row || !mobile.needsSeat(row))return;
-    if(!state.previews)state.previews=new Map();
-    if(state.previews.has(data))return;
-    const request=new window.AbortController();
-    state.previews.set(data,request);
-    mobile.prepareSeat(row,request.signal).then(()=>{
-      if(!active || request.signal.aborted || state.disposed || view.destroyed || item.destroyed ||
-        state.scene!==context().scene || state.account!==account() || item.skinData!==data ||
-        !view.itemList?.includes(item) || mobile.byId.get(row[0])!==row)return;
-      const url=mobile.urls(row).seat;
-      data.SkinSeatUrl=data.SkinUrlInWindow=data.SkinUrlInTip=item.skinUrl=url;
-      if(item.skinImg)item.skinImg.skin=url;
-    }).catch(e=>{
-      if(!request.signal.aborted)log('手杀预览不可用 '+row[0]+' '+e.message);
-    }).finally(()=>state.previews?.delete(data));
+  function fitMobileThumbnail(image) {
+    const texture = image.texture;
+    // KU/zF assigns defalutTex (native spelling) while the requested image loads.
+    if (!texture || texture === image.defalutTex || !(texture.width > 0 && texture.height > 0)) return false;
+    // The 154x182 native card contains a 146x172 image slot at (4, 5).
+    const scale = Math.min(146 / texture.width, 172 / texture.height);
+    const w = texture.width * scale, h = texture.height * scale;
+    image.size(w, h);
+    image.posInteger(Math.round(4 + (146 - w) / 2), Math.round(5 + (172 - h) / 2));
+    return true;
+  }
+  function prepareMobilePreview(view, item, row) {
+    const state = views.get(view), data = item.skinData, image = item.skinImg;
+    if (!state || state.disposed || !row || !image) return;
+    const previous = state.previews.get(item);
+    if (previous?.data === data && previous.image === image) return;
+    previous?.cancel();
+    const events = (window.Laya || window.laya)?.Event;
+    const job = { data, image, cancel() { job.request?.abort(); release(); } };
+    state.previews.set(item, job);
+    function current() {
+      return active && state.previews.get(item) === job && !state.disposed && !view.destroyed && !item.destroyed &&
+        state.scene === context().scene && state.account === account() && item.skinData === data &&
+        item.skinImg === image && view.itemList?.includes(item) && mobile.byId.get(row[0]) === row;
+    }
+    function release() {
+      if (state.previews.get(item) !== job) return;
+      state.previews.delete(item);
+      if (job.listening) {
+        image.off(events.COMPLETE, job, complete);
+        image.off(events.ERROR, job, release);
+      }
+    }
+    function complete() {
+      if (current() && image.skin === data.SkinSeatUrl) fitMobileThumbnail(image);
+      release();
+    }
+    function display(url) {
+      if (!current() || !url) return release();
+      // InitBaseData may have received a cached texture synchronously.
+      if (image.skin === url && fitMobileThumbnail(image)) return release();
+      if (events?.COMPLETE && events.ERROR && image.once && image.off) {
+        job.listening = true;
+        image.once(events.COMPLETE, job, complete);
+        image.once(events.ERROR, job, release);
+      }
+      if (image.skin !== url) {
+        data.SkinSeatUrl = data.SkinUrlInWindow = data.SkinUrlInTip = item.skinUrl = url;
+        image.skin = url;
+      }
+      if (!job.listening) release();
+    }
+    if (!mobile.needsSeat(row)) return display(mobile.online ? mobile.urls(row).seat : data.SkinSeatUrl);
+    // Do not fit the temporary 1x1 browser placeholder. Subscribe before assigning the real URL.
+    job.request = new window.AbortController();
+    mobile.prepareSeat(row, job.request.signal).then(() => {
+      if (current()) display(mobile.urls(row).seat);
+      else release();
+    }).catch(error => {
+      if (current()) log('手杀预览不可用 ' + row[0] + ' ' + error.message);
+      release();
+    });
+  }
+  function cancelPreviews(state) {
+    for (const job of state.previews.values()) job.cancel();
   }
   function fixItems(view) {
     if (!active) return;
@@ -296,10 +344,8 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       if (publicUsing?.writable) item.IsUsing = using;
       if (item.useTex) item.useTex.visible = using;
       if (!entry) continue;
-      if (mobile?.online && item.skinData.__xcMobileEntry) prepareMobilePreview(view,item,mobile.byId.get(entry));
-      // Native KU/z_ adopts the PNG's physical size unless explicitly sized. Ten-year
-      // seat images are commonly 229x270; fit the native 146x172 card slot before load completes.
-      item.skinImg?.size?.(146, 172);
+      if (item.skinData.__xcMobileEntry) prepareMobilePreview(view, item, mobile.byId.get(entry));
+      else item.skinImg?.size?.(146, 172); // Ten-year seat art already matches the native slot.
       item.dynamicState = 0;
       const publicDynamic = Object.getOwnPropertyDescriptor(item, 'DynamicState');
       if (publicDynamic?.writable) item.DynamicState = 0;
@@ -321,8 +367,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   function cancelView(view) {
     const state=views.get(view);
     if (!state) return;
-    for (const request of state.previews?.values() || []) request.abort();
-    state.previews?.clear();
+    cancelPreviews(state);
     state.token++; state.loading?.abort(); state.loading=null;
   }
   function bindView(view) {
@@ -333,10 +378,11 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       state.scene=context().scene; state.account=account();
       return;
     }
-    const state = { token: 0, disposed: false, scene: context().scene, account: account(), undo: [] };
+    const state = { token: 0, disposed: false, scene: context().scene, account: account(), previews: new Map(), undo: [] };
     views.set(view, state); boundViews.add(view);
     for (const name of ['updateContent', 'RefreshShareSkin']) {
       const undo = wrap(view, name, function (original, args) {
+        if (name === 'updateContent') cancelPreviews(state); // Native clearItems replaces the entire list.
         const result = original.apply(this, args); fixItems(this); return result;
       });
       if (undo) state.undo.push(undo);
