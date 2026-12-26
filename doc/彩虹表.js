@@ -34994,6 +34994,8 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     searchKeywords: ["切换他人皮肤", "其他座位", "恢复原皮肤", "otherPlayers", "attachOtherSeatSkin", "otherTopManager", "seatAvatarFu", "ChangeSkinWindow", "selectOtherNative", "drawSkin", "syncSelectedSkin", "createOtherSeatSkin", "other-seat-skin.js", "bindPicker", "bindOther", "claim", "chooseExternal", "xcOtherSeatPortrait", "bindSeatPreview", "seatSource", "seatMotion", "OS10"],
     decodedIndexes: {},
     chain: [
+      "OS12 其他玩家自定义台词 2026-12-27 已接入，实战待验。bindOther → voice.open(request) → others.editor，本局内存。seatSource 保留 __xcVoicePage → showPortrait → updateVoices → refreshOthers → attachOther → join。按 mixer 共享播放，generalSkillSoundDelayDic 按座位和武将参数分组。其他玩家不写本人绑定，reset 清理。见 doc/其他玩家自定义台词任务列表.md，无新增混淆索引。",
+      "OS12 复核修复：GetGeneralBySkillIdOnlyId / GetSkillFromWhichGeneral 先查主将，双将同技由 identify 核对唯一 GeneralID。subscribe 分开 other 与本人 voices/skills，resolve 再验身份与化身。syncOtherSeat 保留未变 item，otherFile / releaseUnusedFiles 按文件共享与取消。bindOther 防异步卡片复用。见 other-seat-voice.cjs。",
       "工具箱明文。otherTargets 检查 IsFaceUp(0/1)，按座位与主副将槽位区分，复核场景、武将和头像。attachOtherSeatSkin → openOther → enterOther 通过一次性请求绑定目标窗口。",
       "他人窗口拦截 itemClick / composeSkinClick / closeSelectSure。selectOtherNative → chooseNative → drawSkin 用临时 generalCard 调用 avatar.SetSkin。OL 重绘可补回，真实皮肤 ID 改变、停用或换局撤销覆盖。",
       "小抄 2.0.5 已接入：other-seat-skin.js 的 configure 受总开关、本地皮肤、otherPlayers 与运行状态控制；openOther → GameEventDispatcher → nativeSkinTabs.enterWindow 由 claim 认领一次性请求，bindOther 在建卡前隔离本人登记与提交，choose / chooseExternal 应用 OL 或跨端条目，restore / reset 恢复。主脚本与 release-files.json 同步登记，持安装锁部署主脚本、other-seat-skin、native-skin-tabs、ten-year-native 与 version.json；验证与回退见任务列表 OS10。仍无新增混淆索引。"

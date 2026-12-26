@@ -134,19 +134,27 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     return sound;
   }
 
-  function editor(gid, skin, label, result) {
+  function editor(gid, skin, label, result, slot) {
     const user = account(getContext()), key = keyOf(user,gid,skin);
     if (!user || !(Number(gid)>0)) return null;
-    const options = [...targets(gid), ...kindTargets(result, saved?.[key]?.manual)];
-    for (const [id,binding] of Object.entries(saved?.[key]?.manual || {})) {
+    const profile = () => slot ? slot.profiles.get(skin) : saved?.[key];
+    const options = [...targets(gid), ...kindTargets(result, profile()?.manual)
+      .filter(o => !slot || o.id !== 'victory')];
+    for (const [id,binding] of Object.entries(profile()?.manual || {})) {
       if (!options.some(o=>o.id===id)) options.push({id,name:binding.name,text:binding.name+'（目标失效）',kind:'missing'});
     }
     const ref = (line,file) => ({ label, clip:clipId(line,file), version:result.version });
     function current() {
-      return saved ? saved[key] || defaults : {...defaults,enabled:false};
+      return slot || saved ? profile() || defaults : {...defaults,enabled:false};
     }
     function save(profile) {
       if (!active || account(getContext()) !== user) throw Error('当前账号已变化');
+      if (slot) {
+        if (!validSlot(slot)) throw Error('座位已变化');
+        slot.profiles.set(skin,profile);
+        syncOtherSeat(slot.target.seat);
+        return;
+      }
       if (!saved) throw Error('配音配置损坏');
       const latest = readProfiles();
       if (JSON.stringify(latest[key]) !== JSON.stringify(saved?.[key])) throw Error('配音设置已变更，请重新加载');
@@ -221,7 +229,7 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
       return count;
     }
     return { options, name:labelFor(gid), current, match, allowed, bound, toggle, bindMatching,
-      clearManual, setAuto, configured:()=>!!saved?.[key], writable:()=>!!saved,
+      clearManual, setAuto, configured:()=>!!profile(), writable:()=>slot ? validSlot(slot) : !!saved,
       plans() {
         const entries = plans(options,current(),result);
         for (const {id,name,kind} of options) {
@@ -232,8 +240,8 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
         }
         return entries;
       },
-      worn: () => sourceFor(gid)?.key === skin,
-      wornPage: () => sourceFor(gid)?.label,
+      worn: () => (slot ? bridge.voiceSource(slot.target) : sourceFor(gid))?.key === skin,
+      wornPage: () => (slot ? bridge.voiceSource(slot.target) : sourceFor(gid))?.label,
       setEnabled: enabled => save({...current(),enabled}),
       clear: () => save({manual:{},auto:defaultAuto(),enabled:false}) };
   }
@@ -265,6 +273,8 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
       choice.revision===item.revision && choice.config===item.config;
   }
   function stillCurrent(s,item) {
+    if (s.other) return otherSessions.get(s.seat) === s &&
+      (!item || (s.items.includes(item) && validSlot(item.slot) && sameChoice(item,otherChoice(item.slot))));
     if (session !== s) return false;
     const ctx = live();
     if (!ctx || ctx.scene !== s.scene || ctx.seat !== s.seat || ctx.user !== s.user) return false;
@@ -282,11 +292,15 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
       .find(i => i && i.ready.get(action.target)?.sounds.length)
       : candidates.find(i => i.owner === action.owner && i.gid === action.gid);
     if (!item || (!card && Number(item.owner.CardId) !== action.gid) || !seatOwners.includes(item.owner)) return;
+    return nextSound(item,action);
+  }
+  function nextSound(item,action) {
     const slot = item.ready.get(action.target);
     if (!slot?.sounds.length) return;
     const sound = slot.manual ? slot.sounds[slot.next++ % slot.sounds.length]
       : pick(slot.sounds, action.target === 'dead' ? slot : item);
-    log('局内取音 ' + item.gid + ' ' + action.target + ' ' + item.key + ' ' + slot.source);
+    const t=item.slot?.target;
+    log((t ? '他人局内取音 '+t.key+' ' : '局内取音 ') + item.gid + ' ' + action.target + ' ' + item.key + ' ' + slot.source);
     return sound;
   }
 
@@ -363,8 +377,9 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
       item.ready.set(id,slot);
       const loaded = [];
       files.forEach((file,index) => {
-        if (!s.files.has(file)) s.files.set(file,load(s,file));
-        jobs.push(s.files.get(file).then(sound => {
+        if (!s.other && !s.files.has(file)) s.files.set(file,load(s,file));
+        const loading=s.other ? otherFile(s,item,file) : s.files.get(file);
+        jobs.push(loading.then(sound => {
           if (!sound || !stillCurrent(s,item)) return;
           loaded[index] = sound;
           slot.sounds = loaded.filter(Boolean);
@@ -374,17 +389,19 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     await Promise.all(jobs);
     if (stillCurrent(s,item)) log('配音就绪 ' + item.gid + ' ' + [...item.ready.values()].filter(x=>x.sounds.length).length + ' 项');
   }
-  async function load(s,file) {
-    const controller = new window.AbortController();
+  async function load(s,file,controller = new window.AbortController()) {
     s.pending.add(controller);
     const timeout = window.setTimeout(()=>controller.abort(),12000);
     try { return await client.load(file,controller.signal); }
-    catch (error) { if (session === s) log('配音加载失败，保留原声 ' + file + ' ' + error.message); }
+    catch (error) { if (stillCurrent(s)) log('配音加载失败，保留原声 ' + file + ' ' + error.message); }
     finally { window.clearTimeout(timeout); s.pending.delete(controller); }
   }
   function reset() {
     const old = session;
     session = null;
+    disposeSession(old);
+  }
+  function disposeSession(old) {
     if (!old) return;
     old.release?.();
     for (const controller of old.pending) controller.abort();
@@ -556,10 +573,126 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
   }
   function detach() {
     active = false;
+    refreshOthers([]);
     unwatch?.();
     unwatch = null;
     releaseVictory();
     sync();
   }
-  return { attach, detach, sync, editor, victory: resolveVictory };
+  // Independent, match-local profiles. A seat shares one subscription across both slots.
+  const slots=new Map(), otherSessions=new Map(), queue=[];
+  let bridge, loading=0;
+  // Both generals can use the same file. Retiring one must not abort the
+  // other's pending decode or discard its rotation and delayed actions.
+  function otherFile(s,item,file) {
+    let job=s.files.get(file);
+    if (!job) {
+      job={s,file,users:new Set(),controller:new window.AbortController()};
+      job.promise=new Promise(done=>{job.done=done;});
+      s.files.set(file,job);
+      queue.push(job);
+    }
+    job.users.add(item);
+    pump();
+    return job.promise;
+  }
+  function releaseUnusedFiles(s) {
+    for (const [file,job] of s.files) {
+      for (const item of job.users) if (!s.items.includes(item)) job.users.delete(item);
+      if (job.users.size) continue;
+      s.files.delete(file);
+      if (s.pending.has(job.controller)) job.controller.abort();
+      const index=queue.indexOf(job);
+      if (index!==-1) {
+        queue.splice(index,1);
+        job.done();
+      }
+    }
+  }
+  function pump() {
+    while (loading<4 && queue.length) {
+      const {s,file,done,controller}=queue.shift();
+      if (!stillCurrent(s)) { done(); continue; }
+      loading++;
+      load(s,file,controller).then(done,()=>done()).finally(()=>{ loading--; pump(); });
+    }
+  }
+  function validSlot(slot) {
+    const t=slot.target, ctx=live();
+    return !!ctx && ctx.scene===t.scene && ctx.seat===t.self &&
+      slots.get(t.key)===slot && !!bridge.current(t);
+  }
+  function otherChoice(slot) {
+    const source=bridge.voiceSource(slot.target);
+    if (!source) return;
+    const config=slot.profiles.get(source.key) || defaults;
+    if (config.enabled) return {...source,config};
+  }
+  function otherItem(s,action) {
+    return s.items.find(i=>i.owner===action.owner && i.gid===action.gid &&
+      Number(i.owner.CardId)===i.gid && stillCurrent(s,i));
+  }
+  function syncOtherSeat(seat) {
+    let s=otherSessions.get(seat);
+    const items=[], added=[];
+    for (const slot of slots.values()) {
+      const t=slot.target;
+      if (t.seat!==seat) continue;
+      const choice=safe(()=>otherChoice(slot));
+      if (!choice) continue;
+      const skills=getSkills(t.id);
+      const previous=s?.items.find(i=>i.slot===slot && i.skills===skills && sameChoice(i,choice));
+      if (previous) items.push(previous);
+      else {
+        const item={slot,owner:t.general,gid:t.id,...choice,skills,ready:new Map()};
+        items.push(item);
+        added.push(item);
+      }
+    }
+    if (s) {
+      if (!added.length && items.length===s.items.length) return;
+      s.items=items;
+      releaseUnusedFiles(s);
+      if (!items.length) {
+        otherSessions.delete(seat);
+        disposeSession(s);
+        return;
+      }
+    } else {
+      if (!items.length) return;
+      s={other:true,seat,items,files:new Map(),pending:new Set()};
+      s.release=client.attachOther(seat,(action,item)=>nextSound(item,action),action=>otherItem(s,action));
+      if (!s.release) return;
+      otherSessions.set(seat,s);
+    }
+    for (const item of added) prepare(s,item).catch(e=>{
+      if (stillCurrent(s,item)) log('他人配音读取失败 '+e.message);
+    });
+  }
+  function refreshOthers(targets) {
+    const ctx=active && targets.length && safe(live);
+    const current=new Map();
+    if (ctx) for (const t of targets) {
+      if (t.scene!==ctx.scene || t.self!==ctx.seat) continue;
+      const old=slots.get(t.key);
+      current.set(t.key,old && bridge.matches(old.target,t) ? old : {target:t,profiles:new Map()});
+    }
+    slots.clear();
+    for (const [key,slot] of current) slots.set(key,slot);
+    const seats=new Set(otherSessions.keys());
+    for (const slot of slots.values()) seats.add(slot.target.seat);
+    for (const seat of seats) syncOtherSeat(seat);
+    pump();
+  }
+  const others={
+    connect(api) { bridge=api; },
+    refresh:refreshOthers,
+    worn(target) { return bridge?.voiceSource(target); },
+    editor(target,skin,label,result) {
+      const slot=slots.get(target.key);
+      if (!slot || !bridge.matches(slot.target,target) || !validSlot(slot)) return null;
+      return editor(target.id,skin,label,result,slot);
+    }
+  };
+  return { attach, detach, sync, editor, others, victory: resolveVictory };
 };

@@ -55,9 +55,17 @@
 
 同一快照中 UP.loadSkin 直接把 this.loadSkinComplete 函数引用传给 rMt.GetResByUrl。命中缓存时同步回调，未命中则由 loadItem 保存 compFunc、thisObject 和 args。同一 URL 可以有多条请求，单独匹配 URL 无法区分切账号或头像重用前后的回调。OL Laya 的 TouchManager.sendEvents 在同一次松手及后续合成点击中复用事件对象。
 
+<a id="ol-seat-voice"></a>
+
 ## OL 座位技能和阵亡配音（2026-12-15，仅调查）
 
 本地快照 `tmp/ten-year-mingzhaoyun-20261212/ol/main.js` 可搜连续的 `PlaySkillSound(t,i,s)`、`PlaySkillHurtSound(t,i)`、`PlayDeadSound(t)`。普通技能先取 `GetSoundUrl`，再可能被 `GetSeatGeneralVoiceUrl` 覆盖或进入延时队列，部分 getter 检查 `SoundSets.GeneralClose`。伤害调用 `GetHurtSoundUrl(this,i)`，事件在座位方法第二参。阵亡先读 `DeadSoundUrl`，本人主副将有重选分支。与外部工具箱的对照及未验项见[十周年台词获取与迁移分析](十周年台词获取与迁移分析.md)。本次没有改动 OL 解包流程或进行游戏内播放验证。
+
+**2026-12-26 · OS12 延迟技能音效复核**　上列快照和 `tmp/sgx-audit-20261223/main.js` 均可搜 `playGeneralSkillSoundDelay(t,i,s)`。武将技能且未开启 `SkinSoundOverlap` 时，座位传入索引、武将参数和 URL。无事件时参数初值为 0，事件的 GeneralID 为 0 时尝试从 `GetGeneralBySkillId` 补取。共享字典 `generalSkillSoundDelayDic` 按 `索引-武将参数` 分组，组首为时间戳。另一个字典 `generalSkillSoundDeLayPlayTimeDic` 记录同键播放时间，距上次记录不足 8000 ms 时可跳过入队，完成回调 `delayPlayOver` 清除记录。
+
+`frameLoop(5) → onTimerLoop` 每 5 帧检查一次。组内有候选且经过时间大于 200 ms 才 `shift()` 移除时间戳、随机选一条 URL，带组键回调调用 `PlaySkillSound` 后删组。不同座位索引自然分组，同组重复 URL 仍可能对应不同技能。两个快照只证明原生分支，其他座位实际触发与归属仍须[分场景验证](其他玩家自定义台词任务列表.md)。
+
+**2026-12-27 · OS12 主副将同技**　`tmp/sgx-audit-20261223/main.js` 的 `GetGeneralBySkillIdOnlyId` 按 `HasSkillOnlyId` 先主后副查找，`GetSkillFromWhichGeneral` 同样先看主将的 `HasSkill`。双将都持有同一技能时，单看这两项返回值不能确定实际发动者。技能事件在第三参，伤害事件在第二参，另核对事件 GeneralID 和伤害 SpellID。实际对局能否收到明确的武将 ID 待验。
 
 同一快照 `static get GeneralSkillVol()` 桌面分支从 `SoundSets` 读取 `MainClose/GeneralClose`，主音量为正且两个开关均未关闭时取 `min(MainVol, GeneralVol) / 100`，否则归零。Laya 移动分支返回 `OtherVol`。小抄快捷语音使用的其他音效音量不能直接代表桌面武将音量。
 

@@ -46,8 +46,8 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
     };
   }
 
-  function identify(seat, kind, args) {
-    if (seat.IsSelf !== true || seat.HuaShenCard) return;
+  function identify(seat, kind, args, other) {
+    if ((other ? seat.IsSelf : seat.IsSelf !== true) || seat.HuaShenCard) return;
     const [skill, second, third] = args;
     const main = seat.General || seat.general, deputy = seat.General2 || seat.general2;
     if (kind === 'dead') {
@@ -60,6 +60,7 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
       const name = String(raw || '').normalize('NFKC').trim();
       if (!name) return;
       const specified = Number(third?.GeneralID || 0);
+      if (other && main && deputy && (!specified || Number(main.CardId)===Number(deputy.CardId))) return;
       const owner = specified > 0 ? [main, deputy].find(g => Number(g?.CardId) === specified) : (main || deputy);
       const gid = Number(owner?.CardId);
       if (!owner || !(gid > 0)) return;
@@ -68,42 +69,87 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
     const event = kind === 'hurt' ? second : third;
     if (!skill?.IsGeneral || (skill.Seat && skill.Seat !== seat) || (kind === 'skill' && second === 'card')) return;
     const id = Number(skill.ID);
-    const owner = seat.GetGeneralBySkillIdOnlyId?.(id) || seat.GetSkillFromWhichGeneral?.(id);
+    let owner = seat.GetGeneralBySkillIdOnlyId?.(id) || seat.GetSkillFromWhichGeneral?.(id);
     if (!owner || (owner !== main && owner !== deputy) || !id) return;
-    const gid = Number(owner.CardId), specified = Number(event?.GeneralID || 0);
+    const specified = Number(event?.GeneralID || 0);
+    // OL's skill lookup prefers the primary general when both own the skill.
+    // Only an explicit, unique general ID can resolve that tie for another seat.
+    if (other && main && deputy) {
+      const owns=g=>g.HasSkillOnlyId?.(id) || g.HasSkill?.(id);
+      if (owns(main) && owns(deputy)) {
+        if (!specified || Number(main.CardId)===Number(deputy.CardId)) return;
+        owner=Number(deputy.CardId)===specified ? deputy : main;
+      }
+    }
+    const gid = Number(owner.CardId);
     if ((specified && specified !== gid) || (kind === 'hurt' && event?.SpellID && Number(event.SpellID) !== id)) return;
-    if (main && deputy && !specified && main.HasSkill?.(id) && deputy.HasSkill?.(id)) return;
+    if (!other && main && deputy && !specified && main.HasSkill?.(id) && deputy.HasSkill?.(id)) return;
     const keyId = event && event.GeneralID == 0 ? seat.GetGeneralBySkillId?.(id)?.CardId ?? 0 : specified;
     return {owner, gid, target:kind + ':' + id, key:(seat.Index ?? seat.index) + '-' + keyId};
   }
 
-  // Share a single native sound wrapper between bindings and optional skin actions.
+  // A seat may change roles before both controllers have refreshed. Keep one
+  // wrapper but separate listeners, so stale cleanup cannot remove the new role.
   const sessions=new WeakMap();
-  function subscribe(seat,kind,listener) {
+  function subscribe(seat,kind,listener,guard) {
     let state=sessions.get(seat);
     if (!state) {
-      state={voices:new Set(),skills:new Set()};
-      state.release=install(seat,(action)=>{
-        for(const readSound of state.voices) {
-          const sound=readSound(action);
-          if (sound) return sound;
-        }
-      },action=>{for (const onSkill of state.skills) read(()=>onSkill(action));});
+      state={other:null,voices:new Set(),skills:new Set()};
+      state.release=install(seat,state);
       if (!state.release) return null;
       sessions.set(seat,state);
     }
-    const set=state[kind];
-    set.add(listener);
+    const other=guard && {guard,resolve:listener};
+    if (other) {
+      if (state.other) return null;
+      state.other=other;
+    } else state[kind].add(listener);
     return ()=>{
-      if (!set.delete(listener) || state.voices.size || state.skills.size) return;
+      if (other) {
+        if (state.other!==other) return;
+        state.other=null;
+      } else if (!state[kind].delete(listener)) return;
+      if (state.other || state.voices.size || state.skills.size) return;
       sessions.delete(seat); state.release();
     };
   }
-  function install(seat, resolve, notify) {
+  // All seat hooks share a single mixer wrapper. A nested frame masks its caller,
+  // even when identification failed. Delayed playback uses the original group.
+  const mixers=new WeakMap();
+  function join(mixer,listener) {
+    let state=mixers.get(mixer);
+    if (!state) {
+      state={listeners:new Set(),frame:null};
+      state.undo=hook(mixer,'playSound',(args,play)=>{
+        if (!args[0] || args[1]!==1 || args[3] || mixer.muted || mixer.soundMuted) return play();
+        let match=state.frame;
+        if (args[2]) {
+          match=null;
+          for (const entry of state.listeners) {
+            const action=read(()=>entry.delayed(args[0],args[2]));
+            if (!action) continue;
+            if (match) return play();
+            match={entry,action};
+          }
+        }
+        if (!match?.action || !state.listeners.has(match.entry)) return play();
+        const previous=state.frame;
+        state.frame=null;
+        try { return match.entry.route(args,play,match.action); }
+        finally { state.frame=previous; }
+      });
+      if (!state.undo) return null;
+      mixers.set(mixer,state);
+    }
+    state.listeners.add(listener);
+    return state;
+  }
+  function install(seat, state) {
     const laya = engine(), mixer = laya?.SoundManager, loader = laya?.Loader;
     if (!mixer?.playSound || !loader?.cacheRes || !loader?.getRes || !loader?.clearRes) return null;
     const undos = [], queued = new WeakMap();
-    let direct, timerOwner;
+    let shared, timerOwner;
+    const entry={route,delayed};
     function queue(key) {
       // OL starts its five-frame timer lazily on the first delayed skill.
       if (!timerOwner?.generalSkillSoundDelayDic) {
@@ -113,21 +159,30 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
       return timerOwner?.generalSkillSoundDelayDic?.getStringKey(key);
     }
     function track(kind, args, play) {
-      const previous = direct;
-      const action = read(() => identify(seat,kind,args));
+      const previous = shared.frame;
+      const action = read(() => {
+        const other=seat.IsSelf === true ? null : state.other;
+        const found=identify(seat,kind,args,other);
+        if (!found || !other) return found;
+        const stamp=other.guard(found);
+        if (stamp) return {...found,other,stamp};
+      });
       const key = kind === 'skill' && action?.key;
       const before = key && read(() => queue(key)), size = before?.length || 0;
-      direct = action;
+      shared.frame = {entry,action};
       try { return play(); }
       finally {
-        direct = previous;
-        if (action && kind==='skill' && !action.target.startsWith('card:')) notify(action);
+        shared.frame = previous;
+        if (action && !action.other && kind==='skill' && !action.target.startsWith('card:')) {
+          for (const onSkill of state.skills) read(()=>onSkill(action));
+        }
         if (key) read(() => {
           const group = queue(key);
           if (!Array.isArray(group) || group.length < 2 || (group === before && group.length !== size + 1)) return;
           // Slot zero is the timestamp. The native timer shifts it off before picking a URL.
           if (!queued.has(group)) queued.set(group, new Map());
           queued.get(group).set(group.length-2, action);
+          if (action.other) log('他人配音入队 '+key+' '+action.target+' 位置='+ (group.length-2));
         });
       }
     }
@@ -141,15 +196,26 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
       for (let i=0; i<group.length; i++) {
         if (group[i] !== url) continue;
         const action = entries.get(i);
-        if (!action || (result && (result.owner !== action.owner || result.target !== action.target))) return;
+        if (!action || (result && (result.owner !== action.owner || result.target !== action.target ||
+            result.other !== action.other || result.stamp !== action.stamp))) return;
         result = action;
       }
       return result;
     }
-    function route(args, play) {
-      if (!args[0] || args[1] !== 1 || args[3] || mixer.muted || mixer.soundMuted) return play();
-      const action = args[2] ? read(() => delayed(args[0],args[2])) : direct;
-      if (!action) return play();
+    function resolve(action) {
+      if (seat.HuaShenCard || seat.destroyed) return;
+      if (action.other) {
+        const other=state.other;
+        if (seat.IsSelf || other!==action.other || other.guard(action)!==action.stamp) return;
+        return other.resolve(action,action.stamp);
+      }
+      if (seat.IsSelf!==true) return;
+      for (const readSound of state.voices) {
+        const sound=readSound(action);
+        if (sound) return sound;
+      }
+    }
+    function route(args, play, action) {
       const sound = read(() => resolve(action));
       if (!sound?.loaded || !sound.audioBuffer || read(() => loader.getRes(sound.url))) return play();
       // The native mixer looks up its sound synchronously. Keep our cache entry private to this call.
@@ -163,12 +229,18 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
     }
     function detach() {
       for (const undo of undos.splice(0).reverse()) read(undo);
-      timerOwner = direct = null;
+      timerOwner = null;
     }
     try {
-      const release = hook(mixer,'playSound',route);
-      if (!release) return null;
-      undos.push(release);
+      shared=join(mixer,entry);
+      if (!shared) return null;
+      undos.push(()=>{
+        shared.listeners.delete(entry);
+        if (!shared.listeners.size) {
+          mixers.delete(mixer);
+          shared.undo();
+        }
+      });
       for (const [method,kind] of [['PlaySkillSound','skill'],['PlaySkillHurtSound','hurt'],['PlayDeadSound','dead']]) {
         const undo = hook(seat,method,(args,play) => track(kind,args,play));
         if (undo) undos.push(undo);
@@ -298,6 +370,7 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
       stopChannels();
     };
   }
-  return {load,attach:(seat,resolve)=>subscribe(seat,'voices',resolve),
+  return {load,attachOther:(seat,resolve,guard)=>typeof guard==='function' && subscribe(seat,'voices',resolve,guard),
+    attach:(seat,resolve)=>subscribe(seat,'voices',resolve),
     watchSkills:(seat,notify)=>subscribe(seat,'skills',notify),watchVictory};
 };

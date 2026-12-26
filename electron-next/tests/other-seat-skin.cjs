@@ -3,14 +3,14 @@ const assert = require('node:assert/strict');
 const { harness } = require('./native-skin-tabs.cjs');
 const create = require('../src/features/other-seat-skin');
 const tabs = require('../src/features/native-skin-tabs');
-function setup(extension) {
+function setup(extension,voice) {
   let skin, request, registrations=0, context, dispatcher, picker;
   const h=harness({extraArgs:()=>request?[request]:[], prepareView(){registrations++;},
     createTabs(args) {
       if (typeof extension==='function') extension=extension(args.window,()=>context,args.storage);
       skin=create({ window:args.window,getContext:()=>context,manager:()=>h.manager,extension,
         lookup:name=>name==='WindowManager'?h.wm:name==='GameEventDispatcher'?dispatcher:{},log:s=>h.logs.push(s) });
-      return tabs({...args,other:skin,extension});
+      return tabs({...args,other:skin,extension,voice});
     }});
   h.window.Laya.stage={}; h.window.AbortController=AbortController;
   h.window.Image=class {
@@ -99,11 +99,20 @@ async function cross() {
   const mobile={byId:new Map([[phone[0],phone]]),pages:new Map([[1,new Map([['甲',[phone]]])]]),
     urls:()=>({seat:'seat',big:'big'}),ready:()=>true,hasMotion:()=>true,profile:()=>({}),
     watch(){},validate:async()=>true,clear(){},motion:player};
+  let request;
   const f=setup((window,getContext,storage)=>require('../src/features/ten-year-native')({
     window,getContext,storage, getAvatars:()=>[], loadImage:async()=>({width:256,height:300}),
     catalog:{generals:[[389,1,'甲']],skins:[]},dynamicCatalog:[ten],dynamic:player,mobile
-  }));
+  }),{open(_v,label,entries,live,job){assert(live());assert(entries.length);request=job;},close(){}});
   const {h,skin,a,b}=f;
+  let api,active;
+  skin.connectVoices({connect(value){api=value;},refresh(list){active=list.map(t=>api.voiceSource(t)).filter(Boolean);}});
+  const page=f.open(a);
+  const bar=page.win.children.find(c=>c.name==='xcSkinTabs');
+  const button=bar.children.find(c=>c.name==='xcTenYearVoiceButton');
+  const reset=bar.children.find(c=>c.name==='xcOtherSkinReset');
+  assert(button.visible && reset.x+100<=button.x);button.click();
+  assert.equal(request.target.seat,a.seat);page.win.Close();assert.deepEqual(page.view.sent,[]);
   const tick=()=>new Promise(done=>setImmediate(done));
   const select=(ui,key)=>{
     const p=f.open(ui), item=p.view.itemList.find(i=>i.skinData?.[key]);
@@ -111,14 +120,28 @@ async function cross() {
   };
   const first=select(a,'__xcTenYearEntry');await tick();
   assert(first.win.closed,h.logs.slice(-2).join(' '));assert.equal(a.seatAvatar.skinTex.visible,false);
+  assert.deepEqual(active,[{key:ten[0],label:"甲",revision:0}]);
   const second=select(b,'__xcMobileEntry');await tick();
   assert(second.win.closed);assert.equal(actors.size,2);assert.equal(enters.length,2);
   assert.equal(h.storage.getItem('xcTenYearMergedSkins.v1'),null);
   const late=select(a,'__xcMobileEntry');late.win.Close();await tick();
   assert.equal(actors.size,2);assert(actors.has(enters[0]));
+  // A list cell may remain in itemList while the native view recycles its data.
+  for(const replace of [false,true]){
+    const pending=select(a,'__xcMobileEntry');
+    const item=pending.view.itemList.find(i=>i.skinData?.__xcMobileEntry);
+    if(replace)item.skinData={skinID:0};
+    else item.skinData.__xcVoicePage='过期分页';
+    await tick();
+    assert(!pending.win.closed,'recycled cell must not apply a stale selection');
+    assert(actors.has(enters[0]));
+    assert.deepEqual(active.map(v=>v.key),[ten[0],phone[0]]);
+    pending.win.Close();assert.deepEqual(pending.view.sent,[]);
+  }
   card(f.open(a),38902).click();assert.equal(actors.size,1);assert.equal(a.seatAvatar.skinTex.visible,true);
   assert.equal(b.seatAvatar.skinTex.visible,false);assert.deepEqual(first.view.sent,[]);
-  skin.configure(false);assert.equal(actors.size,0);assert.equal(b.seatAvatar.skinTex.visible,true);
+  assert.deepEqual(active.map(v=>v.key),[phone[0]]);
+  skin.configure(false);assert.deepEqual(active,[]);assert.equal(actors.size,0);assert.equal(b.seatAvatar.skinTex.visible,true);
   h.tabs.detach();
 }
 ol();

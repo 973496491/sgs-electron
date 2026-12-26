@@ -388,7 +388,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       throw Error('皮肤来源页已变化');
     await validate(row, signal, true);
     if (!active || signal.aborted || rowFor(key) !== row) throw Error('皮肤目录已变化');
-    return { row, url:urls(row).big };
+    return { row, label:data.__xcVoicePage, url:urls(row).big };
   }
   // Other players use their own Laya layer as the player key. Never route them
   // through targetFor(), setChoice(), self voice, gear or the self entrance map.
@@ -1543,7 +1543,13 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       if (active && token===lifecycle) { mediaRevision++; onSeatReady(); done(); }
     });
   } : null;
-  return { bindSeatPreview, seatSource, seatMotion, attach, detach, updateCatalog, catalogSnapshot, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
+  function seatVoiceSource(gid, row, label) {
+    if (!active || !row || !label) return null;
+    const key = String(row[0]), latest = rowFor(key);
+    if (!latest || sourceLabel(gid, latest, label) !== label) return null;
+    return {key, label, revision:latest[10] ? mediaRevision : tenVoiceRevision};
+  }
+  return { bindSeatPreview, seatVoiceSource, seatSource, seatMotion, attach, detach, updateCatalog, catalogSnapshot, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
     unmountSettings, setScales, getScales: () => {
       const { static, dynamic } = displayFor(targetFor()); return { static, dynamic };
     },

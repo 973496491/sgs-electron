@@ -81,7 +81,7 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
   function close(view) {
     if (panel && (!view || panel.view === view)) panel.dispose();
   }
-  function open(view, label, entries, isCurrent) {
+  function open(view, label, entries, isCurrent, request) {
     close();
     if (!entries.length || !document?.body) return;
     const ctx = { ...getContext() };
@@ -100,7 +100,9 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
     dialog.setAttribute('role', 'dialog');
     dialog.setAttribute('aria-modal', 'true');
     const mixed = entries.some(entry=>entry.__xcMobileEntry);
-    const heading = label + (mixed ? ' · 皮肤配音' : ' · 十周年台词');
+    const target = request?.target;
+    const prefix = target ? '座位 '+target.seat.Index+' · '+target.name+(target.deputy?' 副将':' 主将')+' · 仅本局 · ' : '';
+    const heading = prefix + label + (mixed ? ' · 皮肤配音' : ' · 十周年台词');
     dialog.setAttribute('aria-label',heading);
     const header = add(dialog, 'header');
     add(header, 'strong', heading);
@@ -110,6 +112,10 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
     for (const entry of entries) {
       const prefix = mixed ? (entry.__xcMobileEntry ? '手杀 · ' : '十周年 · ') : '';
       add(select,'option',prefix+entry.skinname).value=entry.__xcMobileEntry || entry.__xcTenYearEntry;
+    }
+    if (request) {
+      const worn=bindings?.others?.worn(target);
+      if (worn && entries.some(e=>(e.__xcMobileEntry || e.__xcTenYearEntry)===worn.key)) select.value=worn.key;
     }
     const controls = add(dialog,'div',null,'bindings');
     const body = add(dialog, 'section');
@@ -281,7 +287,7 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
           message.textContent = note;
         } catch (error) {
           log('绑定未保存 ' + error.message);
-          message.textContent = '绑定未保存，请检查账号及本地存储';
+          message.textContent = request ? '绑定未保存，请重新打开该座位' : '绑定未保存，请检查账号及本地存储';
         }
       }
       target.onchange = () => {
@@ -345,7 +351,8 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
         const kindRank = kind => ({skill:0, death:1, card:2, victory:3, unidentified:4})[kind] ?? 5;
         const lines = rawLines.some(line => line.kind) ?
           rawLines.slice().sort((a,b) => kindRank(a.kind) - kindRank(b.kind)) : rawLines;
-        const editor = bindings?.editor(Number(view.realGeneralID),key,label,result);
+        const editor = request ? bindings?.others?.editor(target,key,label,result)
+          : bindings?.editor(Number(view.realGeneralID),key,label,result);
         const actions = bindingControls(editor,token);
         let group = '';
         const groups = new Set(lines.map(line => line.refs.map(ref => ref[0]).join('/')));
@@ -367,7 +374,7 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
             const button = add(row,'button',line.clips.length > 1 ? '试听 ' + (i+1) : '试听');
             button.setAttribute('aria-label', heading + ' 第' + line.slot + '句 ' + button.textContent);
             button.onclick = () => play(line, file, button);
-            if (line.kind !== 'unidentified') actions?.add(row,line,file);
+            if (line.kind !== 'unidentified' && !(request && line.kind==='victory')) actions?.add(row,line,file);
           });
         }
         actions?.update();

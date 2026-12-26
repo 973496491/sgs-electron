@@ -319,11 +319,14 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
       const item = args[0]?.currentTarget;
       if (!current(page) || !request.valid() || !item || !view.itemList.includes(item)) return;
       page.loading?.abort();
-      if (item.skinData?.__xcTenYearEntry || item.skinData?.__xcMobileEntry) {
+      const data=item.skinData;
+      if (data?.__xcTenYearEntry || data?.__xcMobileEntry) {
+        const {__xcVoicePage:label,__xcTenYearEntry:ten,__xcMobileEntry:mobile}=data;
         const job = page.loading = new window.AbortController();
         const valid = () => !job.signal.aborted && page.loading === job && current(page) &&
-          request.valid() && view.itemList.includes(item);
-        other.chooseExternal(target, item.skinData, job.signal, valid).then(ok => {
+          request.valid() && !item.destroyed && view.itemList.includes(item) && item.skinData===data &&
+          data.__xcVoicePage===label && data.__xcTenYearEntry===ten && data.__xcMobileEntry===mobile;
+        other.chooseExternal(target, data, job.signal, valid).then(ok => {
           if (ok && valid()) closeOther(page);
         }).catch(error => failure('外部皮肤应用失败', error));
       } else if (other.choose(target, item)) closeOther(page);
@@ -540,7 +543,7 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
   function buildBar(page) {
     const Laya = namespace(), bar = new Laya.Sprite(), clip = new Laya.Sprite(), strip = new Laya.Sprite();
     const importWidth=!page.request && extension?.importMedia ? 70 : 0;
-    const width = WIDTH - 40, space = page.request ? 106 : (voice && page.external ? 70 : 0) + importWidth;
+    const width = WIDTH - 40, space = (page.request ? 106 : importWidth) + (voice && page.external ? 70 : 0);
     const clipWidth = width - space - 2 * (ARROW + ARROW_GAP);
     bar.name = 'xcSkinTabs'; bar.size(width, ROW); bar.mouseEnabled = true;
     // Isolate this input before native flat-container handlers see it.
@@ -596,7 +599,7 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
     }
     if (page.request) {
       const reset = new Laya.Sprite(), label = new Laya.Text();
-      reset.name = 'xcOtherSkinReset'; reset.size(100, ROW); reset.pos(width - 100, 0);
+      reset.name = 'xcOtherSkinReset'; reset.size(100, ROW); reset.pos(width - space + 6, 0);
       reset.mouseEnabled = true; label.text = '恢复原皮肤'; label.fontSize = FONT;
       label.align = 'center'; label.valign = 'middle'; label.width = 100; label.height = ROW; label.mouseEnabled = false;
       drawTab({ item: reset, label }, true); reset.addChild(label); bar.addChild(reset);
@@ -604,7 +607,8 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
         event?.stopPropagation?.();
         if (current(page) && page.request.valid() && other.restore(page.request.target)) closeOther(page);
       });
-    } else if (space>importWidth) {
+    }
+    if (voice && page.external) {
       // The native cards are flat draw objects. Keep audition outside their click/submission chain.
       const button = new Laya.Sprite(), caption = new Laya.Text();
       button.name = 'xcTenYearVoiceButton';
@@ -617,10 +621,11 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
       page.voiceButton = button;
       button.on(Laya.Event.CLICK, null, event => {
         event?.stopPropagation?.();
-        if (!current(page) || !button.visible) return;
+        if (!current(page) || !button.visible || (page.request && !page.request.valid())) return;
         const key = page.activeTab, tab = page.tabs.find(t => t.key === key);
         if (tab) voice.open(page.view, tab.label, voiceEntries(page),
-          () => current(page) && page.activeTab === key && page.win.visible !== false);
+          () => current(page) && page.activeTab === key && page.win.visible !== false &&
+            (!page.request || page.request.valid()), page.request);
       });
     }
     page.win.addChild(bar);

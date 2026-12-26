@@ -67,6 +67,7 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
   const owners = new Map();
   function reset() {
     targets = [];
+    updateVoices();
     warned.clear(); lastState = "";
     for (const [, record] of nameOverrides) restoreName(record);
     nameOverrides.clear();
@@ -185,6 +186,7 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
         owners.get(owner).update();
       } catch (error) { log("挂接或刷新失败 " + error.message); }
     }
+    updateVoices();
     applyNames();
     const stateKey = (blocked ? "阻塞:" + blocked : "目标:" + targets.map(t =>
       t.key + "/" + t.id + "/" + t.name).join(",")) + "|悬停:" + owners.size;
@@ -590,6 +592,7 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
     if (!live) return false;
     const choice = choices.get(live.key);
     if (choice && matches(choice.target, live)) retire(choice);
+    updateVoices();
     return true;
   }
   function choose(target, item) {
@@ -606,6 +609,7 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
     }
     previous?.portrait?.dispose();
     choices.set(t.key, {target:t, base, skin});
+    updateVoices();
     return true;
   }
 
@@ -716,7 +720,7 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
     const image = await loadImage(source.url, signal);
     const t = current(target);
     if (!t || signal.aborted || !valid()) return false;
-    const choice = { target:t, row:source.row };
+    const choice = { target:t, row:source.row, label:source.label };
     choice.portrait = createPortrait(t, image, source.row,
       () => choices.get(t.key) === choice && !!current(t));
     const previous = choices.get(t.key);
@@ -724,10 +728,29 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
     choices.set(t.key, choice);
     if (!choice.portrait.refresh()) {
       retire(choice);
+      updateVoices();
       throw Error("无法挂载立绘");
     }
+    updateVoices();
     return true;
   }
 
-  return { configure, setNameFollow, reset, refresh, claim, bindPicker, choose, restore, chooseExternal, selectedRow };
+  // Publish active portraits only. The private choices map remains owned here.
+  let voices;
+  function voiceSource(target) {
+    const choice = choices.get(target.key);
+    if (!choice?.portrait || !matches(target, choice.target)) return null;
+    return extension.seatVoiceSource(target.id, choice.row, choice.label);
+  }
+  function updateVoices() {
+    if (!voices) return;
+    try { voices.refresh(targets); }
+    catch (error) { warn("voice", "他人配音刷新失败 " + error.message); }
+  }
+  function connectVoices(controller) {
+    voices = controller;
+    controller.connect({matches, current, voiceSource});
+    updateVoices();
+  }
+  return { connectVoices, configure, setNameFollow, reset, refresh, claim, bindPicker, choose, restore, chooseExternal, selectedRow };
 };

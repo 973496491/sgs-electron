@@ -50891,7 +50891,7 @@
         throw Error('皮肤来源页已变化');
       await validate(row, signal, true);
       if (!active || signal.aborted || rowFor(key) !== row) throw Error('皮肤目录已变化');
-      return { row, url:urls(row).big };
+      return { row, label:data.__xcVoicePage, url:urls(row).big };
     }
     // Other players use their own Laya layer as the player key. Never route them
     // through targetFor(), setChoice(), self voice, gear or the self entrance map.
@@ -52046,7 +52046,13 @@
         if (active && token===lifecycle) { mediaRevision++; onSeatReady(); done(); }
       });
     } : null;
-    return { bindSeatPreview, seatSource, seatMotion, attach, detach, updateCatalog, catalogSnapshot, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
+    function seatVoiceSource(gid, row, label) {
+      if (!active || !row || !label) return null;
+      const key = String(row[0]), latest = rowFor(key);
+      if (!latest || sourceLabel(gid, latest, label) !== label) return null;
+      return {key, label, revision:latest[10] ? mediaRevision : tenVoiceRevision};
+    }
+    return { bindSeatPreview, seatVoiceSource, seatSource, seatMotion, attach, detach, updateCatalog, catalogSnapshot, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
       unmountSettings, setScales, getScales: () => {
         const { static, dynamic } = displayFor(targetFor()); return { static, dynamic };
       },
@@ -53295,8 +53301,8 @@
       };
     }
 
-    function identify(seat, kind, args) {
-      if (seat.IsSelf !== true || seat.HuaShenCard) return;
+    function identify(seat, kind, args, other) {
+      if ((other ? seat.IsSelf : seat.IsSelf !== true) || seat.HuaShenCard) return;
       const [skill, second, third] = args;
       const main = seat.General || seat.general, deputy = seat.General2 || seat.general2;
       if (kind === 'dead') {
@@ -53309,6 +53315,7 @@
         const name = String(raw || '').normalize('NFKC').trim();
         if (!name) return;
         const specified = Number(third?.GeneralID || 0);
+        if (other && main && deputy && (!specified || Number(main.CardId)===Number(deputy.CardId))) return;
         const owner = specified > 0 ? [main, deputy].find(g => Number(g?.CardId) === specified) : (main || deputy);
         const gid = Number(owner?.CardId);
         if (!owner || !(gid > 0)) return;
@@ -53317,42 +53324,87 @@
       const event = kind === 'hurt' ? second : third;
       if (!skill?.IsGeneral || (skill.Seat && skill.Seat !== seat) || (kind === 'skill' && second === 'card')) return;
       const id = Number(skill.ID);
-      const owner = seat.GetGeneralBySkillIdOnlyId?.(id) || seat.GetSkillFromWhichGeneral?.(id);
+      let owner = seat.GetGeneralBySkillIdOnlyId?.(id) || seat.GetSkillFromWhichGeneral?.(id);
       if (!owner || (owner !== main && owner !== deputy) || !id) return;
-      const gid = Number(owner.CardId), specified = Number(event?.GeneralID || 0);
+      const specified = Number(event?.GeneralID || 0);
+      // OL's skill lookup prefers the primary general when both own the skill.
+      // Only an explicit, unique general ID can resolve that tie for another seat.
+      if (other && main && deputy) {
+        const owns=g=>g.HasSkillOnlyId?.(id) || g.HasSkill?.(id);
+        if (owns(main) && owns(deputy)) {
+          if (!specified || Number(main.CardId)===Number(deputy.CardId)) return;
+          owner=Number(deputy.CardId)===specified ? deputy : main;
+        }
+      }
+      const gid = Number(owner.CardId);
       if ((specified && specified !== gid) || (kind === 'hurt' && event?.SpellID && Number(event.SpellID) !== id)) return;
-      if (main && deputy && !specified && main.HasSkill?.(id) && deputy.HasSkill?.(id)) return;
+      if (!other && main && deputy && !specified && main.HasSkill?.(id) && deputy.HasSkill?.(id)) return;
       const keyId = event && event.GeneralID == 0 ? seat.GetGeneralBySkillId?.(id)?.CardId ?? 0 : specified;
       return {owner, gid, target:kind + ':' + id, key:(seat.Index ?? seat.index) + '-' + keyId};
     }
 
-    // Share a single native sound wrapper between bindings and optional skin actions.
+    // A seat may change roles before both controllers have refreshed. Keep one
+    // wrapper but separate listeners, so stale cleanup cannot remove the new role.
     const sessions=new WeakMap();
-    function subscribe(seat,kind,listener) {
+    function subscribe(seat,kind,listener,guard) {
       let state=sessions.get(seat);
       if (!state) {
-        state={voices:new Set(),skills:new Set()};
-        state.release=install(seat,(action)=>{
-          for(const readSound of state.voices) {
-            const sound=readSound(action);
-            if (sound) return sound;
-          }
-        },action=>{for (const onSkill of state.skills) read(()=>onSkill(action));});
+        state={other:null,voices:new Set(),skills:new Set()};
+        state.release=install(seat,state);
         if (!state.release) return null;
         sessions.set(seat,state);
       }
-      const set=state[kind];
-      set.add(listener);
+      const other=guard && {guard,resolve:listener};
+      if (other) {
+        if (state.other) return null;
+        state.other=other;
+      } else state[kind].add(listener);
       return ()=>{
-        if (!set.delete(listener) || state.voices.size || state.skills.size) return;
+        if (other) {
+          if (state.other!==other) return;
+          state.other=null;
+        } else if (!state[kind].delete(listener)) return;
+        if (state.other || state.voices.size || state.skills.size) return;
         sessions.delete(seat); state.release();
       };
     }
-    function install(seat, resolve, notify) {
+    // All seat hooks share a single mixer wrapper. A nested frame masks its caller,
+    // even when identification failed. Delayed playback uses the original group.
+    const mixers=new WeakMap();
+    function join(mixer,listener) {
+      let state=mixers.get(mixer);
+      if (!state) {
+        state={listeners:new Set(),frame:null};
+        state.undo=hook(mixer,'playSound',(args,play)=>{
+          if (!args[0] || args[1]!==1 || args[3] || mixer.muted || mixer.soundMuted) return play();
+          let match=state.frame;
+          if (args[2]) {
+            match=null;
+            for (const entry of state.listeners) {
+              const action=read(()=>entry.delayed(args[0],args[2]));
+              if (!action) continue;
+              if (match) return play();
+              match={entry,action};
+            }
+          }
+          if (!match?.action || !state.listeners.has(match.entry)) return play();
+          const previous=state.frame;
+          state.frame=null;
+          try { return match.entry.route(args,play,match.action); }
+          finally { state.frame=previous; }
+        });
+        if (!state.undo) return null;
+        mixers.set(mixer,state);
+      }
+      state.listeners.add(listener);
+      return state;
+    }
+    function install(seat, state) {
       const laya = engine(), mixer = laya?.SoundManager, loader = laya?.Loader;
       if (!mixer?.playSound || !loader?.cacheRes || !loader?.getRes || !loader?.clearRes) return null;
       const undos = [], queued = new WeakMap();
-      let direct, timerOwner;
+      let shared, timerOwner;
+      const entry={route,delayed};
       function queue(key) {
         // OL starts its five-frame timer lazily on the first delayed skill.
         if (!timerOwner?.generalSkillSoundDelayDic) {
@@ -53362,21 +53414,30 @@
         return timerOwner?.generalSkillSoundDelayDic?.getStringKey(key);
       }
       function track(kind, args, play) {
-        const previous = direct;
-        const action = read(() => identify(seat,kind,args));
+        const previous = shared.frame;
+        const action = read(() => {
+          const other=seat.IsSelf === true ? null : state.other;
+          const found=identify(seat,kind,args,other);
+          if (!found || !other) return found;
+          const stamp=other.guard(found);
+          if (stamp) return {...found,other,stamp};
+        });
         const key = kind === 'skill' && action?.key;
         const before = key && read(() => queue(key)), size = before?.length || 0;
-        direct = action;
+        shared.frame = {entry,action};
         try { return play(); }
         finally {
-          direct = previous;
-          if (action && kind==='skill' && !action.target.startsWith('card:')) notify(action);
+          shared.frame = previous;
+          if (action && !action.other && kind==='skill' && !action.target.startsWith('card:')) {
+            for (const onSkill of state.skills) read(()=>onSkill(action));
+          }
           if (key) read(() => {
             const group = queue(key);
             if (!Array.isArray(group) || group.length < 2 || (group === before && group.length !== size + 1)) return;
             // Slot zero is the timestamp. The native timer shifts it off before picking a URL.
             if (!queued.has(group)) queued.set(group, new Map());
             queued.get(group).set(group.length-2, action);
+            if (action.other) log('他人配音入队 '+key+' '+action.target+' 位置='+ (group.length-2));
           });
         }
       }
@@ -53390,15 +53451,26 @@
         for (let i=0; i<group.length; i++) {
           if (group[i] !== url) continue;
           const action = entries.get(i);
-          if (!action || (result && (result.owner !== action.owner || result.target !== action.target))) return;
+          if (!action || (result && (result.owner !== action.owner || result.target !== action.target ||
+              result.other !== action.other || result.stamp !== action.stamp))) return;
           result = action;
         }
         return result;
       }
-      function route(args, play) {
-        if (!args[0] || args[1] !== 1 || args[3] || mixer.muted || mixer.soundMuted) return play();
-        const action = args[2] ? read(() => delayed(args[0],args[2])) : direct;
-        if (!action) return play();
+      function resolve(action) {
+        if (seat.HuaShenCard || seat.destroyed) return;
+        if (action.other) {
+          const other=state.other;
+          if (seat.IsSelf || other!==action.other || other.guard(action)!==action.stamp) return;
+          return other.resolve(action,action.stamp);
+        }
+        if (seat.IsSelf!==true) return;
+        for (const readSound of state.voices) {
+          const sound=readSound(action);
+          if (sound) return sound;
+        }
+      }
+      function route(args, play, action) {
         const sound = read(() => resolve(action));
         if (!sound?.loaded || !sound.audioBuffer || read(() => loader.getRes(sound.url))) return play();
         // The native mixer looks up its sound synchronously. Keep our cache entry private to this call.
@@ -53412,12 +53484,18 @@
       }
       function detach() {
         for (const undo of undos.splice(0).reverse()) read(undo);
-        timerOwner = direct = null;
+        timerOwner = null;
       }
       try {
-        const release = hook(mixer,'playSound',route);
-        if (!release) return null;
-        undos.push(release);
+        shared=join(mixer,entry);
+        if (!shared) return null;
+        undos.push(()=>{
+          shared.listeners.delete(entry);
+          if (!shared.listeners.size) {
+            mixers.delete(mixer);
+            shared.undo();
+          }
+        });
         for (const [method,kind] of [['PlaySkillSound','skill'],['PlaySkillHurtSound','hurt'],['PlayDeadSound','dead']]) {
           const undo = hook(seat,method,(args,play) => track(kind,args,play));
           if (undo) undos.push(undo);
@@ -53547,7 +53625,8 @@
         stopChannels();
       };
     }
-    return {load,attach:(seat,resolve)=>subscribe(seat,'voices',resolve),
+    return {load,attachOther:(seat,resolve,guard)=>typeof guard==='function' && subscribe(seat,'voices',resolve,guard),
+      attach:(seat,resolve)=>subscribe(seat,'voices',resolve),
       watchSkills:(seat,notify)=>subscribe(seat,'skills',notify),watchVictory};
   };
   // END GENERATED MODULE: ten-year-voice-client
@@ -53688,19 +53767,27 @@
       return sound;
     }
 
-    function editor(gid, skin, label, result) {
+    function editor(gid, skin, label, result, slot) {
       const user = account(getContext()), key = keyOf(user,gid,skin);
       if (!user || !(Number(gid)>0)) return null;
-      const options = [...targets(gid), ...kindTargets(result, saved?.[key]?.manual)];
-      for (const [id,binding] of Object.entries(saved?.[key]?.manual || {})) {
+      const profile = () => slot ? slot.profiles.get(skin) : saved?.[key];
+      const options = [...targets(gid), ...kindTargets(result, profile()?.manual)
+        .filter(o => !slot || o.id !== 'victory')];
+      for (const [id,binding] of Object.entries(profile()?.manual || {})) {
         if (!options.some(o=>o.id===id)) options.push({id,name:binding.name,text:binding.name+'（目标失效）',kind:'missing'});
       }
       const ref = (line,file) => ({ label, clip:clipId(line,file), version:result.version });
       function current() {
-        return saved ? saved[key] || defaults : {...defaults,enabled:false};
+        return slot || saved ? profile() || defaults : {...defaults,enabled:false};
       }
       function save(profile) {
         if (!active || account(getContext()) !== user) throw Error('当前账号已变化');
+        if (slot) {
+          if (!validSlot(slot)) throw Error('座位已变化');
+          slot.profiles.set(skin,profile);
+          syncOtherSeat(slot.target.seat);
+          return;
+        }
         if (!saved) throw Error('配音配置损坏');
         const latest = readProfiles();
         if (JSON.stringify(latest[key]) !== JSON.stringify(saved?.[key])) throw Error('配音设置已变更，请重新加载');
@@ -53775,7 +53862,7 @@
         return count;
       }
       return { options, name:labelFor(gid), current, match, allowed, bound, toggle, bindMatching,
-        clearManual, setAuto, configured:()=>!!saved?.[key], writable:()=>!!saved,
+        clearManual, setAuto, configured:()=>!!profile(), writable:()=>slot ? validSlot(slot) : !!saved,
         plans() {
           const entries = plans(options,current(),result);
           for (const {id,name,kind} of options) {
@@ -53786,8 +53873,8 @@
           }
           return entries;
         },
-        worn: () => sourceFor(gid)?.key === skin,
-        wornPage: () => sourceFor(gid)?.label,
+        worn: () => (slot ? bridge.voiceSource(slot.target) : sourceFor(gid))?.key === skin,
+        wornPage: () => (slot ? bridge.voiceSource(slot.target) : sourceFor(gid))?.label,
         setEnabled: enabled => save({...current(),enabled}),
         clear: () => save({manual:{},auto:defaultAuto(),enabled:false}) };
     }
@@ -53819,6 +53906,8 @@
         choice.revision===item.revision && choice.config===item.config;
     }
     function stillCurrent(s,item) {
+      if (s.other) return otherSessions.get(s.seat) === s &&
+        (!item || (s.items.includes(item) && validSlot(item.slot) && sameChoice(item,otherChoice(item.slot))));
       if (session !== s) return false;
       const ctx = live();
       if (!ctx || ctx.scene !== s.scene || ctx.seat !== s.seat || ctx.user !== s.user) return false;
@@ -53836,11 +53925,15 @@
         .find(i => i && i.ready.get(action.target)?.sounds.length)
         : candidates.find(i => i.owner === action.owner && i.gid === action.gid);
       if (!item || (!card && Number(item.owner.CardId) !== action.gid) || !seatOwners.includes(item.owner)) return;
+      return nextSound(item,action);
+    }
+    function nextSound(item,action) {
       const slot = item.ready.get(action.target);
       if (!slot?.sounds.length) return;
       const sound = slot.manual ? slot.sounds[slot.next++ % slot.sounds.length]
         : pick(slot.sounds, action.target === 'dead' ? slot : item);
-      log('局内取音 ' + item.gid + ' ' + action.target + ' ' + item.key + ' ' + slot.source);
+      const t=item.slot?.target;
+      log((t ? '他人局内取音 '+t.key+' ' : '局内取音 ') + item.gid + ' ' + action.target + ' ' + item.key + ' ' + slot.source);
       return sound;
     }
 
@@ -53917,8 +54010,9 @@
         item.ready.set(id,slot);
         const loaded = [];
         files.forEach((file,index) => {
-          if (!s.files.has(file)) s.files.set(file,load(s,file));
-          jobs.push(s.files.get(file).then(sound => {
+          if (!s.other && !s.files.has(file)) s.files.set(file,load(s,file));
+          const loading=s.other ? otherFile(s,item,file) : s.files.get(file);
+          jobs.push(loading.then(sound => {
             if (!sound || !stillCurrent(s,item)) return;
             loaded[index] = sound;
             slot.sounds = loaded.filter(Boolean);
@@ -53928,17 +54022,19 @@
       await Promise.all(jobs);
       if (stillCurrent(s,item)) log('配音就绪 ' + item.gid + ' ' + [...item.ready.values()].filter(x=>x.sounds.length).length + ' 项');
     }
-    async function load(s,file) {
-      const controller = new window.AbortController();
+    async function load(s,file,controller = new window.AbortController()) {
       s.pending.add(controller);
       const timeout = window.setTimeout(()=>controller.abort(),12000);
       try { return await client.load(file,controller.signal); }
-      catch (error) { if (session === s) log('配音加载失败，保留原声 ' + file + ' ' + error.message); }
+      catch (error) { if (stillCurrent(s)) log('配音加载失败，保留原声 ' + file + ' ' + error.message); }
       finally { window.clearTimeout(timeout); s.pending.delete(controller); }
     }
     function reset() {
       const old = session;
       session = null;
+      disposeSession(old);
+    }
+    function disposeSession(old) {
       if (!old) return;
       old.release?.();
       for (const controller of old.pending) controller.abort();
@@ -54110,12 +54206,128 @@
     }
     function detach() {
       active = false;
+      refreshOthers([]);
       unwatch?.();
       unwatch = null;
       releaseVictory();
       sync();
     }
-    return { attach, detach, sync, editor, victory: resolveVictory };
+    // Independent, match-local profiles. A seat shares one subscription across both slots.
+    const slots=new Map(), otherSessions=new Map(), queue=[];
+    let bridge, loading=0;
+    // Both generals can use the same file. Retiring one must not abort the
+    // other's pending decode or discard its rotation and delayed actions.
+    function otherFile(s,item,file) {
+      let job=s.files.get(file);
+      if (!job) {
+        job={s,file,users:new Set(),controller:new window.AbortController()};
+        job.promise=new Promise(done=>{job.done=done;});
+        s.files.set(file,job);
+        queue.push(job);
+      }
+      job.users.add(item);
+      pump();
+      return job.promise;
+    }
+    function releaseUnusedFiles(s) {
+      for (const [file,job] of s.files) {
+        for (const item of job.users) if (!s.items.includes(item)) job.users.delete(item);
+        if (job.users.size) continue;
+        s.files.delete(file);
+        if (s.pending.has(job.controller)) job.controller.abort();
+        const index=queue.indexOf(job);
+        if (index!==-1) {
+          queue.splice(index,1);
+          job.done();
+        }
+      }
+    }
+    function pump() {
+      while (loading<4 && queue.length) {
+        const {s,file,done,controller}=queue.shift();
+        if (!stillCurrent(s)) { done(); continue; }
+        loading++;
+        load(s,file,controller).then(done,()=>done()).finally(()=>{ loading--; pump(); });
+      }
+    }
+    function validSlot(slot) {
+      const t=slot.target, ctx=live();
+      return !!ctx && ctx.scene===t.scene && ctx.seat===t.self &&
+        slots.get(t.key)===slot && !!bridge.current(t);
+    }
+    function otherChoice(slot) {
+      const source=bridge.voiceSource(slot.target);
+      if (!source) return;
+      const config=slot.profiles.get(source.key) || defaults;
+      if (config.enabled) return {...source,config};
+    }
+    function otherItem(s,action) {
+      return s.items.find(i=>i.owner===action.owner && i.gid===action.gid &&
+        Number(i.owner.CardId)===i.gid && stillCurrent(s,i));
+    }
+    function syncOtherSeat(seat) {
+      let s=otherSessions.get(seat);
+      const items=[], added=[];
+      for (const slot of slots.values()) {
+        const t=slot.target;
+        if (t.seat!==seat) continue;
+        const choice=safe(()=>otherChoice(slot));
+        if (!choice) continue;
+        const skills=getSkills(t.id);
+        const previous=s?.items.find(i=>i.slot===slot && i.skills===skills && sameChoice(i,choice));
+        if (previous) items.push(previous);
+        else {
+          const item={slot,owner:t.general,gid:t.id,...choice,skills,ready:new Map()};
+          items.push(item);
+          added.push(item);
+        }
+      }
+      if (s) {
+        if (!added.length && items.length===s.items.length) return;
+        s.items=items;
+        releaseUnusedFiles(s);
+        if (!items.length) {
+          otherSessions.delete(seat);
+          disposeSession(s);
+          return;
+        }
+      } else {
+        if (!items.length) return;
+        s={other:true,seat,items,files:new Map(),pending:new Set()};
+        s.release=client.attachOther(seat,(action,item)=>nextSound(item,action),action=>otherItem(s,action));
+        if (!s.release) return;
+        otherSessions.set(seat,s);
+      }
+      for (const item of added) prepare(s,item).catch(e=>{
+        if (stillCurrent(s,item)) log('他人配音读取失败 '+e.message);
+      });
+    }
+    function refreshOthers(targets) {
+      const ctx=active && targets.length && safe(live);
+      const current=new Map();
+      if (ctx) for (const t of targets) {
+        if (t.scene!==ctx.scene || t.self!==ctx.seat) continue;
+        const old=slots.get(t.key);
+        current.set(t.key,old && bridge.matches(old.target,t) ? old : {target:t,profiles:new Map()});
+      }
+      slots.clear();
+      for (const [key,slot] of current) slots.set(key,slot);
+      const seats=new Set(otherSessions.keys());
+      for (const slot of slots.values()) seats.add(slot.target.seat);
+      for (const seat of seats) syncOtherSeat(seat);
+      pump();
+    }
+    const others={
+      connect(api) { bridge=api; },
+      refresh:refreshOthers,
+      worn(target) { return bridge?.voiceSource(target); },
+      editor(target,skin,label,result) {
+        const slot=slots.get(target.key);
+        if (!slot || !bridge.matches(slot.target,target) || !validSlot(slot)) return null;
+        return editor(target.id,skin,label,result,slot);
+      }
+    };
+    return { attach, detach, sync, editor, others, victory: resolveVictory };
   };
   // END GENERATED MODULE: ten-year-voice-bindings
   // BEGIN GENERATED MODULE: ten-year-voice
@@ -54202,7 +54414,7 @@
     function close(view) {
       if (panel && (!view || panel.view === view)) panel.dispose();
     }
-    function open(view, label, entries, isCurrent) {
+    function open(view, label, entries, isCurrent, request) {
       close();
       if (!entries.length || !document?.body) return;
       const ctx = { ...getContext() };
@@ -54221,7 +54433,9 @@
       dialog.setAttribute('role', 'dialog');
       dialog.setAttribute('aria-modal', 'true');
       const mixed = entries.some(entry=>entry.__xcMobileEntry);
-      const heading = label + (mixed ? ' · 皮肤配音' : ' · 十周年台词');
+      const target = request?.target;
+      const prefix = target ? '座位 '+target.seat.Index+' · '+target.name+(target.deputy?' 副将':' 主将')+' · 仅本局 · ' : '';
+      const heading = prefix + label + (mixed ? ' · 皮肤配音' : ' · 十周年台词');
       dialog.setAttribute('aria-label',heading);
       const header = add(dialog, 'header');
       add(header, 'strong', heading);
@@ -54231,6 +54445,10 @@
       for (const entry of entries) {
         const prefix = mixed ? (entry.__xcMobileEntry ? '手杀 · ' : '十周年 · ') : '';
         add(select,'option',prefix+entry.skinname).value=entry.__xcMobileEntry || entry.__xcTenYearEntry;
+      }
+      if (request) {
+        const worn=bindings?.others?.worn(target);
+        if (worn && entries.some(e=>(e.__xcMobileEntry || e.__xcTenYearEntry)===worn.key)) select.value=worn.key;
       }
       const controls = add(dialog,'div',null,'bindings');
       const body = add(dialog, 'section');
@@ -54402,7 +54620,7 @@
             message.textContent = note;
           } catch (error) {
             log('绑定未保存 ' + error.message);
-            message.textContent = '绑定未保存，请检查账号及本地存储';
+            message.textContent = request ? '绑定未保存，请重新打开该座位' : '绑定未保存，请检查账号及本地存储';
           }
         }
         target.onchange = () => {
@@ -54466,7 +54684,8 @@
           const kindRank = kind => ({skill:0, death:1, card:2, victory:3, unidentified:4})[kind] ?? 5;
           const lines = rawLines.some(line => line.kind) ?
             rawLines.slice().sort((a,b) => kindRank(a.kind) - kindRank(b.kind)) : rawLines;
-          const editor = bindings?.editor(Number(view.realGeneralID),key,label,result);
+          const editor = request ? bindings?.others?.editor(target,key,label,result)
+            : bindings?.editor(Number(view.realGeneralID),key,label,result);
           const actions = bindingControls(editor,token);
           let group = '';
           const groups = new Set(lines.map(line => line.refs.map(ref => ref[0]).join('/')));
@@ -54488,7 +54707,7 @@
               const button = add(row,'button',line.clips.length > 1 ? '试听 ' + (i+1) : '试听');
               button.setAttribute('aria-label', heading + ' 第' + line.slot + '句 ' + button.textContent);
               button.onclick = () => play(line, file, button);
-              if (line.kind !== 'unidentified') actions?.add(row,line,file);
+              if (line.kind !== 'unidentified' && !(request && line.kind==='victory')) actions?.add(row,line,file);
             });
           }
           actions?.update();
@@ -54666,6 +54885,7 @@
     const owners = new Map();
     function reset() {
       targets = [];
+      updateVoices();
       warned.clear(); lastState = "";
       for (const [, record] of nameOverrides) restoreName(record);
       nameOverrides.clear();
@@ -54784,6 +55004,7 @@
           owners.get(owner).update();
         } catch (error) { log("挂接或刷新失败 " + error.message); }
       }
+      updateVoices();
       applyNames();
       const stateKey = (blocked ? "阻塞:" + blocked : "目标:" + targets.map(t =>
         t.key + "/" + t.id + "/" + t.name).join(",")) + "|悬停:" + owners.size;
@@ -55189,6 +55410,7 @@
       if (!live) return false;
       const choice = choices.get(live.key);
       if (choice && matches(choice.target, live)) retire(choice);
+      updateVoices();
       return true;
     }
     function choose(target, item) {
@@ -55205,6 +55427,7 @@
       }
       previous?.portrait?.dispose();
       choices.set(t.key, {target:t, base, skin});
+      updateVoices();
       return true;
     }
 
@@ -55315,7 +55538,7 @@
       const image = await loadImage(source.url, signal);
       const t = current(target);
       if (!t || signal.aborted || !valid()) return false;
-      const choice = { target:t, row:source.row };
+      const choice = { target:t, row:source.row, label:source.label };
       choice.portrait = createPortrait(t, image, source.row,
         () => choices.get(t.key) === choice && !!current(t));
       const previous = choices.get(t.key);
@@ -55323,12 +55546,31 @@
       choices.set(t.key, choice);
       if (!choice.portrait.refresh()) {
         retire(choice);
+        updateVoices();
         throw Error("无法挂载立绘");
       }
+      updateVoices();
       return true;
     }
 
-    return { configure, setNameFollow, reset, refresh, claim, bindPicker, choose, restore, chooseExternal, selectedRow };
+    // Publish active portraits only. The private choices map remains owned here.
+    let voices;
+    function voiceSource(target) {
+      const choice = choices.get(target.key);
+      if (!choice?.portrait || !matches(target, choice.target)) return null;
+      return extension.seatVoiceSource(target.id, choice.row, choice.label);
+    }
+    function updateVoices() {
+      if (!voices) return;
+      try { voices.refresh(targets); }
+      catch (error) { warn("voice", "他人配音刷新失败 " + error.message); }
+    }
+    function connectVoices(controller) {
+      voices = controller;
+      controller.connect({matches, current, voiceSource});
+      updateVoices();
+    }
+    return { connectVoices, configure, setNameFollow, reset, refresh, claim, bindPicker, choose, restore, chooseExternal, selectedRow };
   };
   // END GENERATED MODULE: other-seat-skin
   otherSeatSkin = createOtherSeatSkin({ window, getContext: () => window.__xcGetLocalSkinScene?.(),
@@ -55656,11 +55898,14 @@
         const item = args[0]?.currentTarget;
         if (!current(page) || !request.valid() || !item || !view.itemList.includes(item)) return;
         page.loading?.abort();
-        if (item.skinData?.__xcTenYearEntry || item.skinData?.__xcMobileEntry) {
+        const data=item.skinData;
+        if (data?.__xcTenYearEntry || data?.__xcMobileEntry) {
+          const {__xcVoicePage:label,__xcTenYearEntry:ten,__xcMobileEntry:mobile}=data;
           const job = page.loading = new window.AbortController();
           const valid = () => !job.signal.aborted && page.loading === job && current(page) &&
-            request.valid() && view.itemList.includes(item);
-          other.chooseExternal(target, item.skinData, job.signal, valid).then(ok => {
+            request.valid() && !item.destroyed && view.itemList.includes(item) && item.skinData===data &&
+            data.__xcVoicePage===label && data.__xcTenYearEntry===ten && data.__xcMobileEntry===mobile;
+          other.chooseExternal(target, data, job.signal, valid).then(ok => {
             if (ok && valid()) closeOther(page);
           }).catch(error => failure('外部皮肤应用失败', error));
         } else if (other.choose(target, item)) closeOther(page);
@@ -55877,7 +56122,7 @@
     function buildBar(page) {
       const Laya = namespace(), bar = new Laya.Sprite(), clip = new Laya.Sprite(), strip = new Laya.Sprite();
       const importWidth=!page.request && extension?.importMedia ? 70 : 0;
-      const width = WIDTH - 40, space = page.request ? 106 : (voice && page.external ? 70 : 0) + importWidth;
+      const width = WIDTH - 40, space = (page.request ? 106 : importWidth) + (voice && page.external ? 70 : 0);
       const clipWidth = width - space - 2 * (ARROW + ARROW_GAP);
       bar.name = 'xcSkinTabs'; bar.size(width, ROW); bar.mouseEnabled = true;
       // Isolate this input before native flat-container handlers see it.
@@ -55933,7 +56178,7 @@
       }
       if (page.request) {
         const reset = new Laya.Sprite(), label = new Laya.Text();
-        reset.name = 'xcOtherSkinReset'; reset.size(100, ROW); reset.pos(width - 100, 0);
+        reset.name = 'xcOtherSkinReset'; reset.size(100, ROW); reset.pos(width - space + 6, 0);
         reset.mouseEnabled = true; label.text = '恢复原皮肤'; label.fontSize = FONT;
         label.align = 'center'; label.valign = 'middle'; label.width = 100; label.height = ROW; label.mouseEnabled = false;
         drawTab({ item: reset, label }, true); reset.addChild(label); bar.addChild(reset);
@@ -55941,7 +56186,8 @@
           event?.stopPropagation?.();
           if (current(page) && page.request.valid() && other.restore(page.request.target)) closeOther(page);
         });
-      } else if (space>importWidth) {
+      }
+      if (voice && page.external) {
         // The native cards are flat draw objects. Keep audition outside their click/submission chain.
         const button = new Laya.Sprite(), caption = new Laya.Text();
         button.name = 'xcTenYearVoiceButton';
@@ -55954,10 +56200,11 @@
         page.voiceButton = button;
         button.on(Laya.Event.CLICK, null, event => {
           event?.stopPropagation?.();
-          if (!current(page) || !button.visible) return;
+          if (!current(page) || !button.visible || (page.request && !page.request.valid())) return;
           const key = page.activeTab, tab = page.tabs.find(t => t.key === key);
           if (tab) voice.open(page.view, tab.label, voiceEntries(page),
-            () => current(page) && page.activeTab === key && page.win.visible !== false);
+            () => current(page) && page.activeTab === key && page.win.visible !== false &&
+              (!page.request || page.request.valid()), page.request);
         });
       }
       page.win.addChild(bar);
@@ -56066,6 +56313,7 @@
     getContext: () => window.__xcGetLocalSkinScene?.(),
     manager: name => window.__xcLayaFacade?.(name),
     getSkills: gid => window.XC?.initMap?.voiceTargets?.[gid], log: voiceLog });
+  otherSeatSkin.connectVoices(tenYearBindings.others);
   const nativeSkinTabs = createNativeSkinTabs({ window, document,
     laya: name => window.__xcLayaFacade?.(name),
     groups: getNativeSkinGroups(), labels: getNativeSkinLabels(),

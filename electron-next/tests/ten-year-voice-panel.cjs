@@ -468,6 +468,53 @@ async function handMobile() {
   assert.equal(e.body.children.length,0);
   assert.equal(e.errors.length+e.timers.size+e.listeners.size,0);
 }
-(async()=>{await integration();await races();await handMobile();await pairedPicker();
+async function otherPlayback(){
+  const code=between('  // BEGIN GENERATED MODULE: ten-year-voice-client','  // BEGIN GENERATED MODULE: skin-catalog-client');
+  const [adapter,controller,view]=new Function(code+'\nreturn [createTenYearVoiceClient,createTenYearVoiceBindings,createTenYearVoice]')();
+  const e=environment(),writes=[],cache=new Map(),skills=[{id:11,name:'甲技'}];
+  const mixer={playSound:url=>url}, original=mixer.playSound;
+  Object.assign(e.window,{AbortController,localStorage:{getItem:()=>null,setItem:(...args)=>writes.push(args)},
+    Laya:{SoundManager:mixer,Loader:{getRes:k=>cache.get(k),cacheRes:(k,v)=>cache.set(k,v),clearRes:k=>cache.delete(k)}}});
+  e.context.selfSeat.IsSelf=true;
+  const general={CardId:9},seat={Index:2,IsSelf:false,General2:general,GetGeneralBySkillIdOnlyId:()=>general,
+    PlaySkillSound(){return mixer.playSound('native',1);}};
+  const target={scene:e.context.scene,self:e.context.selfSeat,key:'2:1',seat,general,id:9,name:'甲',deputy:true};
+  const lines=['one','two'].map((name,i)=>({source:1,conf:1,skill:11,form:0,slot:i+1,title:'甲技',
+    text:name,clips:[[name,true]],refs:[[1,1]]}));
+  const library={query:async()=>({lines,version:'1'})},client=adapter(e.options);
+  client.load=async url=>({url,loaded:true,audioBuffer:{}});
+  const bindings=controller({...e.options,library,client,skins:{label:()=>target.name},getSkills:()=>skills,log:()=>{}});
+  bindings.others.connect({current:t=>t===target,matches:(a,b)=>a===b,
+    voiceSource:()=>({key:'2',label:'甲',revision:1})});
+  const panel=view({...e.options,bindings,library});
+  panel.attach();bindings.others.refresh([target]);
+  panel.open({realGeneralID:9},'甲',[{__xcTenYearEntry:'2',skinname:'甲'}],()=>true,{target});
+  await wait();
+  assert.match(e.body.textContent,/甲 副将/);
+  const buttons=name=>e.body.all('button').filter(b=>b.textContent===name);
+  buttons('绑定')[1].onclick();await wait();
+  assert.match(e.body.textContent,/手动 ×1/);
+  buttons('关闭')[0].onclick();
+  for(let i=0;i<3;i++)assert.equal(seat.PlaySkillSound({ID:11,IsGeneral:true}),'two');
+  bindings.others.refresh([]);
+  assert.equal(seat.PlaySkillSound({ID:11,IsGeneral:true}),'native');
+  panel.detach();
+  assert.equal(mixer.playSound,original);
+  assert.equal(writes.length+cache.size+e.timers.size+e.listeners.size,0);
+  assert.deepEqual(e.errors,[]);
+}
+async function otherPanel(){
+  const e=environment(),target={seat:{Index:2},id:9,name:'甲',deputy:true};
+  let called=0,valid=true;
+  const bindings={editor(){assert.fail('self editor');},others:{
+    worn:()=>({key:'cloud-2'}),
+    editor(t,key){assert.equal(t,target);assert.equal(key,'cloud-2');called++;return null;}
+  }};
+  const panel=create({...e.options,bindings,library:{query:async()=>({lines:[]})}});
+  panel.open({realGeneralID:9},'甲',[1,2].map(i=>({__xcMobileEntry:'cloud-'+i,skinname:String(i)})),()=>valid,{target});
+  await wait();assert.equal(called,1);
+  valid=false;e.tick();assert.equal(e.body.children.length,0);assert.deepEqual(e.errors,[]);
+}
+(async()=>{await otherPlayback();await otherPanel();await integration();await races();await handMobile();await pairedPicker();
   process.stdout.write('PASS assembled picker, read-only voice controls, M10-M12, lifecycle, playback failures, mobile panel\n')})()
   .catch(error=>{process.stderr.write(error.stack);process.exitCode=1;});
