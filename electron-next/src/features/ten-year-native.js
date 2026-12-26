@@ -91,7 +91,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   // Only retain rows currently rendered on our own seat. An update changes
   // the next picker, never the texture or pending callback already on screen.
   const worn = new Map();
-  let versions = catalog.versions, tenVoiceRevision = 0;
+  let versions = catalog.versions, tenVoiceRevision = 0, seatCatalogRevision = 0;
   let staticCount = catalog.skins.length, dynamicCount = dynamicCatalog.length;
   // Only include live keys and asset slots. On a new browser session reproject
   // complete rows against these slots without reusing an old append offset.
@@ -117,6 +117,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       mediaRevision++;
     }
     if (ten) {
+      seatCatalogRevision++;
       for (const key of ten.remove) rows.delete(String(key));
       for (const row of ten.rows) rows.set(String(row[0]),row);
       versions=ten.versions;
@@ -389,6 +390,10 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     await validate(row, signal, true);
     if (!active || signal.aborted || rowFor(key) !== row) throw Error('皮肤目录已变化');
     return { row, label:data.__xcVoicePage, url:urls(row).big };
+  }
+  // Failed automatic restores can retry once the catalog or offline media arrives.
+  function seatSourceRevision() {
+    return active ? lifecycle + '/' + seatCatalogRevision + '/' + mediaRevision : '';
   }
   // Other players use their own Laya layer as the player key. Never route them
   // through targetFor(), setChoice(), self voice, gear or the self entrance map.
@@ -1549,7 +1554,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     if (!latest || sourceLabel(gid, latest, label) !== label) return null;
     return {key, label, revision:latest[10] ? mediaRevision : tenVoiceRevision};
   }
-  return { bindSeatPreview, seatVoiceSource, seatSource, seatMotion, attach, detach, updateCatalog, catalogSnapshot, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
+  return { bindSeatPreview, seatVoiceSource, seatSourceRevision, seatSource, seatMotion, attach, detach, updateCatalog, catalogSnapshot, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
     unmountSettings, setScales, getScales: () => {
       const { static, dynamic } = displayFor(targetFor()); return { static, dynamic };
     },

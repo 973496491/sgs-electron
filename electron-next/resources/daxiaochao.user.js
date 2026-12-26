@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         三国杀打小抄
 // @namespace    https://xxxxxxxxxxxxxx/scripts/448004
-// @version      2.0.5
+// @version      2.0.6
 // @author       小麦 孤独尊
 // @description  打小抄支持网页版和微端，微端文件请加群 830137048
 // @icon         https://xxxxxxxxxxxx/bfs/new_dyn/17ec41a0ca79633b77399065ab80da3f2138912.png
@@ -33,7 +33,7 @@
   const window = typeof unsafeWindow === "object" && unsafeWindow || globalThis.window;
 
   // Synchronized from electron-next/version.json by npm run build:userscript.
-  const XIAOCHAO_VERSION = "2.0.5";
+  const XIAOCHAO_VERSION = "2.0.6";
 
   // Hand off once to the installed main-process module; navigation leaves no renderer callbacks behind.
   function bootstrapLocalReleaseUpdates() {
@@ -37369,7 +37369,7 @@
     { json2html: _0x2c2351, array2table: _0x216df9 } = window.XC,
     _0x46e1d4 = C3rHCNrFDgLTzq();
   const _0x378fb5 =
-      "1: 添加牌局结算屏蔽; 2: 优化本地皮肤"
+      "1: 添加局内替换其他玩家皮肤/台词"
         [_0x41a3d0(555)](/；/g, _0x41a3d0(526))
         [_0x41a3d0(555)](/;/g, _0x41a3d0(526));
   // Owns only the fallback dimensions, resize listener and polling lifecycle.
@@ -46354,7 +46354,7 @@
     let preferences, control, caption, panel, lastOtherKey = "";
     const options = [
       ["skin", "本地皮肤", "使用本地皮肤和同名武将互通"],
-      ["otherPlayers", "切换他人皮肤", "悬停已亮出的武将换肤，仅本机本局可见"],
+      ["otherPlayers", "切换他人皮肤", "悬停亮将换肤，本机所有账号按武将记忆皮肤和台词"],
       ["vertical", "竖向名字", "将本人的武将名字从横排改为竖排"],
       ["skinName", "皮肤名字", "显示当前皮肤所属的武将版本名"],
     ];
@@ -50594,7 +50594,7 @@
     // Only retain rows currently rendered on our own seat. An update changes
     // the next picker, never the texture or pending callback already on screen.
     const worn = new Map();
-    let versions = catalog.versions, tenVoiceRevision = 0;
+    let versions = catalog.versions, tenVoiceRevision = 0, seatCatalogRevision = 0;
     let staticCount = catalog.skins.length, dynamicCount = dynamicCatalog.length;
     // Only include live keys and asset slots. On a new browser session reproject
     // complete rows against these slots without reusing an old append offset.
@@ -50620,6 +50620,7 @@
         mediaRevision++;
       }
       if (ten) {
+        seatCatalogRevision++;
         for (const key of ten.remove) rows.delete(String(key));
         for (const row of ten.rows) rows.set(String(row[0]),row);
         versions=ten.versions;
@@ -50892,6 +50893,10 @@
       await validate(row, signal, true);
       if (!active || signal.aborted || rowFor(key) !== row) throw Error('皮肤目录已变化');
       return { row, label:data.__xcVoicePage, url:urls(row).big };
+    }
+    // Failed automatic restores can retry once the catalog or offline media arrives.
+    function seatSourceRevision() {
+      return active ? lifecycle + '/' + seatCatalogRevision + '/' + mediaRevision : '';
     }
     // Other players use their own Laya layer as the player key. Never route them
     // through targetFor(), setChoice(), self voice, gear or the self entrance map.
@@ -52052,7 +52057,7 @@
       if (!latest || sourceLabel(gid, latest, label) !== label) return null;
       return {key, label, revision:latest[10] ? mediaRevision : tenVoiceRevision};
     }
-    return { bindSeatPreview, seatVoiceSource, seatSource, seatMotion, attach, detach, updateCatalog, catalogSnapshot, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
+    return { bindSeatPreview, seatVoiceSource, seatSourceRevision, seatSource, seatMotion, attach, detach, updateCatalog, catalogSnapshot, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
       unmountSettings, setScales, getScales: () => {
         const { static, dynamic } = displayFor(targetFor()); return { static, dynamic };
       },
@@ -53677,6 +53682,9 @@
       const raw = window.localStorage.getItem(storageKey);
       const legacy = raw == null;
       const data = JSON.parse(legacy ? (window.localStorage.getItem('xcTenYearVoiceBindings.v1') ?? '{}') : raw);
+      return parseProfiles(data,legacy);
+    }
+    function parseProfiles(data,legacy) {
       if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('配音配置损坏');
       const entries = Object.entries(data).map(([key,profile]) => {
         const manual = legacy ? profile.slots : profile.manual;
@@ -53695,6 +53703,32 @@
     }
     // An empty v2 map is authoritative even after clearing the last migrated profile.
     let saved = safe(readProfiles);
+
+    // Other-player defaults are client-wide. Snapshot at reveal; editing a live
+    // slot publishes only that skin, never the other slots' in-match overrides.
+    const otherKey=gid=>'xcOtherSeatVoices.v1:'+gid;
+    function readOtherProfiles(gid) {
+      const raw=window.localStorage.getItem(otherKey(gid));
+      const profiles=parseProfiles(JSON.parse(raw ?? '{}'),false);
+      for (const profile of Object.values(profiles)) delete profile.manual.victory;
+      return profiles;
+    }
+    function newSlot(target) {
+      let profiles;
+      try { profiles=readOtherProfiles(target.id); }
+      catch (error) { log('读取他人配音失败 '+target.id+' '+error.message); }
+      return {target,profiles:new Map(Object.entries(profiles || {}))};
+    }
+    function saveOther(slot,skin,profile) {
+      if (!validSlot(slot)) throw Error('座位已变化');
+      const gid=slot.target.id;
+      // Merge with current storage so an old slot cannot revert edits to another skin.
+      const latest=readOtherProfiles(gid);
+      const next={...profile,autoPolicy:1};
+      window.localStorage.setItem(otherKey(gid),JSON.stringify({...latest,[skin]:next}));
+      slot.profiles.set(skin,next);
+      syncOtherSeat(slot.target.seat);
+    }
 
     function targets(gid) {
       const list = [];
@@ -53769,7 +53803,7 @@
 
     function editor(gid, skin, label, result, slot) {
       const user = account(getContext()), key = keyOf(user,gid,skin);
-      if (!user || !(Number(gid)>0)) return null;
+      if ((!slot && !user) || !(Number(gid)>0)) return null;
       const profile = () => slot ? slot.profiles.get(skin) : saved?.[key];
       const options = [...targets(gid), ...kindTargets(result, profile()?.manual)
         .filter(o => !slot || o.id !== 'victory')];
@@ -53781,13 +53815,8 @@
         return slot || saved ? profile() || defaults : {...defaults,enabled:false};
       }
       function save(profile) {
+        if (slot) return saveOther(slot,skin,profile);
         if (!active || account(getContext()) !== user) throw Error('当前账号已变化');
-        if (slot) {
-          if (!validSlot(slot)) throw Error('座位已变化');
-          slot.profiles.set(skin,profile);
-          syncOtherSeat(slot.target.seat);
-          return;
-        }
         if (!saved) throw Error('配音配置损坏');
         const latest = readProfiles();
         if (JSON.stringify(latest[key]) !== JSON.stringify(saved?.[key])) throw Error('配音设置已变更，请重新加载');
@@ -53879,11 +53908,11 @@
         clear: () => save({manual:{},auto:defaultAuto(),enabled:false}) };
     }
 
-    function live() {
+    function live(other=false) {
       if (!active) return;
       const ctx = getContext(), scene = ctx?.scene, seat = ctx?.selfSeat;
       if (!scene || scene.destroyed || scene.replayBar || scene.IsReplay || scene.IsViewer || scene.SelfSeatUi?.viewer || !seat ||
-          seat.IsSelf !== true || seat.destroyed || !account(ctx)) return;
+          seat.IsSelf !== true || seat.destroyed || (!other && !account(ctx))) return;
       const game = manager('GameContext');
       if (game?.IsViewer || game?.IsMatchOB || game?.IsPokerDDZ || game?.IsViewerOrReplay?.() ||
           (game?.SelfSeat && game.SelfSeat !== seat) || (scene.SelfSeatUi?.seat && scene.SelfSeatUi.seat !== seat)) return;
@@ -54212,7 +54241,7 @@
       releaseVictory();
       sync();
     }
-    // Independent, match-local profiles. A seat shares one subscription across both slots.
+    // Independent live slots. A seat shares one subscription across both slots.
     const slots=new Map(), otherSessions=new Map(), queue=[];
     let bridge, loading=0;
     // Both generals can use the same file. Retiring one must not abort the
@@ -54251,7 +54280,7 @@
       }
     }
     function validSlot(slot) {
-      const t=slot.target, ctx=live();
+      const t=slot.target, ctx=live(true);
       return !!ctx && ctx.scene===t.scene && ctx.seat===t.self &&
         slots.get(t.key)===slot && !!bridge.current(t);
     }
@@ -54303,12 +54332,12 @@
       });
     }
     function refreshOthers(targets) {
-      const ctx=active && targets.length && safe(live);
+      const ctx=active && targets.length && safe(()=>live(true));
       const current=new Map();
       if (ctx) for (const t of targets) {
         if (t.scene!==ctx.scene || t.self!==ctx.seat) continue;
         const old=slots.get(t.key);
-        current.set(t.key,old && bridge.matches(old.target,t) ? old : {target:t,profiles:new Map()});
+        current.set(t.key,old && bridge.matches(old.target,t) ? old : newSlot(t));
       }
       slots.clear();
       for (const [key,slot] of current) slots.set(key,slot);
@@ -54434,7 +54463,7 @@
       dialog.setAttribute('aria-modal', 'true');
       const mixed = entries.some(entry=>entry.__xcMobileEntry);
       const target = request?.target;
-      const prefix = target ? '座位 '+target.seat.Index+' · '+target.name+(target.deputy?' 副将':' 主将')+' · 仅本局 · ' : '';
+      const prefix = target ? '座位 '+target.seat.Index+' · '+target.name+(target.deputy?' 副将':' 主将')+' · 本机记忆 · ' : '';
       const heading = prefix + label + (mixed ? ' · 皮肤配音' : ' · 十周年台词');
       dialog.setAttribute('aria-label',heading);
       const header = add(dialog, 'header');
@@ -54620,7 +54649,7 @@
             message.textContent = note;
           } catch (error) {
             log('绑定未保存 ' + error.message);
-            message.textContent = request ? '绑定未保存，请重新打开该座位' : '绑定未保存，请检查账号及本地存储';
+            message.textContent = request ? '绑定未保存，请检查座位及本机存储' : '绑定未保存，请检查账号及本地存储';
           }
         }
         target.onchange = () => {
@@ -54884,6 +54913,8 @@
     }
     const owners = new Map();
     function reset() {
+      for (const job of recalls.values()) job.controller?.abort();
+      recalls.clear();
       targets = [];
       updateVoices();
       warned.clear(); lastState = "";
@@ -54981,6 +55012,7 @@
         }
         if (rendered !== choice.skin.id && !draw(t, choice.skin)) retire(choice);
       }
+      syncRemembered();
       if (pending && !pending.valid()) cancelPending();
       if (picker && !picker.job.valid()) closePicker();
       const laya = window.Laya || window.laya, desired = new Set();
@@ -55300,6 +55332,78 @@
     }
 
     const choices = new Map(), drawing = new WeakSet(), loads = new WeakMap();
+    // Preferences belong to the client and exact OL general. Each visible slot
+    // takes its own snapshot once, so editing one copy never redraws another.
+    const recalls = new Map();
+    const preferenceKey = t => "xcOtherSeatSkin.v1:" + t.id;
+    function remember(t, value) {
+      try {
+        if (value) window.localStorage.setItem(preferenceKey(t), JSON.stringify(value));
+        else window.localStorage.removeItem(preferenceKey(t));
+      } catch (error) {
+        log("保存他人皮肤失败 gid=" + t.id + " " + error.message);
+        notify(value ? "皮肤已应用，但未能保存到本机" : "已恢复当前头像，但未能清除本机记忆");
+      }
+    }
+    function stopRecall(t) {
+      recalls.get(t.key)?.controller?.abort();
+      recalls.set(t.key, {target:t});
+    }
+    function syncRemembered() {
+      for (const [key, job] of recalls) {
+        if (targets.some(t => matches(t, job.target))) continue;
+        recalls.delete(key);
+        job.controller?.abort();
+      }
+      for (const t of targets) {
+        if (drawing.has(t.avatar)) continue;
+        let job = recalls.get(t.key);
+        try {
+          if (!job) {
+            job = {target:t};
+            recalls.set(t.key,job);
+            if (choices.has(t.key)) continue;
+            const raw = window.localStorage?.getItem(preferenceKey(t));
+            if (raw) job.pref = JSON.parse(raw);
+          }
+          const pref = job.pref;
+          if (!pref || job.controller) continue;
+          if (pref.type === "ol") {
+            job.pref = null;
+            const {id, dynamic} = pref;
+            if (!Number.isSafeInteger(id) || id < 0 || typeof dynamic !== "boolean") throw Error("OL 皮肤记录无效");
+            if (id && !extension?.skinSource?.(t.id,id) &&
+                !manager()?.GetOnlineSKinList?.(t.id,false,false)?.some(row => Number(row.skinID) === id))
+              throw Error("当前武将已无该 OL 皮肤");
+            if (current(t)) applyNative(t,id,dynamic);
+          } else {
+            if (!["ten","mobile"].includes(pref.type) || typeof pref.key !== "string" || !pref.key ||
+                typeof pref.label !== "string" || !pref.label) {
+              job.pref = null;
+              throw Error("跨端皮肤记录无效");
+            }
+            const clip = t.avatar.scrollRect;
+            if (!((clip?.width || t.avatar.width) > 0 && (clip?.height || t.avatar.height) > 0)) continue;
+            const revision = extension?.seatSourceRevision?.() ?? "ready";
+            if (!revision || job.revision === revision) continue;
+            job.revision = revision;
+            job.controller = new window.AbortController();
+            recallPortrait(job,pref);
+          }
+        } catch (error) { warn("recall:"+t.key+":"+t.id,"恢复他人皮肤失败 gid="+t.id+" "+error.message); }
+      }
+    }
+    async function recallPortrait(job,pref) {
+      const {target:t,controller:{signal}} = job;
+      const field = pref.type === "mobile" ? "__xcMobileEntry" : "__xcTenYearEntry";
+      const valid = () => recalls.get(t.key) === job && !signal.aborted && !!current(t);
+      try {
+        const source = await extension.seatSource(t.id,{[field]:pref.key,__xcVoicePage:pref.label},signal);
+        if (valid() && await showPortrait(t,source,signal,valid)) job.pref = null;
+      } catch (error) {
+        if (valid()) log("恢复他人立绘失败 gid="+t.id+" "+pref.key+" "+error.message);
+      } finally { job.controller = null; }
+    }
     const nameOverrides = new Map();
     const plainName = value => String(value || "").replace(/<[^>]*>/g, "").trim();
     function nameNode(target) {
@@ -55408,6 +55512,8 @@
     function restore(target) {
       const live = current(target);
       if (!live) return false;
+      stopRecall(live);
+      remember(live,null);
       const choice = choices.get(live.key);
       if (choice && matches(choice.target, live)) retire(choice);
       updateVoices();
@@ -55418,8 +55524,15 @@
       if (!t || !item || item.destroyed || item.skinData?.__xcTenYearEntry || item.skinData?.__xcMobileEntry) return false;
       const id = Number(item.SkinID);
       if (!Number.isSafeInteger(id) || id < 0) return false;
+      stopRecall(t);
+      const dynamic = !!item.DynamicState;
+      if (!applyNative(t,id,dynamic)) return false;
+      remember(t,{type:"ol",id,dynamic});
+      return true;
+    }
+    function applyNative(t,id,dynamic) {
       const base = nativeSkin(t), previous = choices.get(t.key);
-      const skin = { id, form: base.id === id ? base.form : 1, dynamic: !!item.DynamicState };
+      const skin = { id, form: base.id === id ? base.form : 1, dynamic };
       if (!draw(t, skin)) {
         if (current(t)) draw(t, previous?.skin && matches(previous.target, t) ? previous.skin : base);
         notify("该头像暂时无法换肤，已保留原选择");
@@ -55436,10 +55549,14 @@
       return matches(choice?.target, target) ? choice.row || null : null;
     }
     async function chooseExternal(target, data, signal, valid) {
+      if (!valid() || !current(target)) return false;
+      stopRecall(target);
       try {
         const source = await extension.seatSource(target.id, data, signal);
         if (!valid()) return false;
-        return await showPortrait(target, source, signal, valid);
+        if (!await showPortrait(target, source, signal, valid) || !valid()) return false;
+        remember(target,{type:source.row[10] ? "mobile" : "ten",key:String(source.row[0]),label:source.label});
+        return true;
       } catch (error) {
         if (valid()) {
           log("选择失败 " + error.message);

@@ -1,11 +1,12 @@
 'use strict';
 const assert=require('node:assert/strict');
 const create=require('../src/adapters/ten-year-voice-client');
-const groups=new Map(), cache=new Map(), played=[];
+const groups=new Map(), cache=new Map(), played=[], prefs=new Map();
 const timer={onTimerLoop(){},delayPlayOver(){},generalSkillSoundDelayDic:{getStringKey:k=>groups.get(k)}};
 const mixer={playSound(url){played.push(url);return url;}}, original=mixer.playSound;
 const window={Laya:{SoundManager:mixer,Loader:{getRes:k=>cache.get(k),cacheRes:(k,v)=>cache.set(k,v),clearRes:k=>cache.delete(k)},
- timer:{_handlers:[{caller:timer,method:timer.onTimerLoop}]}},localStorage:{getItem:()=>null},AbortController,setTimeout,clearTimeout};
+ timer:{_handlers:[{caller:timer,method:timer.onTimerLoop}]}},localStorage:{getItem:k=>prefs.get(k)??null,
+   setItem:(k,v)=>prefs.set(k,v)},AbortController,setTimeout,clearTimeout};
 const client=create({window,log:()=>{}});
 function seat(Index){
  return {Index,IsSelf:Index===0,General:{CardId:9},GetGeneralBySkillIdOnlyId(){return this.General;},
@@ -175,6 +176,25 @@ async function integration(){
   targets[0].off=true;assert.equal(b.PlaySkillSound(skill),'native');
   targets=[];assert.equal(c.PlaySkillSound(skill),'native');
   other.refresh(targets);assert.throws(()=>edit[1].clear());
+  assert.deepEqual([...prefs.keys()],['xcOtherSeatVoices.v1:9']);
+  ctx.account=321;
+  const d=seat(7);
+  targets=[{scene:ctx.scene,self:a,key:'7:0',seat:d,general:d.General,id:9}];
+  other.refresh(targets);await tick();
+  assert.equal(d.PlaySkillSound(skill),'a');assert.equal(d.PlaySkillSound(skill),'a');
+  const restored=other.editor(targets[0],source.key,source.label,data);
+  assert.equal(restored.current().manual['skill:8'].clips.length,1);
+  restored.setAuto({sameName:false,randomTargets:['skill:8']});
+  restored.setEnabled(false);
+  other.refresh([]);delete ctx.account;other.refresh(targets);await tick();
+  const muted=other.editor(targets[0],source.key,source.label,data);
+  assert.equal(muted.current().enabled,false);assert.equal(muted.current().auto.sameName,false);
+  assert.deepEqual(muted.current().auto.randomTargets,['skill:8']);
+  assert.equal(d.PlaySkillSound(skill),'native');
+  assert.equal(other.editor(targets[0],'cloud-2',source.label,data).configured(),false);
+  muted.clear();other.refresh([]);other.refresh(targets);
+  const cleared=other.editor(targets[0],source.key,source.label,data);
+  assert.deepEqual(cleared.current().manual,{});assert.equal(cleared.current().enabled,false);
   bindings.detach();assert.equal(mixer.playSound,original);
 }
 (async()=>{

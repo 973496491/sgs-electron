@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { harness } = require('./native-skin-tabs.cjs');
 const create = require('../src/features/other-seat-skin');
 const tabs = require('../src/features/native-skin-tabs');
-function setup(extension,voice) {
+function setup(extension,voice,prefs=new Map()) {
   let skin, request, registrations=0, context, dispatcher, picker;
   const h=harness({extraArgs:()=>request?[request]:[], prepareView(){registrations++;},
     createTabs(args) {
@@ -13,6 +13,7 @@ function setup(extension,voice) {
       return tabs({...args,other:skin,extension,voice});
     }});
   h.window.Laya.stage={}; h.window.AbortController=AbortController;
+  h.window.localStorage={getItem:k=>prefs.get(k)??null,setItem:(k,v)=>prefs.set(k,v),removeItem:k=>prefs.delete(k)};
   h.window.Image=class {
     naturalWidth=256; naturalHeight=300;
     set src(v){if(v)queueMicrotask(()=>this.onload?.());}
@@ -55,7 +56,7 @@ function setup(extension,voice) {
     finally {request=null;}
   }};
   h.tabs.attach();skin.configure(true);
-  return {a,b,mine,scene,skin,h,context,delayed,dispatcher,get registrations(){return registrations;},
+  return {a,b,mine,scene,skin,h,context,delayed,dispatcher,prefs,get registrations(){return registrations;},
     open(ui=a,n=0){ui.otherTopManager.OnSomeTextureOver();ui.buttons[n].click();return picker;}};
 }
 function card(p,id){return p.view.itemList.find(i=>i.SkinID===id);}
@@ -89,6 +90,38 @@ function ol() {
   for(const key of ['IsViewer','IsReplay']){scene[key]=true;skin.configure(true);top.OnSomeTextureOver();assert(!a.buttons.length);skin.configure(false);scene[key]=false;}
   h.tabs.detach();
 }
+function rememberOL() {
+  const first=setup();
+  const p=first.open();
+  card(p,38902).click();
+  first.skin.refresh();
+  assert.equal(first.b.seatAvatar.skinItemID,38901);
+  assert.deepEqual(p.view.sent,[]);
+  first.skin.configure(false);first.h.tabs.detach();
+  const f=setup(null,null,first.prefs);
+  const {a,b,mine,skin,context,prefs}=f;
+  assert.deepEqual([a,b,mine].map(t=>t.seatAvatar.skinItemID),[38902,38902,38901]);
+  assert.equal(f.registrations,0);
+  skin.reset();context.account=987;a.seat.PlayerInfo.ClientId=200;
+  a.seat.IsFaceUp=n=>a.seat.revealed && n===0;
+  b.seat.General.CardId=b.seat.GeneralId=528;
+  skin.refresh();
+  assert.equal(a.seatAvatar.skinItemID,38901);
+  assert.equal(b.seatAvatar.skinItemID,38901);
+  a.seat.revealed=true;skin.refresh();
+  assert.equal(a.seatAvatar.skinItemID,38902);
+  card(f.open(),0).click();
+  skin.reset();skin.refresh();assert.equal(a.seatAvatar.skinItemID,0);
+  const panel=f.open();
+  panel.win.children.find(c=>c.name==='xcSkinTabs').children.find(c=>c.name==='xcOtherSkinReset').click();
+  assert.equal(prefs.size,0);skin.reset();skin.refresh();
+  assert.equal(a.seatAvatar.skinItemID,38901);
+  prefs.set('xcOtherSeatSkin.v1:389','{"type":"ol","id":12345678,"dynamic":false}');
+  skin.reset();skin.refresh();assert.equal(a.seatAvatar.skinItemID,38901);
+  prefs.set('xcOtherSeatSkin.v1:389','{');skin.reset();skin.refresh();
+  assert.equal(a.seatAvatar.skinItemID,38901);
+  skin.configure(false);f.h.tabs.detach();
+}
 async function cross() {
   const actors=new Set(), enters=[];
   const player={attach(){},reset(){},detach(){},prepare(){},stop(layer){actors.delete(layer);},
@@ -99,8 +132,8 @@ async function cross() {
   const mobile={byId:new Map([[phone[0],phone]]),pages:new Map([[1,new Map([['甲',[phone]]])]]),
     urls:()=>({seat:'seat',big:'big'}),ready:()=>true,hasMotion:()=>true,profile:()=>({}),
     watch(){},validate:async()=>true,clear(){},motion:player};
-  let request;
-  const f=setup((window,getContext,storage)=>require('../src/features/ten-year-native')({
+  let request,extension;
+  const f=setup((window,getContext,storage)=>extension=require('../src/features/ten-year-native')({
     window,getContext,storage, getAvatars:()=>[], loadImage:async()=>({width:256,height:300}),
     catalog:{generals:[[389,1,'甲']],skins:[]},dynamicCatalog:[ten],dynamic:player,mobile
   }),{open(_v,label,entries,live,job){assert(live());assert(entries.length);request=job;},close(){}});
@@ -138,12 +171,31 @@ async function cross() {
     assert.deepEqual(active.map(v=>v.key),[ten[0],phone[0]]);
     pending.win.Close();assert.deepEqual(pending.view.sent,[]);
   }
-  card(f.open(a),38902).click();assert.equal(actors.size,1);assert.equal(a.seatAvatar.skinTex.visible,true);
+  assert.deepEqual([...f.prefs.keys()],['xcOtherSeatSkin.v1:389']);
+  skin.reset();f.context.account=123;skin.refresh();await tick();
+  assert.deepEqual(active.map(v=>v.key),[phone[0],phone[0]]);
+  // Reopen with a cold catalog and an avatar that is not laid out yet.
+  skin.reset();mobile.byId.clear();a.seatAvatar.width=0;skin.refresh();await tick();
+  assert.equal(actors.size,0);
+  mobile.byId.set(phone[0],phone);
+  extension.updateCatalog({ten:{rows:[],remove:[],versions:[]}});
+  skin.refresh();await tick();assert.equal(actors.size,1);
+  a.seatAvatar.width=146;skin.refresh();await tick();assert.equal(actors.size,2);
+  assert.deepEqual(active.map(v=>v.key),[phone[0],phone[0]]);
+  select(a,'__xcTenYearEntry');await tick();
+  skin.reset();skin.refresh();await tick();
+  assert.deepEqual(active.map(v=>v.key),[ten[0],ten[0]]);
+  select(b,'__xcMobileEntry');await tick();
+  skin.reset();skin.refresh();
+  // Explicit OL choice wins while both automatic portraits are loading.
+  card(f.open(a),38902).click();await tick();
+  assert.equal(actors.size,1);assert.equal(a.seatAvatar.skinTex.visible,true);
   assert.equal(b.seatAvatar.skinTex.visible,false);assert.deepEqual(first.view.sent,[]);
   assert.deepEqual(active.map(v=>v.key),[phone[0]]);
   skin.configure(false);assert.deepEqual(active,[]);assert.equal(actors.size,0);assert.equal(b.seatAvatar.skinTex.visible,true);
   h.tabs.detach();
 }
 ol();
+rememberOL();
 cross().then(()=>process.stdout.write('other-seat-skin: ten-year/mobile seat layers, motion and stale selection passed\n')).catch(e=>{process.stderr.write(e.stack);process.exitCode=1;});
 process.stdout.write('other-seat-skin: OL selector, secondary slots, stale callbacks, restore and account isolation passed\n');

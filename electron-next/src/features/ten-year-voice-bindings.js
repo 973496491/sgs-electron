@@ -44,6 +44,9 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     const raw = window.localStorage.getItem(storageKey);
     const legacy = raw == null;
     const data = JSON.parse(legacy ? (window.localStorage.getItem('xcTenYearVoiceBindings.v1') ?? '{}') : raw);
+    return parseProfiles(data,legacy);
+  }
+  function parseProfiles(data,legacy) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error('配音配置损坏');
     const entries = Object.entries(data).map(([key,profile]) => {
       const manual = legacy ? profile.slots : profile.manual;
@@ -62,6 +65,32 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
   }
   // An empty v2 map is authoritative even after clearing the last migrated profile.
   let saved = safe(readProfiles);
+
+  // Other-player defaults are client-wide. Snapshot at reveal; editing a live
+  // slot publishes only that skin, never the other slots' in-match overrides.
+  const otherKey=gid=>'xcOtherSeatVoices.v1:'+gid;
+  function readOtherProfiles(gid) {
+    const raw=window.localStorage.getItem(otherKey(gid));
+    const profiles=parseProfiles(JSON.parse(raw ?? '{}'),false);
+    for (const profile of Object.values(profiles)) delete profile.manual.victory;
+    return profiles;
+  }
+  function newSlot(target) {
+    let profiles;
+    try { profiles=readOtherProfiles(target.id); }
+    catch (error) { log('读取他人配音失败 '+target.id+' '+error.message); }
+    return {target,profiles:new Map(Object.entries(profiles || {}))};
+  }
+  function saveOther(slot,skin,profile) {
+    if (!validSlot(slot)) throw Error('座位已变化');
+    const gid=slot.target.id;
+    // Merge with current storage so an old slot cannot revert edits to another skin.
+    const latest=readOtherProfiles(gid);
+    const next={...profile,autoPolicy:1};
+    window.localStorage.setItem(otherKey(gid),JSON.stringify({...latest,[skin]:next}));
+    slot.profiles.set(skin,next);
+    syncOtherSeat(slot.target.seat);
+  }
 
   function targets(gid) {
     const list = [];
@@ -136,7 +165,7 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
 
   function editor(gid, skin, label, result, slot) {
     const user = account(getContext()), key = keyOf(user,gid,skin);
-    if (!user || !(Number(gid)>0)) return null;
+    if ((!slot && !user) || !(Number(gid)>0)) return null;
     const profile = () => slot ? slot.profiles.get(skin) : saved?.[key];
     const options = [...targets(gid), ...kindTargets(result, profile()?.manual)
       .filter(o => !slot || o.id !== 'victory')];
@@ -148,13 +177,8 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
       return slot || saved ? profile() || defaults : {...defaults,enabled:false};
     }
     function save(profile) {
+      if (slot) return saveOther(slot,skin,profile);
       if (!active || account(getContext()) !== user) throw Error('当前账号已变化');
-      if (slot) {
-        if (!validSlot(slot)) throw Error('座位已变化');
-        slot.profiles.set(skin,profile);
-        syncOtherSeat(slot.target.seat);
-        return;
-      }
       if (!saved) throw Error('配音配置损坏');
       const latest = readProfiles();
       if (JSON.stringify(latest[key]) !== JSON.stringify(saved?.[key])) throw Error('配音设置已变更，请重新加载');
@@ -246,11 +270,11 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
       clear: () => save({manual:{},auto:defaultAuto(),enabled:false}) };
   }
 
-  function live() {
+  function live(other=false) {
     if (!active) return;
     const ctx = getContext(), scene = ctx?.scene, seat = ctx?.selfSeat;
     if (!scene || scene.destroyed || scene.replayBar || scene.IsReplay || scene.IsViewer || scene.SelfSeatUi?.viewer || !seat ||
-        seat.IsSelf !== true || seat.destroyed || !account(ctx)) return;
+        seat.IsSelf !== true || seat.destroyed || (!other && !account(ctx))) return;
     const game = manager('GameContext');
     if (game?.IsViewer || game?.IsMatchOB || game?.IsPokerDDZ || game?.IsViewerOrReplay?.() ||
         (game?.SelfSeat && game.SelfSeat !== seat) || (scene.SelfSeatUi?.seat && scene.SelfSeatUi.seat !== seat)) return;
@@ -579,7 +603,7 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     releaseVictory();
     sync();
   }
-  // Independent, match-local profiles. A seat shares one subscription across both slots.
+  // Independent live slots. A seat shares one subscription across both slots.
   const slots=new Map(), otherSessions=new Map(), queue=[];
   let bridge, loading=0;
   // Both generals can use the same file. Retiring one must not abort the
@@ -618,7 +642,7 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     }
   }
   function validSlot(slot) {
-    const t=slot.target, ctx=live();
+    const t=slot.target, ctx=live(true);
     return !!ctx && ctx.scene===t.scene && ctx.seat===t.self &&
       slots.get(t.key)===slot && !!bridge.current(t);
   }
@@ -670,12 +694,12 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     });
   }
   function refreshOthers(targets) {
-    const ctx=active && targets.length && safe(live);
+    const ctx=active && targets.length && safe(()=>live(true));
     const current=new Map();
     if (ctx) for (const t of targets) {
       if (t.scene!==ctx.scene || t.self!==ctx.seat) continue;
       const old=slots.get(t.key);
-      current.set(t.key,old && bridge.matches(old.target,t) ? old : {target:t,profiles:new Map()});
+      current.set(t.key,old && bridge.matches(old.target,t) ? old : newSlot(t));
     }
     slots.clear();
     for (const [key,slot] of current) slots.set(key,slot);

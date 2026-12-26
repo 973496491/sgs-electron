@@ -473,7 +473,9 @@ async function otherPlayback(){
   const [adapter,controller,view]=new Function(code+'\nreturn [createTenYearVoiceClient,createTenYearVoiceBindings,createTenYearVoice]')();
   const e=environment(),writes=[],cache=new Map(),skills=[{id:11,name:'甲技'}];
   const mixer={playSound:url=>url}, original=mixer.playSound;
-  Object.assign(e.window,{AbortController,localStorage:{getItem:()=>null,setItem:(...args)=>writes.push(args)},
+  const storage=new Map();
+  Object.assign(e.window,{AbortController,localStorage:{getItem:key=>storage.get(key)??null,
+    setItem:(key,value)=>{writes.push([key,value]);storage.set(key,value);}},
     Laya:{SoundManager:mixer,Loader:{getRes:k=>cache.get(k),cacheRes:(k,v)=>cache.set(k,v),clearRes:k=>cache.delete(k)}}});
   e.context.selfSeat.IsSelf=true;
   const general={CardId:9},seat={Index:2,IsSelf:false,General2:general,GetGeneralBySkillIdOnlyId:()=>general,
@@ -483,9 +485,13 @@ async function otherPlayback(){
     text:name,clips:[[name,true]],refs:[[1,1]]}));
   const library={query:async()=>({lines,version:'1'})},client=adapter(e.options);
   client.load=async url=>({url,loaded:true,audioBuffer:{}});
-  const bindings=controller({...e.options,library,client,skins:{label:()=>target.name},getSkills:()=>skills,log:()=>{}});
-  bindings.others.connect({current:t=>t===target,matches:(a,b)=>a===b,
-    voiceSource:()=>({key:'2',label:'甲',revision:1})});
+  function bootBindings(){
+    const bindings=controller({...e.options,library,client,skins:{label:()=>target.name},getSkills:()=>skills,log:()=>{}});
+    bindings.others.connect({current:t=>t===target,matches:(a,b)=>a===b,
+      voiceSource:()=>({key:'2',label:'甲',revision:1})});
+    return bindings;
+  }
+  const bindings=bootBindings();
   const panel=view({...e.options,bindings,library});
   panel.attach();bindings.others.refresh([target]);
   panel.open({realGeneralID:9},'甲',[{__xcTenYearEntry:'2',skinname:'甲'}],()=>true,{target});
@@ -500,7 +506,14 @@ async function otherPlayback(){
   assert.equal(seat.PlaySkillSound({ID:11,IsGeneral:true}),'native');
   panel.detach();
   assert.equal(mixer.playSound,original);
-  assert.equal(writes.length+cache.size+e.timers.size+e.listeners.size,0);
+  e.context.account=888;
+  const again=bootBindings();
+  again.attach();again.others.refresh([target]);await wait();
+  for(let i=0;i<3;i++)assert.equal(seat.PlaySkillSound({ID:11,IsGeneral:true}),'two');
+  again.detach();
+  assert.equal(mixer.playSound,original);
+  assert.deepEqual(writes.map(x=>x[0]),['xcOtherSeatVoices.v1:9']);
+  assert.equal(cache.size+e.timers.size+e.listeners.size,0);
   assert.deepEqual(e.errors,[]);
 }
 async function otherPanel(){

@@ -66,6 +66,8 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
   }
   const owners = new Map();
   function reset() {
+    for (const job of recalls.values()) job.controller?.abort();
+    recalls.clear();
     targets = [];
     updateVoices();
     warned.clear(); lastState = "";
@@ -163,6 +165,7 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
       }
       if (rendered !== choice.skin.id && !draw(t, choice.skin)) retire(choice);
     }
+    syncRemembered();
     if (pending && !pending.valid()) cancelPending();
     if (picker && !picker.job.valid()) closePicker();
     const laya = window.Laya || window.laya, desired = new Set();
@@ -482,6 +485,78 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
   }
 
   const choices = new Map(), drawing = new WeakSet(), loads = new WeakMap();
+  // Preferences belong to the client and exact OL general. Each visible slot
+  // takes its own snapshot once, so editing one copy never redraws another.
+  const recalls = new Map();
+  const preferenceKey = t => "xcOtherSeatSkin.v1:" + t.id;
+  function remember(t, value) {
+    try {
+      if (value) window.localStorage.setItem(preferenceKey(t), JSON.stringify(value));
+      else window.localStorage.removeItem(preferenceKey(t));
+    } catch (error) {
+      log("保存他人皮肤失败 gid=" + t.id + " " + error.message);
+      notify(value ? "皮肤已应用，但未能保存到本机" : "已恢复当前头像，但未能清除本机记忆");
+    }
+  }
+  function stopRecall(t) {
+    recalls.get(t.key)?.controller?.abort();
+    recalls.set(t.key, {target:t});
+  }
+  function syncRemembered() {
+    for (const [key, job] of recalls) {
+      if (targets.some(t => matches(t, job.target))) continue;
+      recalls.delete(key);
+      job.controller?.abort();
+    }
+    for (const t of targets) {
+      if (drawing.has(t.avatar)) continue;
+      let job = recalls.get(t.key);
+      try {
+        if (!job) {
+          job = {target:t};
+          recalls.set(t.key,job);
+          if (choices.has(t.key)) continue;
+          const raw = window.localStorage?.getItem(preferenceKey(t));
+          if (raw) job.pref = JSON.parse(raw);
+        }
+        const pref = job.pref;
+        if (!pref || job.controller) continue;
+        if (pref.type === "ol") {
+          job.pref = null;
+          const {id, dynamic} = pref;
+          if (!Number.isSafeInteger(id) || id < 0 || typeof dynamic !== "boolean") throw Error("OL 皮肤记录无效");
+          if (id && !extension?.skinSource?.(t.id,id) &&
+              !manager()?.GetOnlineSKinList?.(t.id,false,false)?.some(row => Number(row.skinID) === id))
+            throw Error("当前武将已无该 OL 皮肤");
+          if (current(t)) applyNative(t,id,dynamic);
+        } else {
+          if (!["ten","mobile"].includes(pref.type) || typeof pref.key !== "string" || !pref.key ||
+              typeof pref.label !== "string" || !pref.label) {
+            job.pref = null;
+            throw Error("跨端皮肤记录无效");
+          }
+          const clip = t.avatar.scrollRect;
+          if (!((clip?.width || t.avatar.width) > 0 && (clip?.height || t.avatar.height) > 0)) continue;
+          const revision = extension?.seatSourceRevision?.() ?? "ready";
+          if (!revision || job.revision === revision) continue;
+          job.revision = revision;
+          job.controller = new window.AbortController();
+          recallPortrait(job,pref);
+        }
+      } catch (error) { warn("recall:"+t.key+":"+t.id,"恢复他人皮肤失败 gid="+t.id+" "+error.message); }
+    }
+  }
+  async function recallPortrait(job,pref) {
+    const {target:t,controller:{signal}} = job;
+    const field = pref.type === "mobile" ? "__xcMobileEntry" : "__xcTenYearEntry";
+    const valid = () => recalls.get(t.key) === job && !signal.aborted && !!current(t);
+    try {
+      const source = await extension.seatSource(t.id,{[field]:pref.key,__xcVoicePage:pref.label},signal);
+      if (valid() && await showPortrait(t,source,signal,valid)) job.pref = null;
+    } catch (error) {
+      if (valid()) log("恢复他人立绘失败 gid="+t.id+" "+pref.key+" "+error.message);
+    } finally { job.controller = null; }
+  }
   const nameOverrides = new Map();
   const plainName = value => String(value || "").replace(/<[^>]*>/g, "").trim();
   function nameNode(target) {
@@ -590,6 +665,8 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
   function restore(target) {
     const live = current(target);
     if (!live) return false;
+    stopRecall(live);
+    remember(live,null);
     const choice = choices.get(live.key);
     if (choice && matches(choice.target, live)) retire(choice);
     updateVoices();
@@ -600,8 +677,15 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
     if (!t || !item || item.destroyed || item.skinData?.__xcTenYearEntry || item.skinData?.__xcMobileEntry) return false;
     const id = Number(item.SkinID);
     if (!Number.isSafeInteger(id) || id < 0) return false;
+    stopRecall(t);
+    const dynamic = !!item.DynamicState;
+    if (!applyNative(t,id,dynamic)) return false;
+    remember(t,{type:"ol",id,dynamic});
+    return true;
+  }
+  function applyNative(t,id,dynamic) {
     const base = nativeSkin(t), previous = choices.get(t.key);
-    const skin = { id, form: base.id === id ? base.form : 1, dynamic: !!item.DynamicState };
+    const skin = { id, form: base.id === id ? base.form : 1, dynamic };
     if (!draw(t, skin)) {
       if (current(t)) draw(t, previous?.skin && matches(previous.target, t) ? previous.skin : base);
       notify("该头像暂时无法换肤，已保留原选择");
@@ -618,10 +702,14 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
     return matches(choice?.target, target) ? choice.row || null : null;
   }
   async function chooseExternal(target, data, signal, valid) {
+    if (!valid() || !current(target)) return false;
+    stopRecall(target);
     try {
       const source = await extension.seatSource(target.id, data, signal);
       if (!valid()) return false;
-      return await showPortrait(target, source, signal, valid);
+      if (!await showPortrait(target, source, signal, valid) || !valid()) return false;
+      remember(target,{type:source.row[10] ? "mobile" : "ten",key:String(source.row[0]),label:source.label});
+      return true;
     } catch (error) {
       if (valid()) {
         log("选择失败 " + error.message);

@@ -1,4 +1,4 @@
-// The picker only previews audio. Explicit binding edits go to the account's voice controller.
+// Audition never equips a skin. Explicit edits use the current target's controller.
 module.exports = function createTenYearVoice({ window, document, library, getContext, manager, getSkinManager, log, bindings, mobile }) {
   const base = 'https://web.sanguosha.com/10/pc/res/assets/runtime/voice/skin/';
   let panel = null;
@@ -101,7 +101,7 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
     dialog.setAttribute('aria-modal', 'true');
     const mixed = entries.some(entry=>entry.__xcMobileEntry);
     const target = request?.target;
-    const prefix = target ? '座位 '+target.seat.Index+' · '+target.name+(target.deputy?' 副将':' 主将')+' · 仅本局 · ' : '';
+    const prefix = target ? '座位 '+target.seat.Index+' · '+target.name+(target.deputy?' 副将':' 主将')+' · 本机记忆 · ' : '';
     const heading = prefix + label + (mixed ? ' · 皮肤配音' : ' · 十周年台词');
     dialog.setAttribute('aria-label',heading);
     const header = add(dialog, 'header');
@@ -287,7 +287,7 @@ module.exports = function createTenYearVoice({ window, document, library, getCon
           message.textContent = note;
         } catch (error) {
           log('绑定未保存 ' + error.message);
-          message.textContent = request ? '绑定未保存，请重新打开该座位' : '绑定未保存，请检查账号及本地存储';
+          message.textContent = request ? '绑定未保存，请检查座位及本机存储' : '绑定未保存，请检查账号及本地存储';
         }
       }
       target.onchange = () => {
