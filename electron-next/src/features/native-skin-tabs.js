@@ -149,12 +149,41 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
       !page.win.closeing && !page.view.destroyed;
   }
   function tabbed(page) { return current(page) && (page.tabs.length > 1 || page.external || !!page.request); }
+  // Picker only. Native time checks still exclude expired and pre-presale rows.
+  function localRows(manager, id) {
+    try {
+      const rows = link.withBucket(() => manager.GetGeneralSkinIncludeHide(Number(id), true, false, true));
+      return Array.isArray(rows) ? rows.filter(row => Number(row?.skinID) > 0) : [];
+    } catch (error) {
+      failure('本地隐藏及预售皮肤取数失败', error, { generalID: id });
+      return [];
+    }
+  }
+  // Unknown catalog members keep the native layout unless the picker gains a row.
+  function hasSupplement(id) {
+    if (!extension) return false;
+    const manager = link.manager(), rows = localRows(manager, id);
+    if (!rows.length) return false;
+    try {
+      const visible = link.withBucket(() => manager.GetGeneralSkinIncludeHide(Number(id), false, false, false));
+      const existing = new Set((visible || []).map(row => Number(row.skinID)));
+      return rows.some(row => !existing.has(Number(row.skinID)));
+    } catch (error) {
+      failure('原生皮肤对照失败', error, { generalID: id });
+      return false;
+    }
+  }
   function appendExternal(list, generalID, tab, showAll = false) {
     // Native share-skin probing requests showAll=true. Local display entries must never
     // enter SendReqShareItem; the normal picker query still receives them.
     if (!extension || showAll) return list || [];
-    const extra = extension.entries(generalID, tab.label, list || []);
-    return (list || []).concat(extra);
+    const out = (list || []).slice(), seen = new Set(out.map(row => Number(row.skinID)));
+    const manager = link.manager();
+    for (const id of tab.ids) for (const row of localRows(manager, id)) {
+      const sid = Number(row.skinID);
+      if (!seen.has(sid)) { seen.add(sid); out.push(row); }
+    }
+    return out.concat(extension.entries(generalID, tab.label, out));
   }
   function listFor(manager, tab, showAll, share, generalID) {
     return link.withBucket(function () {
@@ -171,7 +200,7 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
   }
   function buildTabs(id, view, diagnostic) {
     const externalPages = extension?.pages(Number(id)) || [];
-    const row = byId.get(Number(id)) || (externalPages.length ? ['', Number(id)] : null);
+    const row = byId.get(Number(id)) || (externalPages.length || hasSupplement(id) ? ['', Number(id)] : null);
     if (!row) {
       if (diagnostic) trace('分页跳过', { ...diagnostic, generalID: Number(id), reason: 'no-group' });
       return [];
@@ -226,8 +255,9 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
       eligibilityUndo = wrap(holder, 'HaveOnlineByGeneralId', function (original, args) {
         flushCatalogs();
         if (original.apply(this, args)) return true;
+        if (localRows(this, args[0]).length) return true;
         return extension.pages(Number(args[0])).some(page => extension.entries(Number(args[0]), page.label).length > 0 ||
-          page.ids.some(id => (link.withBucket(() => this.getOnlineSKinListByGeneralId(id, false, false)) || []).length > 0));
+          page.ids.some(id => localRows(this, id).length || (link.withBucket(() => this.getOnlineSKinListByGeneralId(id, false, false)) || []).length > 0));
       });
     }
     trace('皮肤取数挂钩', shape(holder));
@@ -434,7 +464,8 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
       return null;
     }
     if (!request) extension?.bindView(view);
-    const page = { win, view, request, generalID: Number(generalID), activeTab: 'self', external: !!extension?.pages(Number(generalID)).length,
+    const page = { win, view, request, generalID: Number(generalID), activeTab: 'self', external: !!extension && (!!extension.pages(Number(generalID)).length ||
+        hasSupplement(generalID)),
       tabs: buildTabs(generalID, view, diagnostic), undo: [], bar: null, items: [], offset: 0, addedClose: null };
     if (request && !page.tabs.length)
       page.tabs.push({key:'self', self:true, label:request.target.name, ids:[Number(generalID)]});

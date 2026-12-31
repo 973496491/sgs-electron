@@ -98,6 +98,15 @@ function rememberOL() {
   assert.equal(first.b.seatAvatar.skinItemID,38901);
   assert.deepEqual(p.view.sent,[]);
   first.skin.configure(false);first.h.tabs.detach();
+  const expired=setup(null,null,new Map(first.prefs));
+  expired.skin.reset();
+  expired.h.manager.GetGeneralSkinBySkinID=id=>({skinID:id,IsInComposeTime:false,IsInPresaleTime:false});
+  expired.skin.refresh();
+  assert.equal(expired.a.seatAvatar.skinItemID,38901,'expired choice stays dormant');
+  expired.h.manager.GetGeneralSkinBySkinID=id=>({skinID:id,IsInComposeTime:false,IsInPresaleTime:true});
+  expired.skin.reset();expired.skin.refresh();
+  assert.equal(expired.a.seatAvatar.skinItemID,38902,'presale choice can resume');
+  expired.skin.configure(false);expired.h.tabs.detach();
   const f=setup(null,null,first.prefs);
   const {a,b,mine,skin,context,prefs}=f;
   assert.deepEqual([a,b,mine].map(t=>t.seatAvatar.skinItemID),[38902,38902,38901]);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         三国杀打小抄
 // @namespace    https://xxxxxxxxxxxxxx/scripts/448004
-// @version      2.0.6
+// @version      2.0.7
 // @author       小麦 孤独尊
 // @description  打小抄支持网页版和微端，微端文件请加群 830137048
 // @icon         https://xxxxxxxxxxxx/bfs/new_dyn/17ec41a0ca79633b77399065ab80da3f2138912.png
@@ -33,7 +33,7 @@
   const window = typeof unsafeWindow === "object" && unsafeWindow || globalThis.window;
 
   // Synchronized from electron-next/version.json by npm run build:userscript.
-  const XIAOCHAO_VERSION = "2.0.6";
+  const XIAOCHAO_VERSION = "2.0.7";
 
   // Hand off once to the installed main-process module; navigation leaves no renderer callbacks behind.
   function bootstrapLocalReleaseUpdates() {
@@ -17258,7 +17258,8 @@
       const appPath = typeof remote.app.getAppPath === "function" ? remote.app.getAppPath() : "";
       const legacyRoot = path.join(remote.app.getPath("userData"), "User", "wallpapers");
       // The installed host already serves files below appPath through myprotocol:/.
-      const nativeRoot = appPath && !/\.asar(?:[\\/]|$)/i.test(appPath)
+      const media = typeof remote.getGlobal === "function" && remote.getGlobal("xcMedia116");
+      const nativeRoot = media ? path.join(media, "local-wallpapers") : appPath && !/\.asar(?:[\\/]|$)/i.test(appPath)
         ? path.join(appPath, "local-wallpapers") : null;
       return { fs: remote.require("fs"), path,
         crypto: remote.require("crypto"), Buffer: remote.require("buffer").Buffer,
@@ -37369,7 +37370,7 @@
     { json2html: _0x2c2351, array2table: _0x216df9 } = window.XC,
     _0x46e1d4 = C3rHCNrFDgLTzq();
   const _0x378fb5 =
-      "1: 添加局内替换其他玩家皮肤/台词"
+      "1: 修复本地皮肤不读取未发售皮肤问题"
         [_0x41a3d0(555)](/；/g, _0x41a3d0(526))
         [_0x41a3d0(555)](/;/g, _0x41a3d0(526));
   // Owns only the fallback dimensions, resize listener and polling lifecycle.
@@ -55372,6 +55373,9 @@
             job.pref = null;
             const {id, dynamic} = pref;
             if (!Number.isSafeInteger(id) || id < 0 || typeof dynamic !== "boolean") throw Error("OL 皮肤记录无效");
+            // Family membership survives the end of a sale. Keep the preference dormant.
+            const row = id ? manager()?.GetGeneralSkinBySkinID?.(id) : null;
+            if (row?.IsInComposeTime === false && row.IsInPresaleTime === false) continue;
             if (id && !extension?.skinSource?.(t.id,id) &&
                 !manager()?.GetOnlineSKinList?.(t.id,false,false)?.some(row => Number(row.skinID) === id))
               throw Error("当前武将已无该 OL 皮肤");
@@ -55845,12 +55849,41 @@
         !page.win.closeing && !page.view.destroyed;
     }
     function tabbed(page) { return current(page) && (page.tabs.length > 1 || page.external || !!page.request); }
+    // Picker only. Native time checks still exclude expired and pre-presale rows.
+    function localRows(manager, id) {
+      try {
+        const rows = link.withBucket(() => manager.GetGeneralSkinIncludeHide(Number(id), true, false, true));
+        return Array.isArray(rows) ? rows.filter(row => Number(row?.skinID) > 0) : [];
+      } catch (error) {
+        failure('本地隐藏及预售皮肤取数失败', error, { generalID: id });
+        return [];
+      }
+    }
+    // Unknown catalog members keep the native layout unless the picker gains a row.
+    function hasSupplement(id) {
+      if (!extension) return false;
+      const manager = link.manager(), rows = localRows(manager, id);
+      if (!rows.length) return false;
+      try {
+        const visible = link.withBucket(() => manager.GetGeneralSkinIncludeHide(Number(id), false, false, false));
+        const existing = new Set((visible || []).map(row => Number(row.skinID)));
+        return rows.some(row => !existing.has(Number(row.skinID)));
+      } catch (error) {
+        failure('原生皮肤对照失败', error, { generalID: id });
+        return false;
+      }
+    }
     function appendExternal(list, generalID, tab, showAll = false) {
       // Native share-skin probing requests showAll=true. Local display entries must never
       // enter SendReqShareItem; the normal picker query still receives them.
       if (!extension || showAll) return list || [];
-      const extra = extension.entries(generalID, tab.label, list || []);
-      return (list || []).concat(extra);
+      const out = (list || []).slice(), seen = new Set(out.map(row => Number(row.skinID)));
+      const manager = link.manager();
+      for (const id of tab.ids) for (const row of localRows(manager, id)) {
+        const sid = Number(row.skinID);
+        if (!seen.has(sid)) { seen.add(sid); out.push(row); }
+      }
+      return out.concat(extension.entries(generalID, tab.label, out));
     }
     function listFor(manager, tab, showAll, share, generalID) {
       return link.withBucket(function () {
@@ -55867,7 +55900,7 @@
     }
     function buildTabs(id, view, diagnostic) {
       const externalPages = extension?.pages(Number(id)) || [];
-      const row = byId.get(Number(id)) || (externalPages.length ? ['', Number(id)] : null);
+      const row = byId.get(Number(id)) || (externalPages.length || hasSupplement(id) ? ['', Number(id)] : null);
       if (!row) {
         if (diagnostic) trace('分页跳过', { ...diagnostic, generalID: Number(id), reason: 'no-group' });
         return [];
@@ -55922,8 +55955,9 @@
         eligibilityUndo = wrap(holder, 'HaveOnlineByGeneralId', function (original, args) {
           flushCatalogs();
           if (original.apply(this, args)) return true;
+          if (localRows(this, args[0]).length) return true;
           return extension.pages(Number(args[0])).some(page => extension.entries(Number(args[0]), page.label).length > 0 ||
-            page.ids.some(id => (link.withBucket(() => this.getOnlineSKinListByGeneralId(id, false, false)) || []).length > 0));
+            page.ids.some(id => localRows(this, id).length || (link.withBucket(() => this.getOnlineSKinListByGeneralId(id, false, false)) || []).length > 0));
         });
       }
       trace('皮肤取数挂钩', shape(holder));
@@ -56130,7 +56164,8 @@
         return null;
       }
       if (!request) extension?.bindView(view);
-      const page = { win, view, request, generalID: Number(generalID), activeTab: 'self', external: !!extension?.pages(Number(generalID)).length,
+      const page = { win, view, request, generalID: Number(generalID), activeTab: 'self', external: !!extension && (!!extension.pages(Number(generalID)).length ||
+          hasSupplement(generalID)),
         tabs: buildTabs(generalID, view, diagnostic), undo: [], bar: null, items: [], offset: 0, addedClose: null };
       if (request && !page.tabs.length)
         page.tabs.push({key:'self', self:true, label:request.target.name, ids:[Number(generalID)]});

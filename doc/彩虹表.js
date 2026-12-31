@@ -32724,6 +32724,13 @@ function daxiaochaoRainbowLookup(decoder, index) {
 // Manual lookup notes. Keep these small and searchable; the generated table above
 // remains the source of truth for decoder/index mappings.
 DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
+  official116Host: {
+    title: "官服微端 1.1.6 完整适配 / SGSOL_NEW",
+    verifiedAt: "2026-12-31", sourceFile: "electron-next/scripts/host116",
+    searchKeywords: ["xcMedia116","read-local-script","attachXc","sgsBgVideo","install-host.ps1"],
+    decodedIndexes: { _0x871b: { "286":"sgsBgVideo", "337":"video", "495":"bgDiv" } },
+    chain: ["resources/app 优先于 app.asar。官方窗口 → host.attach → attachXc → dom-ready → read-local-script → XC。主窗 addDynamicBG 创建 sgsBgVideo，set-video-path 更新。xcMedia116 指向 userData/User/microclient。"]
+  },
   transitionBlock: {
     title: "屏蔽设置 / 屏蔽过场结算 xcTransitionBlock（2026-12-25）",
     decodedIndexes: { _0x3812: { "333":"SetData", "338":"GameResultWindow", "568":"ShowBossIcon", "901":"autoBotSwitch", "911":"scene", "1062":"GameZhanJiWindow", "1205":"cityView", "1216":"GameMvpWindow", "1222":"RogueComChangeWindow", "1336":"laterClose", "1429":"__SetData", "1455":"ShowBossEffect", "1534":"effectBlockSwitch", "1676":"skipMvpWindowSwitch", "1716":"win" } },
@@ -35090,6 +35097,8 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "B9t.GetWindow@11486561先返回创建/缓存的窗口，调用者随后Show。实例enterWindow包装在返回时安装；异步资源沿xsi.loadResComplete -> Init -> enterWindow，必须在原生UpdateInfo前startPage，第一帧已按页取数。启用前打开的窗口只读GetWindowData补一次。",
       "删除500ms巡检、5s心跳、2s扫树、250ms重试、GetWindow后0/300/900ms补挂、Show包装、300ms开窗去重、healTabs/dropBars、缓存日志与初屏延迟刷新；数据查询不再操作UI。",
       "pages按窗口拥有generalID/view/tabs/activeTab/bar/items/offset/undo，windows维护实例入口/销毁钩子，scopes同步栈仅分流该视图取数，mounted仅调试/API目标。两种窗口独立；旧按钮用页身份失效。",
+      "hasSupplement 只在无跨端目录且存在新增项时补单页。其他座位 syncRemembered 恢复 OL 记忆时检查 IsInComposeTime 和 IsInPresaleTime，均为 false 则跳过。",
+      "裴秀 步丈山河：native-skin-tabs.localRows 在本地选肤用 GetGeneralSkinIncludeHide(id,true,false,true) 补隐藏和预售，IsSkinShow 对应 hidefornormal，原生按 IsInComposeTime 或 IsInPresaleTime 限时。showAll 共享与发送资格不补。",
       "默认页withBucket绕过新增跨版本合并而保留官方GeneralSkinParent；其他页getOnlineSKinListByGeneralId（大写K）取对应ID全桶，按skinID去重，空桶[]不回落。427显示名同名ID折叠；无多页不安装视图包装器。",
       "Tab按钮每次开窗创建，切页只重画选中样式，不销毁按钮、不用setTimeout。输入隔离MOUSE_DOWN/MOUSE_UP/CLICK，原面板initSkinListData/updateContent/updateSkinNum显示全量皮肤，滚动归零/旧悬浮框清除。713x543/四列/pannel(20,84)，尺寸未变不重复initBg。",
       "分页模式两个calculateSize只布局；列表作用域或!clickCheck的CLOSE被抑制。itemClick/composeSkinClick/Close不替换，早绑定原生点击 -> CLOSE -> AutoReclaim -> destroy -> closeSelectSure恰好一次，保留localSkinSelections.record/send，realGeneralID/clientID不改。关闭按钮和原生倒计时可退出。",

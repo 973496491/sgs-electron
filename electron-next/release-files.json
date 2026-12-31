@@ -947,6 +947,41 @@
       "sourceRoot": "repo",
       "source": "electron-next/scripts/release-common.ps1",
       "target": "release-common.ps1"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/scripts/host116/effects.js",
+      "target": "host116/effects.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/scripts/host116/frame.js",
+      "target": "host116/frame.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/scripts/host116/guest.js",
+      "target": "host116/guest.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/scripts/host116/host.js",
+      "target": "host116/host.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/scripts/host116/install-host.ps1",
+      "target": "host116/install-host.ps1"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/scripts/host116/menu.js",
+      "target": "host116/menu.js"
+    },
+    {
+      "sourceRoot": "repo",
+      "source": "electron-next/scripts/host116/prepare.js",
+      "target": "host116/prepare.js"
     }
   ],
   "remove": [

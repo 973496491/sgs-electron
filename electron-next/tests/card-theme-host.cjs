@@ -15,7 +15,7 @@ vm.runInNewContext(main.slice(start, end), {
   getXiaochaoInstallCoordinator: () => ({ whenIdle: () => Promise.resolve() }), logMessage: message => logs.push(message),
 });
 assert.deepEqual(logs, ['[card-theme] local asset bridge ready']);
-const window = {};
+const window = { location: { origin: 'https://web.sanguosha.com', pathname: '/220/h5_2/' } };
 vm.runInNewContext(fs.readFileSync(path.join(host, 'script/electron_renderer.js'), 'utf8'), {
   window, require(name) { assert.equal(name, 'electron'); return { ipcRenderer: { invoke: (name, relative) => handlers.get(name)({}, relative) } }; },
 });

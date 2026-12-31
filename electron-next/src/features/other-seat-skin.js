@@ -525,6 +525,9 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
           job.pref = null;
           const {id, dynamic} = pref;
           if (!Number.isSafeInteger(id) || id < 0 || typeof dynamic !== "boolean") throw Error("OL 皮肤记录无效");
+          // Family membership survives the end of a sale. Keep the preference dormant.
+          const row = id ? manager()?.GetGeneralSkinBySkinID?.(id) : null;
+          if (row?.IsInComposeTime === false && row.IsInPresaleTime === false) continue;
           if (id && !extension?.skinSource?.(t.id,id) &&
               !manager()?.GetOnlineSKinList?.(t.id,false,false)?.some(row => Number(row.skinID) === id))
             throw Error("当前武将已无该 OL 皮肤");
