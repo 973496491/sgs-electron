@@ -12,6 +12,13 @@ for(const id of ['setting','WDVerSion']){
         if (!accountPicker) {
             accountPicker = window.SGSAccountPicker.attach(webview, {
                 document,
+                fillTarget: remote.getGlobal('xcFill116') ? async (view,record)=>{
+                    const target=new URL(view.getURL())
+                    if(target.origin!=='https://web.sanguosha.com'||target.pathname!=='/login/air/client/h5/index')
+                        throw Error('请先返回 OL 登录界面。')
+                    const ok=await ipcRenderer.invoke('xc116-fill',view.getWebContentsId(),record)
+                    if(!ok)throw Error('登录页已变化或表单尚未就绪，请重新选择账号。')
+                } : undefined,
                 getPackageId: () => currentPackageId,
                 loginCleanup: window.SGSAccountPicker.createLoginCleanup({
                     readLoginCleanup: () => ipcRenderer.invoke('sgs-login-cleanup-read'),

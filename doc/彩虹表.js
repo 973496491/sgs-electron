@@ -32725,6 +32725,7 @@ function daxiaochaoRainbowLookup(decoder, index) {
 // remains the source of truth for decoder/index mappings.
 DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   official116Host: {
+    login116: "2027-01-01 账号填充、多开按钮慢加载：宿主 dom-ready → secondary-window.attach；xc116-fill → guest → fillLogin，主窗同一登录文档一次消费，导航取消，保留旧外壳路径。",
     title: "官服微端 1.1.6 完整适配 / SGSOL_NEW",
     verifiedAt: "2026-12-31", sourceFile: "electron-next/scripts/host116",
     searchKeywords: ["xcMedia116","read-local-script","attachXc","sgsBgVideo","install-host.ps1"],
@@ -32815,13 +32816,14 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   },
   shaCountChain: {
     title: "出杀次数 / 本人选杀提示与他人当前出牌角色 / 普通已用",
-    verifiedAt: "2026-11-30",
+    verifiedAt: "2027-01-01",
     docFile: "doc/代码架构表.md",
     decodedIndexes: {
       _0x3812: { 344: "IsGameScene", 365: "SceneManager", 552: "find", 671: "class", 798: "SceneLayer", 911: "scene", 1018: "CurrentScene", 1563: "GetSeatState" }
     },
-    searchKeywords: ["出杀次数", "剩余出杀", "出杀上限", "本局累计出杀", "ShaCount", "ShaMaxCount", "ShaNoLimit", "shaInfo", "DATA_CANNOT_USE_SHA", "DATA_USESHACOUNT_INGAME", "SeatStateDic", "SET_SHA_CNT", "UPDATE_SHA_CNT", "JueSheng", "JueSheng2024", "sha-count-audit-20261130", "常驻出杀次数", "复用原生UI", "shaCntPart", "createShaCntPart", "hideShaCntPart", "HIs", "yIs", "numPart", "nolimitPart"],
+    searchKeywords: ["族诸葛果", "扶摇", "FuYao", "4034", "阶段错误", "出杀次数", "剩余出杀", "出杀上限", "本局累计出杀", "ShaCount", "ShaMaxCount", "ShaNoLimit", "shaInfo", "DATA_CANNOT_USE_SHA", "DATA_USESHACOUNT_INGAME", "SeatStateDic", "SET_SHA_CNT", "UPDATE_SHA_CNT", "JueSheng", "JueSheng2024", "sha-count-audit-20261130", "常驻出杀次数", "复用原生UI", "shaCntPart", "createShaCntPart", "hideShaCntPart", "HIs", "yIs", "numPart", "nolimitPart"],
     chain: [
+      "扶摇 4034 首步可空选，SelectComplete=true 时 LastSelectedCard 仍可能为空。OnTouchSkill → ProcessShaInfoToOptMsg → sha-count.selection 不可空读 VirtualFirstSkill，否则 ShowButtonBar 未绑定 TouchSkill_Result，遗留 PlayCard_Result。提示增强异常回落原文。原生明文方法，无新增混淆索引。",
       "当前用户规则：本人不再有头像常驻面板，只在原生选杀目标提示后显示(普通已用/上限)，如请选择1名角色, 作为杀的目标(1/2)。分子不预支当前选中杀；反复点选/切目标/取消/再选不加次数、不清已用，原始额度0时0/2，收到已用1才1/2。取消只是撤掉提示后缀，counts不动。下文本人头像上方及全员常驻为历史方案。",
       "原生dealCardOptAfterCardSelectChanged -> ProcessShaInfoToOptMsg -> UpdateButtonBar/OperateMessage -> Ai(nO).OperateMessage setter -> txtOptMsg。模块保留原调用，为本人当前行动座位且RoundState4/InActiveStateNew/已选Sha上下文追加分数并去重，替换旧剩余次数附加说明；Ai/spellSelector实例setter租约按原文和节点所有权维护。ID1/AvatarSkills/VirtualFirstSkill/FirstSkillId判杀，非杀/响应/弃牌不改；quota变动只刷新文本，不重新选牌/按钮判断/请求。目标/牌IsNolimit只影响提示分母。entry.view=null，不创建本人计数root。",
       "他人只在RoundState===4且Index===scene.Manager.currentRoundSeatID、存活可见时显示既有原生计数；字段缺失只接受唯一DEAL候选，未知/多候选隐藏。本人行动时所有浮动计数隐藏。ExcuteRoundState/UpdateShaCntInfo后paintAll立即切换角色/退出阶段，原生短暂popup继续阻断。41项真实原生回调/文本setter/phase检查及相邻通过；3场景官方Laya实绘self/other/end通过，self文案(1/2)且无本人节点，证据tmp/sha-count-turn-hint-20261130，未当前账号验收。版本仍1.0.18，部署见架构表。",
@@ -32953,6 +32955,7 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     searchKeywords: ["手杀皮肤", "移动版皮肤", "createMobileCatalogue", "cloud-505", "mobileSkinPartialLength", "Content-Range", "readMobileSpine36", "3207001", "__xcMobileEntry", "xcMobileMedia.v1", "xcMobileSkinActions.v1", "mobile-motion", "mobile-actions.cjs", "手杀选肤缩略图", "prepareMobilePreview", "fitMobileThumbnail", "defalutTex", "cancelPreviews", "本地皮肤设置", "手杀动静切换", "setMotion", "lastMode", "skin-motion-settings.cjs", "手杀出场动效", "入场后待机", "播放入场", "ChuChang", "DaiJi", "entranceReady", "stopEnter", "蛇年七夕", "出场前闪静态图", "prepareSwap", "换肤衔接完成", "skin-swap.cjs"],
     decodedIndexes: {},
     chain: [
+      "2027-01-01 官服 1.1.6 手杀黑图 / 神郭嘉 peer:6029。bindOther → bindSeatPreview → fixItems → prepareMobilePreview → mobile-skin-assets.nativeBytes → xc:mobile-media:v1 → Blob。seatSource 另验大图。取消随订阅与导航，clear 撤销临时地址。无新解码索引。",
       "2026-12-25 修复蛇年七夕 cloud-505 出场前闪静态图。mobile-motion.prepareSwap 在旧待机继续播放时准备新 ZIP、骨骼和取景。ten-year-native.finishSwap → mountSwap → entranceReady 同步挂载并触发出场，未交接前保留旧名字和画面。取消新任务释放未挂载实例，旧回调不影响新选择。明文，无新解码索引。",
       "2026-12-25 手杀出场动效。默认 enter，保留显式 idle/off/lastMode。mobile-motion.show 就绪后由 ten-year-native.entranceReady 按局、主副将与来源去重。playEntrance → motion.play → effects.enter → ChuChang，完成回到 DaiJi。屏蔽只停入场，不打断特殊演出。明文，无新解码索引。",
       "2026-12-25 手杀动静切换仅在已穿戴主将的本地皮肤设置中。hasMotion → setMotion → saveProfile 写 xcMobileSkinActions.v1，off 保存 lastMode，再开启恢复 enter 或 idle。静态停用动作，形态与技能绑定保留；关闭面板保留已存偏好，换将退出清理。无新增解码索引。",

@@ -37,8 +37,46 @@ ipcMain.handle('read-local-script',async event=>{
 ipcMain.on('xc116-result',(event,ok)=>{
   if(owner&&event.sender===owner.webContents)log(ok?'页面已创建 XC':'页面未确认 XC')
 })
+// Only the local shell can request a fill. A navigation cancels the one-shot handoff.
+let ticket=0
+const isLogin=runtime('login-cleanup').isLoginURL
+ipcMain.handle('xc116-fill', (event,id,record)=>{
+  if(!owner || owner.isDestroyed() || event.sender!==owner.webContents || !Number.isInteger(id))return false
+  const page=webContents.fromId(id)
+  if(!page || page.hostWebContents!==event.sender || page.session!==session.defaultSession || !isLogin(page.getURL()))return false
+  const key='xc116-once-'+(++ticket)
+  return new Promise(resolve=>{
+    let taken=false
+    const cancel=()=>finish(false)
+    const timer=setTimeout(cancel,4000)
+    function finish(ok){
+      clearTimeout(timer)
+      ipcMain.removeHandler(key)
+      ipcMain.removeListener(key,ack)
+      page.removeListener('did-start-navigation',cancel)
+      page.removeListener('destroyed',cancel)
+      resolve(ok)
+    }
+    function ack(e,ok){if(e.sender===page&&taken)finish(ok===true)}
+    page.once('did-start-navigation',cancel)
+    page.once('destroyed',cancel)
+    ipcMain.handle(key,e=>{
+      if(taken || e.sender!==page || !isLogin(page.getURL()) || (e.senderFrame && e.senderFrame.parent))return null
+      taken=true
+      return record
+    })
+    ipcMain.on(key,ack)
+    try{page.send('xc116-fill-request',key)}catch(_){cancel()}
+  })
+})
+global.xcFill116=true
 module.exports={config, attach(win){
   owner=win
+  // Attach the launcher to the local shell even if the remote document never finishes.
+  win.webContents.on('dom-ready',()=>{
+    try {runtime('secondary-window').attach(win.id)}
+    catch(_){log('多开初始化失败')}
+  })
   log('启动 '+app.getVersion())
   require('./menu')(win,config,()=>{
     dialog.showMessageBox(win,{message:'请退出微端后运行小抄安装包中的 install.cmd，选择修复。',buttons:['打开小抄更新目录','取消']})

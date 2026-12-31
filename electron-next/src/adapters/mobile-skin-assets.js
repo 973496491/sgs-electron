@@ -2,7 +2,25 @@
 module.exports = function createMobileSkinAssets({window, assets, md5, offline = null, download: remote = null}) {
   const root = 'https://mres.sanguosha.cn/update_cloud/public/';
   const jobs = new Map(), cache = new Map(), prepared = new Map();
-  const online = !!(offline && remote);
+  const bridge = !offline && window.electron;
+  const native = !!(bridge?.ipcRenderer?.invoke && bridge.remote?.require && bridge.remote.app);
+  const online = native || !!(offline && remote);
+  let installed=false, serial=0;
+  async function nativeBytes(path,size,signal) {
+    if (!installed) {
+      const host=bridge.remote, paths=host.require('path');
+      host.require(paths.join(host.app.getPath('userData'),'modules/runtime/mobile-media.js')).install();
+      installed=true;
+    }
+    if(signal.aborted) throw cancelled();
+    const channel='xc:mobile-media:v1', id=++serial;
+    const abort=()=>bridge.ipcRenderer.invoke(channel,id,null).catch(()=>{});
+    signal.addEventListener('abort',abort,{once:true});
+    try {
+      const bytes=await bridge.ipcRenderer.invoke(channel,id,path,size);
+      return new Uint8Array(bytes).buffer;
+    } finally { signal.removeEventListener('abort',abort); }
+  }
   let total = 0;
   const cancelled = () => Error('读取已取消');
   function describe(id) {
@@ -22,16 +40,17 @@ module.exports = function createMobileSkinAssets({window, assets, md5, offline =
   }
   function url(id) {
     const {path,galleryUrl}=describe(id);
-    if(online && !offline.has(id))return prepared.get(path) || '';
+    if(online && !offline?.has(id))return prepared.get(path) || '';
     return offline ? offline.url(path) : galleryUrl || root+path;
   }
   function ready(id) {
-    return !offline || offline.has(id) || prepared.has(assets[id]?.[0]);
+    return (!offline && !native) || offline?.has(id) || prepared.has(assets[id]?.[0]);
   }
   async function download(id,info,signal) {
     const {path,size,hash}=info;
     let data;
-    if (online && !offline.has(id))
+    if (native) data = await nativeBytes(path,size,signal);
+    else if (online && !offline.has(id))
       data = await remote(info.galleryUrl || root+path,size,false,signal,info.type==='zip'?45000:15000);
     else if (offline) data = await offline.bytes(path);
     else {

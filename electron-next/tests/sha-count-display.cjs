@@ -216,6 +216,29 @@ test('view-as-Sha context and virtual selector are recognized', h => {
  h.uis[0].Ai.OperateMessage=PROMPT;hintIs(h,'(0/2)');h.uis[0].selectSeatContext=null;
  h.uis[0].cardContainer.SelectContext.CardSelector.VirtualFirstSkill={ID:1};h.uis[0].Ai.OperateMessage=PROMPT;hintIs(h,'(0/2)');
 });
+for (const mode of ['show', 'discard']) test('FuYao 4034 '+mode+' preserves native selection prompts', h => {
+ own(h);
+ const ui=h.uis[0], selected=[];
+ let reads=0;
+ const selector={
+   Skill:{ID:4034}, get SelectComplete(){return selected.length>=0 && selected.length<=4;},
+   get SelectedCount(){return selected.length;}, get LastSelectedCard(){return selected.at(-1) || null;},
+   get VirtualFirstSkill(){reads++;return this.LastSelectedCard.FirstSkill;}
+ };
+ ui.cardContainer.SelectContext={Purpose:'general',CardSelector:selector};
+ // Native OnTouchSkill processes the tip before installing TouchSkill_Result.
+ const tip=mode==='show'?'请选择要展示的牌':'请选择要弃置的牌';
+ const msg=ui.seat.ProcessShaInfoToOptMsg(tip);
+ assert(msg.startsWith(tip));assert.equal(reads,0);
+ selected.push({CardId:42,FirstSkill:{ID:1}},{CardId:43,FirstSkill:{ID:1}});
+ ui.Ai.OperateMessage=tip;assert.equal(h.hint(),tip);
+ assert.equal(reads,0);
+});
+test('a broken selector cannot interrupt native tip processing', h=>{
+ own(h);
+ h.uis[0].cardContainer.SelectContext={get CardSelector(){throw Error('stale selector');}};
+ assert(h.models[0].seat.ProcessShaInfoToOptMsg('native').startsWith('native'));
+});
 test('response and inactive turn do not get custom fractions', h => {
  own(h);h.click();h.models[0].seat.lastAskSkill={};h.feature.request();h.tick(0);assert.equal(h.hint(),PROMPT);
  h.models[0].seat.lastAskSkill=null;h.turn(1);h.uis[0].Ai.OperateMessage=PROMPT;assert.equal(h.hint(),PROMPT);

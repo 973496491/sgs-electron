@@ -16,3 +16,17 @@ if (window.location.origin === 'https://web.sanguosha.com' &&
         }
     }
 }
+
+if (process.isMainFrame && location.origin === 'https://web.sanguosha.com' &&
+    location.pathname === '/login/air/client/h5/index') {
+    const ipc = window.electron.ipcRenderer
+    ipc.on('xc116-fill-request', async (_,key)=>{
+        if (!/^xc116-once-[0-9]+$/.test(key)) return
+        let ok=false
+        try {
+            const record=await ipc.invoke(key)
+            if(record)ok=fillLogin(record).ok
+        } catch (_) {}
+        ipc.send(key,ok)
+    })
+}

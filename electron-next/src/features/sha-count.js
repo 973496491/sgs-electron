@@ -122,10 +122,16 @@ module.exports = function createShaCountDisplay({ getScene, getCurrentScene = ()
     const target = entry.ui.selectSeatContext, input = entry.ui.cardContainer?.SelectContext;
     const selector = input?.CardSelector;
     if (['discard', 'pindian', 'give'].includes(input?.Purpose)) return null;
-    const card = target?.Card || selector?.LastSelectedCard || selector?.FirstSelectedCard;
+    const last = selector?.LastSelectedCard;
+    const card = target?.Card || last || selector?.FirstSelectedCard;
+    // FuYao and other zero-minimum selectors are complete before a card exists.
+    // Native VirtualFirstSkill getters can dereference LastSelectedCard directly.
+    const material = input?.Purpose === 'general' && !last?.IsVirtualCard;
     const isSha = target?.Skill ? shaSkill(target.Skill) :
-      selector?.SelectComplete !== false && (shaSkill(selector?.VirtualFirstSkill) || shaSkill(selector?.Skill) ||
-        card?.FirstSkillId === 1 || shaSkill(card?.FirstSkill));
+      selector?.SelectComplete !== false && (shaSkill(selector?.Skill) || (!material && (
+        shaSkill(last ? selector?.VirtualFirstSkill :
+          selector && Object.getOwnPropertyDescriptor(selector, 'VirtualFirstSkill')?.value) ||
+        card?.FirstSkillId === 1 || shaSkill(card?.FirstSkill))));
     return isSha ? { targets: target?.TargetSelector?.TargetSeatIDs || [], cardId: card?.CardId || 0 } : null;
   }
   function prompt(entry, base, context = selection(entry)) {
@@ -135,10 +141,14 @@ module.exports = function createShaCountDisplay({ getScene, getCurrentScene = ()
     return String(base) + '(' + (value.used == null ? '—' : value.used) + '/' +
       (unlimited ? '∞' : frame.max == null ? '—' : frame.max) + ')';
   }
-  function hintValue(entry, value) {
+  function hintBase(entry, value) {
     let base = value;
     if (entry.generated && entry.generated.rendered === value) base = entry.generated.base;
     for (const hint of entry.hints.values()) if (hint.rendered === value) base = hint.base;
+    return base;
+  }
+  function hintValue(entry, value) {
+    const base = hintBase(entry, value);
     return { base, rendered: prompt(entry, base) };
   }
   function hintOwned(entry, bar, hint) {
@@ -286,17 +296,23 @@ module.exports = function createShaCountDisplay({ getScene, getCurrentScene = ()
       hook(entry.hooks, seat, 'ProcessShaInfoToOptMsg', (original, args) => {
         const output = original.apply(seat, args);
         if (!current(entry) || !args[0]) return output;
-        syncHints(entry);
-        const selected = selection(entry);
-        if (!selected) return output;
-        const context = { targets: args[1] || selected.targets, cardId: args[2] || selected.cardId };
-        const base = hintValue(entry, args[0]).base;
-        const rendered = prompt(entry, base, context);
-        entry.generated = { base, rendered };
-        return rendered ?? output;
+        try {
+          syncHints(entry);
+          const selected = selection(entry);
+          if (!selected) return output;
+          const context = { targets: args[1] || selected.targets, cardId: args[2] || selected.cardId };
+          const base = hintBase(entry, args[0]);
+          const rendered = prompt(entry, base, context);
+          entry.generated = { base, rendered };
+          return rendered ?? output;
+        } catch (error) {
+          report('提示失败', { error: String(error?.message || error) });
+          return output;
+        }
       });
       hook(entry.hooks, ui, 'UpdateButtonBar', (original, args) => {
-        if (current(entry)) syncHints(entry);
+        try { if (current(entry)) syncHints(entry); }
+        catch (error) { report('提示失败', { error: String(error?.message || error) }); }
         return original.apply(ui, args);
       });
     }

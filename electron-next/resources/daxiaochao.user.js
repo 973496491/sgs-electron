@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         三国杀打小抄
 // @namespace    https://xxxxxxxxxxxxxx/scripts/448004
-// @version      2.0.7
+// @version      2.0.8
 // @author       小麦 孤独尊
 // @description  打小抄支持网页版和微端，微端文件请加群 830137048
 // @icon         https://xxxxxxxxxxxx/bfs/new_dyn/17ec41a0ca79633b77399065ab80da3f2138912.png
@@ -33,7 +33,7 @@
   const window = typeof unsafeWindow === "object" && unsafeWindow || globalThis.window;
 
   // Synchronized from electron-next/version.json by npm run build:userscript.
-  const XIAOCHAO_VERSION = "2.0.7";
+  const XIAOCHAO_VERSION = "2.0.8";
 
   // Hand off once to the installed main-process module; navigation leaves no renderer callbacks behind.
   function bootstrapLocalReleaseUpdates() {
@@ -29191,10 +29191,16 @@
       const target = entry.ui.selectSeatContext, input = entry.ui.cardContainer?.SelectContext;
       const selector = input?.CardSelector;
       if (['discard', 'pindian', 'give'].includes(input?.Purpose)) return null;
-      const card = target?.Card || selector?.LastSelectedCard || selector?.FirstSelectedCard;
+      const last = selector?.LastSelectedCard;
+      const card = target?.Card || last || selector?.FirstSelectedCard;
+      // FuYao and other zero-minimum selectors are complete before a card exists.
+      // Native VirtualFirstSkill getters can dereference LastSelectedCard directly.
+      const material = input?.Purpose === 'general' && !last?.IsVirtualCard;
       const isSha = target?.Skill ? shaSkill(target.Skill) :
-        selector?.SelectComplete !== false && (shaSkill(selector?.VirtualFirstSkill) || shaSkill(selector?.Skill) ||
-          card?.FirstSkillId === 1 || shaSkill(card?.FirstSkill));
+        selector?.SelectComplete !== false && (shaSkill(selector?.Skill) || (!material && (
+          shaSkill(last ? selector?.VirtualFirstSkill :
+            selector && Object.getOwnPropertyDescriptor(selector, 'VirtualFirstSkill')?.value) ||
+          card?.FirstSkillId === 1 || shaSkill(card?.FirstSkill))));
       return isSha ? { targets: target?.TargetSelector?.TargetSeatIDs || [], cardId: card?.CardId || 0 } : null;
     }
     function prompt(entry, base, context = selection(entry)) {
@@ -29204,10 +29210,14 @@
       return String(base) + '(' + (value.used == null ? '—' : value.used) + '/' +
         (unlimited ? '∞' : frame.max == null ? '—' : frame.max) + ')';
     }
-    function hintValue(entry, value) {
+    function hintBase(entry, value) {
       let base = value;
       if (entry.generated && entry.generated.rendered === value) base = entry.generated.base;
       for (const hint of entry.hints.values()) if (hint.rendered === value) base = hint.base;
+      return base;
+    }
+    function hintValue(entry, value) {
+      const base = hintBase(entry, value);
       return { base, rendered: prompt(entry, base) };
     }
     function hintOwned(entry, bar, hint) {
@@ -29355,17 +29365,23 @@
         hook(entry.hooks, seat, 'ProcessShaInfoToOptMsg', (original, args) => {
           const output = original.apply(seat, args);
           if (!current(entry) || !args[0]) return output;
-          syncHints(entry);
-          const selected = selection(entry);
-          if (!selected) return output;
-          const context = { targets: args[1] || selected.targets, cardId: args[2] || selected.cardId };
-          const base = hintValue(entry, args[0]).base;
-          const rendered = prompt(entry, base, context);
-          entry.generated = { base, rendered };
-          return rendered ?? output;
+          try {
+            syncHints(entry);
+            const selected = selection(entry);
+            if (!selected) return output;
+            const context = { targets: args[1] || selected.targets, cardId: args[2] || selected.cardId };
+            const base = hintBase(entry, args[0]);
+            const rendered = prompt(entry, base, context);
+            entry.generated = { base, rendered };
+            return rendered ?? output;
+          } catch (error) {
+            report('提示失败', { error: String(error?.message || error) });
+            return output;
+          }
         });
         hook(entry.hooks, ui, 'UpdateButtonBar', (original, args) => {
-          if (current(entry)) syncHints(entry);
+          try { if (current(entry)) syncHints(entry); }
+          catch (error) { report('提示失败', { error: String(error?.message || error) }); }
           return original.apply(ui, args);
         });
       }
@@ -37370,7 +37386,7 @@
     { json2html: _0x2c2351, array2table: _0x216df9 } = window.XC,
     _0x46e1d4 = C3rHCNrFDgLTzq();
   const _0x378fb5 =
-      "1: 修复本地皮肤不读取未发售皮肤问题"
+      "1: 适配新版客户端"
         [_0x41a3d0(555)](/；/g, _0x41a3d0(526))
         [_0x41a3d0(555)](/;/g, _0x41a3d0(526));
   // Owns only the fallback dimensions, resize listener and polling lifecycle.
@@ -50037,7 +50053,25 @@
   const createMobileSkinAssets = function createMobileSkinAssets({window, assets, md5, offline = null, download: remote = null}) {
     const root = 'https://mres.sanguosha.cn/update_cloud/public/';
     const jobs = new Map(), cache = new Map(), prepared = new Map();
-    const online = !!(offline && remote);
+    const bridge = !offline && window.electron;
+    const native = !!(bridge?.ipcRenderer?.invoke && bridge.remote?.require && bridge.remote.app);
+    const online = native || !!(offline && remote);
+    let installed=false, serial=0;
+    async function nativeBytes(path,size,signal) {
+      if (!installed) {
+        const host=bridge.remote, paths=host.require('path');
+        host.require(paths.join(host.app.getPath('userData'),'modules/runtime/mobile-media.js')).install();
+        installed=true;
+      }
+      if(signal.aborted) throw cancelled();
+      const channel='xc:mobile-media:v1', id=++serial;
+      const abort=()=>bridge.ipcRenderer.invoke(channel,id,null).catch(()=>{});
+      signal.addEventListener('abort',abort,{once:true});
+      try {
+        const bytes=await bridge.ipcRenderer.invoke(channel,id,path,size);
+        return new Uint8Array(bytes).buffer;
+      } finally { signal.removeEventListener('abort',abort); }
+    }
     let total = 0;
     const cancelled = () => Error('读取已取消');
     function describe(id) {
@@ -50057,16 +50091,17 @@
     }
     function url(id) {
       const {path,galleryUrl}=describe(id);
-      if(online && !offline.has(id))return prepared.get(path) || '';
+      if(online && !offline?.has(id))return prepared.get(path) || '';
       return offline ? offline.url(path) : galleryUrl || root+path;
     }
     function ready(id) {
-      return !offline || offline.has(id) || prepared.has(assets[id]?.[0]);
+      return (!offline && !native) || offline?.has(id) || prepared.has(assets[id]?.[0]);
     }
     async function download(id,info,signal) {
       const {path,size,hash}=info;
       let data;
-      if (online && !offline.has(id))
+      if (native) data = await nativeBytes(path,size,signal);
+      else if (online && !offline.has(id))
         data = await remote(info.galleryUrl || root+path,size,false,signal,info.type==='zip'?45000:15000);
       else if (offline) data = await offline.bytes(path);
       else {

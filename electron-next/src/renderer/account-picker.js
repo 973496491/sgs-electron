@@ -572,7 +572,7 @@
       loginCleanup: options.loginCleanup,
       fill: async record => {
         if (options.getPackageId() !== 1 && options.getPackageId() !== 2) throw new Error('填充仅支持 OL 登录界面。')
-        await fillTarget(webview, record)
+        await (options.fillTarget || fillTarget)(webview, record)
       }
     })
 

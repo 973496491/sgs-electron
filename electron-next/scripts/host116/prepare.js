@@ -38,6 +38,9 @@ write('index_wd.html',read('index_wd.html').toString().replace(/if [(]SgsCensus[
 write('script/electron_frame.js',lines('script/electron_frame.js',1,194)
  .replace('if (isDeBug == "true") {','{')+
  "attachXc(webview,loginURL,remote.getGlobal('config').get('packageId')||window.PackageId);\n}\n"+addon('frame.js'))
-write('script/electron_renderer.js',read('script/electron_renderer.js').toString()+'\n'+addon('guest.js'))
+const picker=fs.readFileSync(path.join(out,'script/account-picker.js'),'utf8')
+const fill=picker.slice(picker.indexOf('  function fillLogin('),picker.indexOf('  const css ='))
+if(!fill.includes('function fillLogin(record)') || !picker.includes('options.fillTarget'))throw Error('账号组件不完整')
+write('script/electron_renderer.js',read('script/electron_renderer.js').toString()+'\n'+fill+'\n'+addon('guest.js'))
 write('.xc116',digest)
 

@@ -62,10 +62,10 @@ async function main() {
     const data = new Map([...LOGIN_KEYS.map(key => [key, 'synthetic-token']), ['user-setting', 'preserved']])
     const signals = [], location = { origin: 'https://web.sanguosha.com', pathname, replace: url => signals.push(url) }
     const window = { location, stop: () => signals.push('stopped') }
-    vm.runInNewContext(preload, { window, localStorage: {
+    vm.runInNewContext(preload, { window, location, process: {isMainFrame:true}, localStorage: {
       removeItem(key) { if (fail) throw Error('storage denied'); data.delete(key) }, getItem: key => data.get(key) || null
     }, require: name => { assert.equal(name, 'electron'); return { remote: { getGlobal: () => ready }, ipcRenderer: {
-      sendSync: () => { assert(ready); return { enabled, keys: LOGIN_KEYS } }, send: key => signals.push(key)
+      on: key => assert.equal(key, 'xc116-fill-request'), sendSync: () => { assert(ready); return { enabled, keys: LOGIN_KEYS } }, send: key => signals.push(key)
     } } } })
     return { data, signals, window }
   }

@@ -283,6 +283,11 @@
     },
     {
       "sourceRoot": "repo",
+      "source": "electron-next/src/electron/mobile-media.js",
+      "target": "modules/runtime/mobile-media.js"
+    },
+    {
+      "sourceRoot": "repo",
       "source": "electron-next/src/electron/skin-catalog-bootstrap.js",
       "target": "modules/runtime/skin-catalog-bootstrap.js"
     },
