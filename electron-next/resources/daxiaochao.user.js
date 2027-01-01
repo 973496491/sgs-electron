@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         三国杀打小抄
 // @namespace    https://xxxxxxxxxxxxxx/scripts/448004
-// @version      2.0.8
+// @version      2.0.9
 // @author       小麦 孤独尊
 // @description  打小抄支持网页版和微端，微端文件请加群 830137048
 // @icon         https://xxxxxxxxxxxx/bfs/new_dyn/17ec41a0ca79633b77399065ab80da3f2138912.png
@@ -33,7 +33,7 @@
   const window = typeof unsafeWindow === "object" && unsafeWindow || globalThis.window;
 
   // Synchronized from electron-next/version.json by npm run build:userscript.
-  const XIAOCHAO_VERSION = "2.0.8";
+  const XIAOCHAO_VERSION = "2.0.9";
 
   // Hand off once to the installed main-process module; navigation leaves no renderer callbacks behind.
   function bootstrapLocalReleaseUpdates() {
@@ -37388,7 +37388,7 @@
     { json2html: _0x2c2351, array2table: _0x216df9 } = window.XC,
     _0x46e1d4 = C3rHCNrFDgLTzq();
   const _0x378fb5 =
-      "1: 适配新版客户端"
+      "1: 皮肤设置优化"
         [_0x41a3d0(555)](/；/g, _0x41a3d0(526))
         [_0x41a3d0(555)](/;/g, _0x41a3d0(526));
   // Owns only the fallback dimensions, resize listener and polling lifecycle.
@@ -50563,7 +50563,7 @@
   // Source: src/features/ten-year-native.js; run npm run build:userscript. Do not edit this block.
   const createTenYearNative = function createTenYearNative({ window, storage, catalog, getContext, getAvatars,
     getSkin = () => null, onPortraitChange = () => {},
-    installVoiceCatalog, beforeLocalRefresh = () => {}, loadImage, mobile = null, dynamicCatalog = [], dynamic = null, canSendNative = () => false, notify = () => {}, log = () => {} }) {
+    includeEmbeddedForms = false, installVoiceCatalog, beforeLocalRefresh = () => {}, loadImage, mobile = null, dynamicCatalog = [], dynamic = null, canSendNative = () => false, notify = () => {}, log = () => {} }) {
     const STORAGE = 'xcTenYearMergedSkins.v1', BASE = 'https://web.sanguosha.com/10/pc/res/assets/runtime/general/';
     const SCALE_STORAGE = 'xcTenYearDisplayScale.v1';
     const percent = value => typeof value === 'number' && Number.isFinite(value) ?
@@ -50628,7 +50628,24 @@
       return normalize(target && displays[target.id], target?.ol ? defaults : inherited);
     }
     const generals = new Map(catalog.generals.map(row => [row[0], { family: row[1], label: row[2] }]));
-    const rows = new Map([...catalog.skins, ...dynamicCatalog].map(row => [String(row[0]), row]));
+    const officialRows = new Map([...catalog.skins, ...dynamicCatalog].map(row => [String(row[0]), row]));
+    // Offline projection of SkinColorful / ClientAwakeSkin and their parents (2026-12-21).
+    // Live snapshots replace it as a unit, including removals. Never feed these keys to the patch diff.
+    const embeddedForms = includeEmbeddedForms ? [[null,[620702,"620702","百战金甲",6,"凡果_Make",1,"","",[["赵云","神赵云"]]]],[null,[650002,"650002","龙战玄黄",6,"六道目",1,"","",[["关索","关索"]]]],[null,[650101,"650101","月痕芳影",6,"疾速K",1,"8c126bc0","f45893fa",[["赵襄","赵襄"]]]],[null,[651503,"651503","凤舞龙翔",6,"木美人",1,"","",[["鲍三娘","鲍三娘"]]]],[null,[651602,"651602","怒燎横空",6,"凡果_Make",1,"6aa903a4","908ffe79",[["徐荣","徐荣"]]]],[null,[651802,"651802","长夜临曦",6,"木美人",1,"","",[["曹婴","曹婴"]]]],[null,[652001,"652001","虎啸龙渊",6,"凡果_Make",1,"41d6cf66","492a9344",[["曹纯","曹纯"]]]],[null,[670402,"670402","九州春回",6,"匠人绘_蛋蛋",1,"4fb3d6f6","5c3e08d",[["张琪瑛","张琪瑛"]]]],[null,[1163001,"1163001","经典形象",1,"鬼画府",1,"80245979","e41932a5",[["周瑜","谋周瑜"]]]],[null,[1163101,"1163101","经典形象",1,"鬼画府",1,"b1def54","f232f101",[["鲁肃","谋鲁肃"]]]],[null,[1163201,"1163201","经典形象",1,"鬼画府",1,"","",[["司马懿","谋司马懿"]]]],[null,[1163401,"1163401","经典形象",1,"鬼画府",1,"bcf0584a","e45dcd7a",[["贾诩","谋贾诩"]]]],[null,[1163501,"1163501","经典形象",1,"鬼画府",1,"","",[["郭嘉","谋郭嘉"]]]],[null,[1163601,"1163601","经典形象",1,"鬼画府",1,"7a81022b","a85f263f",[["荀彧","谋荀彧"]]]],[null,[1163701,"1163701","经典形象",1,"鬼画府",1,"96a7e5e6","204fddbd",[["姜维","谋姜维"]]]],[null,[1163801,"1163801","经典形象",1,"白",1,"23fba57b","81982227",[["陆逊","谋陆逊"]]]],[null,[1163901,"1163901","经典形象",1,"",1,"ae7cae86","a75ecd08",[["庞统","谋庞统"]]]],[null,[1223601,"1223601","经典形象",1,"黯荧岛",1,"143ef6d1","4939bb9d",[["孙尚香","威孙尚香"]]]],[null,[1223701,"1223701","经典形象",1,"",1,"138f9ed5","c0e5c550",[["关银屏","威关银屏"]]]],[null,[1223801,"1223801","经典形象",1,"",1,"774a93fa","ba478a02",[["张星彩","威张星彩"]]]],[null,[1252101,"1252101","经典形象",1,"",1,"7045a451","4070c7a0",[["诸葛亮","谋诸葛亮"]]]],[null,[5163001,"5163001","江山如画",6,"小新",1,"f57f0df3","5566e747",[["周瑜","谋周瑜"]]]],[null,[6101702,"6101702","青鸾霓凰",6,"黯荧岛_三个小火枪",1,"","",[["张嫙","张嫙"]]]],[null,[6114101,"6114101","焚焰天征",6,"黯荧岛_小黑",1,"","",[["刘晔","刘晔"]]]],[null,[6163101,"6163101","铁马金戈",6,"黯荧岛-小董",1,"","8448b206",[["鲁肃","谋鲁肃"]]]],[null,[6163201,"6163201","隐龙如晦",6,"徐子晖",1,"","",[["司马懿","谋司马懿"]]]],[null,[6163401,"6163401","权倾龙廷",6,"徐子晖",1,"","",[["贾诩","谋贾诩"]]]],[null,[6163501,"6163501","陌雪初晴",6,"黯荧岛_小黑",1,"","",[["郭嘉","谋郭嘉"]]]],[null,[6163801,"6163801","竭雨焚天",6,"六爻",1,"","",[["陆逊","谋陆逊"]]]],[null,[6256101,"6256101","镇狱冥王",6,"Make",1,"cfd2a609","35f0b72c",[["赵云","冥赵云"]]]],[null,["dynamic:820702","620702","动态·百战金甲",6,"凡果_Make",1,"","",[["赵云","神赵云"]],{"id":820702,"resource":"820702","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}],"staticId":620702,"mode":"seat","enter":{"file":"chuchang.sk","version":"","placement":"near","x":[120,-120],"y":[100,-100],"scale":[0.8,0.9]}}]],[null,["dynamic:850002","650002","动态·龙战玄黄",6,"六道目",1,"","",[["关索","关索"]],{"id":850002,"resource":"850002","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}],"staticId":650002,"mode":"seat","enter":{"file":"chuchang.sk","version":"","placement":"near","x":[120,-120],"y":[100,-100],"scale":[0.7,0.9]}}]],[null,["dynamic:850101","650101","动态·月痕芳影",6,"疾速K",1,"8c126bc0","f45893fa",[["赵襄","赵襄"]],{"id":850101,"resource":"850101","layers":[{"file":"daiji2.sk","version":"f9ba8d0a","animationIndex":0}],"staticId":650101,"mode":"seat","enter":{"file":"chuchang.sk","version":"829d80f1","placement":"near","x":[120,-120],"y":[100,-100],"scale":[0.7,0.9]}}]],[null,["dynamic:851503","651503","动态·凤舞龙翔",6,"木美人",1,"","",[["鲍三娘","鲍三娘"]],{"id":851503,"resource":"851503","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}],"staticId":651503,"mode":"seat","enter":{"file":"chuchang.sk","version":"","placement":"near","x":[120,-120],"y":[100,-100],"scale":[0.7,0.9]}}]],[null,["dynamic:851602","651602","动态·怒燎横空",6,"凡果_Make",1,"6aa903a4","908ffe79",[["徐荣","徐荣"]],{"id":851602,"resource":"851602","layers":[{"file":"daiji2.sk","version":"11130317","animationIndex":0}],"staticId":651602,"mode":"seat","enter":{"file":"chuchang.sk","version":"ac6293f8","placement":"near","x":[120,-120],"y":[100,-100],"scale":[0.7,0.9]}}]],[null,["dynamic:851802","651802","动态·长夜临曦",6,"木美人",1,"","",[["曹婴","曹婴"]],{"id":851802,"resource":"851802","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}],"staticId":651802,"mode":"seat","enter":{"file":"chuchang.sk","version":"","placement":"near","x":[120,-120],"y":[100,-100],"scale":[0.7,0.9]}}]],[null,["dynamic:852001","652001","动态·虎啸龙渊",6,"凡果_Make",1,"41d6cf66","492a9344",[["曹纯","曹纯"]],{"id":852001,"resource":"852001","layers":[{"file":"daiji2.sk","version":"8156ced6","animationIndex":0}],"staticId":652001,"mode":"seat","enter":{"file":"chuchang.sk","version":"ecbd29f8","placement":"near","x":[120,-120],"y":[100,-100],"scale":[0.7,0.9]}}]],[null,["dynamic:870402","670402","动态·九州春回",6,"匠人绘_蛋蛋",1,"4fb3d6f6","5c3e08d",[["张琪瑛","张琪瑛"]],{"id":870402,"resource":"870402","layers":[{"file":"daiji2.sk","version":"173f10dd","animationIndex":0}],"staticId":670402,"mode":"seat","enter":{"file":"chuchang.sk","version":"197de946","placement":"near","x":[120,-120],"y":[100,-100],"scale":[0.7,0.9]}}]],[null,["dynamic:8101702","6101702","动态·青鸾霓凰",6,"黯荧岛_三个小火枪",1,"","",[["张嫙","张嫙"]],{"id":8101702,"resource":"8101702","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}],"staticId":6101702,"mode":"seat","enter":{"file":"chuchang.sk","version":"","placement":"near","x":[120,-120],"y":[100,-100],"scale":[0.7,0.9]}}]],[null,["dynamic:8114101","6114101","动态·焚焰天征",6,"黯荧岛_小黑",1,"","",[["刘晔","刘晔"]],{"id":8114101,"resource":"8114101","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}],"staticId":6114101,"mode":"seat","enter":{"file":"chuchang.sk","version":"","placement":"near","x":[120,-120],"y":[100,-100],"scale":[0.7,0.9]}}]],[null,["dynamic:8163001","5163001","动态·江山如画",6,"小新",1,"f57f0df3","5566e747",[["周瑜","谋周瑜"]],{"id":8163001,"resource":"8163001","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}],"staticId":5163001,"mode":"seat","enter":{"file":"daiji6.sk","version":"","placement":"frame"}}]],[null,["dynamic:8163101","6163101","动态·铁马金戈",6,"黯荧岛-小董",1,"","8448b206",[["鲁肃","谋鲁肃"]],{"id":8163101,"resource":"8163101","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}],"staticId":6163101,"mode":"seat","enter":{"file":"daiji6.sk","version":"","placement":"frame"}}]],[null,["dynamic:8163201","6163201","动态·隐龙如晦",6,"徐子晖",1,"","",[["司马懿","谋司马懿"]],{"id":8163201,"resource":"8163201","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}],"staticId":6163201,"mode":"seat","enter":{"file":"daiji6.sk","version":"","placement":"frame"}}]],[null,["dynamic:8163401","6163401","动态·权倾龙廷",6,"徐子晖",1,"","",[["贾诩","谋贾诩"]],{"id":8163401,"resource":"8163401","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}],"staticId":6163401,"mode":"seat","enter":{"file":"daiji6.sk","version":"","placement":"frame"}}]],[null,["dynamic:8163501","6163501","动态·陌雪初晴",6,"黯荧岛_小黑",1,"","",[["郭嘉","谋郭嘉"]],{"id":8163501,"resource":"8163501","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}],"staticId":6163501,"mode":"seat","enter":{"file":"daiji6.sk","version":"","placement":"frame"}}]],[null,["dynamic:8163801","6163801","动态·竭雨焚天",6,"六爻",1,"","",[["陆逊","谋陆逊"]],{"id":8163801,"resource":"8163801","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}],"staticId":6163801,"mode":"seat","enter":{"file":"daiji6.sk","version":"","placement":"frame"}}]],[null,["dynamic:8256101","6256101","动态·镇狱冥王",6,"Make",1,"cfd2a609","35f0b72c",[["赵云","冥赵云"]],{"id":8256101,"resource":"8256101","layers":[{"file":"daiji2.sk","version":"df1c6ba4","animationIndex":0}],"staticId":6256101,"mode":"seat","enter":{"file":"daiji6.sk","version":"","placement":"frame"}}]],[6256101,[6256102,"6256102","镇狱冥王·雷",6,"Make",1,"361ad1e9","c2ae401a",[["赵云","冥赵云"]]]],[6256101,[6256103,"6256103","镇狱冥王·火",6,"Make",1,"d8bc37ae","bb6b210e",[["赵云","冥赵云"]]]],[6256101,[6256104,"6256104","镇狱冥王·冰",6,"Make",1,"bdf6867b","57879cd4",[["赵云","冥赵云"]]]],[652001,[652002,"652002","虎啸龙渊·觉醒",6,"凡果_Make",1,"a5d11339","3c62b3ae",[["曹纯","曹纯"]]]],[670402,[670403,"670403","九州春回·觉醒",6,"匠人绘_蛋蛋",1,"ef652785","1354599e",[["张琪瑛","张琪瑛"]]]],[651602,[651603,"651603","怒燎横空·觉醒",6,"凡果_Make",1,"6dc21f15","b52de4a8",[["徐荣","徐荣"]]]],[650101,[650102,"650102","月痕芳影·觉醒",6,"疾速K",1,"eeff88bd","37aa48c4",[["赵襄","赵襄"]]]],[651802,[651803,"651803","长夜临曦·觉醒",6,"木美人",1,"","",[["曹婴","曹婴"]]]],[651503,[651504,"651504","凤舞龙翔·觉醒",6,"木美人",1,"","",[["鲍三娘","鲍三娘"]]]],[650002,[650003,"650003","龙战玄黄·觉醒",6,"六道目",1,"","",[["关索","关索"]]]],[6114101,[6114102,"6114102","焚焰天征·觉醒",6,"黯荧岛_小黑",1,"","",[["刘晔","刘晔"]]]],[6101702,[6101703,"6101703","青鸾霓凰·觉醒",6,"黯荧岛_三个小火枪",1,"","825e34f9",[["张嫙","张嫙"]]]],[620702,[620703,"620703","百战金甲·觉醒",6,"凡果_Make",1,"","",[["赵云","神赵云"]]]],[6163201,[6163202,"6163202","隐龙如晦·觉醒",6,"徐子晖",1,"","",[["司马懿","谋司马懿"]]]],[5163001,[5163002,"5163002","江山如画·觉醒",6,"小新",1,"","",[["周瑜","谋周瑜"]]]],[6163501,[6163502,"6163502","陌雪初晴·觉醒",6,"黯荧岛_小黑",1,"","c1152b86",[["郭嘉","谋郭嘉"]]]],[6163101,[6163102,"6163102","铁马金戈·觉醒",6,"黯荧岛-小董",1,"","78b82f5f",[["鲁肃","谋鲁肃"]]]],[6163401,[6163402,"6163402","权倾龙廷·觉醒",6,"徐子晖",1,"","",[["贾诩","谋贾诩"]]]],[6163801,[6163802,"6163802","竭雨焚天·觉醒",6,"六爻",1,"","",[["陆逊","谋陆逊"]]]],[1163201,[1163202,"1163202","经典形象·觉醒",1,"鬼画府",1,"","",[["司马懿","谋司马懿"]]]],[1163001,[1163002,"1163002","经典形象·觉醒",1,"鬼画府",1,"","a0b58fcc",[["周瑜","谋周瑜"]]]],[1163101,[1163102,"1163102","经典形象·觉醒",1,"鬼画府",1,"","",[["鲁肃","谋鲁肃"]]]],[1163401,[1163402,"1163402","经典形象·觉醒",1,"鬼画府",1,"","",[["贾诩","谋贾诩"]]]],[1163501,[1163502,"1163502","经典形象·觉醒",1,"鬼画府",1,"","",[["郭嘉","谋郭嘉"]]]],[1163601,[1163602,"1163602","经典形象·觉醒",1,"鬼画府",1,"17c65a6","ac17228d",[["荀彧","谋荀彧"]]]],[1163701,[1163702,"1163702","经典形象·觉醒",1,"鬼画府",1,"501d0d42","ffe27190",[["姜维","谋姜维"]]]],[1163801,[1163802,"1163802","经典形象·觉醒",1,"白",1,"1e7db3bf","e80acee7",[["陆逊","谋陆逊"]]]],[1163901,[1163902,"1163902","经典形象·觉醒",1,"",1,"1751c6c5","4bac0a6",[["庞统","谋庞统"]]]],[1252101,[1252102,"1252102","经典形象·觉醒",1,"",1,"e1d8c5ff","3bd958fc",[["诸葛亮","谋诸葛亮"]]]],[1223601,[1223602,"1223602","经典形象·觉醒",1,"黯荧岛",1,"d9cdfea5","391d5e25",[["孙尚香","威孙尚香"]]]],[1223801,[1223802,"1223802","经典形象·觉醒",1,"",1,"c3cefc2","39ddcda",[["张星彩","威张星彩"]]]],[1223701,[1223702,"1223702","经典形象·觉醒",1,"",1,"1b3b154c","98b47203",[["关银屏","威关银屏"]]]],["dynamic:8256101",["dynamic:8256102","6256102","动态·镇狱冥王·雷",6,"Make",1,"361ad1e9","c2ae401a",[["赵云","冥赵云"]],{"id":8256102,"resource":"8256102","staticId":6256102,"mode":"seat","layers":[{"file":"daiji2.sk","version":"650257db","animationIndex":0}]}]],["dynamic:8256101",["dynamic:8256103","6256103","动态·镇狱冥王·火",6,"Make",1,"d8bc37ae","bb6b210e",[["赵云","冥赵云"]],{"id":8256103,"resource":"8256103","staticId":6256103,"mode":"seat","layers":[{"file":"daiji2.sk","version":"c5d98e24","animationIndex":0}]}]],["dynamic:8256101",["dynamic:8256104","6256104","动态·镇狱冥王·冰",6,"Make",1,"bdf6867b","57879cd4",[["赵云","冥赵云"]],{"id":8256104,"resource":"8256104","staticId":6256104,"mode":"seat","layers":[{"file":"daiji2.sk","version":"36b4ad21","animationIndex":0}]}]],["dynamic:852001",["dynamic:852002","652002","动态·虎啸龙渊·觉醒",6,"凡果_Make",1,"a5d11339","3c62b3ae",[["曹纯","曹纯"]],{"id":852002,"resource":"852002","staticId":652002,"mode":"seat","layers":[{"file":"daiji2.sk","version":"fdb2cd65","animationIndex":0}]}]],["dynamic:870402",["dynamic:870403","670403","动态·九州春回·觉醒",6,"匠人绘_蛋蛋",1,"ef652785","1354599e",[["张琪瑛","张琪瑛"]],{"id":870403,"resource":"870403","staticId":670403,"mode":"seat","layers":[{"file":"daiji2.sk","version":"4a265fe3","animationIndex":0}]}]],["dynamic:851602",["dynamic:851603","651603","动态·怒燎横空·觉醒",6,"凡果_Make",1,"6dc21f15","b52de4a8",[["徐荣","徐荣"]],{"id":851603,"resource":"851603","staticId":651603,"mode":"seat","layers":[{"file":"daiji2.sk","version":"5b7a7630","animationIndex":0}]}]],["dynamic:850101",["dynamic:850102","650102","动态·月痕芳影·觉醒",6,"疾速K",1,"eeff88bd","37aa48c4",[["赵襄","赵襄"]],{"id":850102,"resource":"850102","staticId":650102,"mode":"seat","layers":[{"file":"daiji2.sk","version":"f4558903","animationIndex":0}]}]],["dynamic:851802",["dynamic:851803","651803","动态·长夜临曦·觉醒",6,"木美人",1,"","",[["曹婴","曹婴"]],{"id":851803,"resource":"851803","staticId":651803,"mode":"seat","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}]}]],["dynamic:851503",["dynamic:851504","651504","动态·凤舞龙翔·觉醒",6,"木美人",1,"","",[["鲍三娘","鲍三娘"]],{"id":851504,"resource":"851504","staticId":651504,"mode":"seat","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}]}]],["dynamic:850002",["dynamic:850003","650003","动态·龙战玄黄·觉醒",6,"六道目",1,"","",[["关索","关索"]],{"id":850003,"resource":"850003","staticId":650003,"mode":"seat","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}]}]],["dynamic:8114101",["dynamic:8114102","6114102","动态·焚焰天征·觉醒",6,"黯荧岛_小黑",1,"","",[["刘晔","刘晔"]],{"id":8114102,"resource":"8114102","staticId":6114102,"mode":"seat","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}]}]],["dynamic:8101702",["dynamic:8101703","6101703","动态·青鸾霓凰·觉醒",6,"黯荧岛_三个小火枪",1,"","825e34f9",[["张嫙","张嫙"]],{"id":8101703,"resource":"8101703","staticId":6101703,"mode":"seat","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}]}]],["dynamic:820702",["dynamic:820703","620703","动态·百战金甲·觉醒",6,"凡果_Make",1,"","",[["赵云","神赵云"]],{"id":820703,"resource":"820703","staticId":620703,"mode":"seat","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}]}]],["dynamic:8163201",["dynamic:8163202","6163202","动态·隐龙如晦·觉醒",6,"徐子晖",1,"","",[["司马懿","谋司马懿"]],{"id":8163202,"resource":"8163202","staticId":6163202,"mode":"seat","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}]}]],["dynamic:8163001",["dynamic:8163002","5163002","动态·江山如画·觉醒",6,"小新",1,"","",[["周瑜","谋周瑜"]],{"id":8163002,"resource":"8163002","staticId":5163002,"mode":"seat","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}]}]],["dynamic:8163501",["dynamic:8163502","6163502","动态·陌雪初晴·觉醒",6,"黯荧岛_小黑",1,"","c1152b86",[["郭嘉","谋郭嘉"]],{"id":8163502,"resource":"8163502","staticId":6163502,"mode":"seat","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}]}]],["dynamic:8163101",["dynamic:8163102","6163102","动态·铁马金戈·觉醒",6,"黯荧岛-小董",1,"","78b82f5f",[["鲁肃","谋鲁肃"]],{"id":8163102,"resource":"8163102","staticId":6163102,"mode":"seat","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}]}]],["dynamic:8163401",["dynamic:8163402","6163402","动态·权倾龙廷·觉醒",6,"徐子晖",1,"","",[["贾诩","谋贾诩"]],{"id":8163402,"resource":"8163402","staticId":6163402,"mode":"seat","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}]}]],["dynamic:8163801",["dynamic:8163802","6163802","动态·竭雨焚天·觉醒",6,"六爻",1,"","",[["陆逊","谋陆逊"]],{"id":8163802,"resource":"8163802","staticId":6163802,"mode":"seat","layers":[{"file":"daiji2.sk","version":"","animationIndex":0}]}]]] : [];
+    const formParents = new Map();
+    function mergeForms(forms) {
+      const result = new Map(officialRows);
+      formParents.clear();
+      for (const [parent,row] of forms) {
+        const key = String(row[0]);
+        if (result.has(key) || !row[8].some(pair => families.has(pair[0]))) continue;
+        result.set(key,row);
+        if (parent != null) formParents.set(key,String(parent));
+      }
+      return result;
+    }
+    const families = new Set(catalog.generals.map(r => r[1]));
+    let rows = mergeForms(embeddedForms);
     // Optional OL goods-only illustrations. Keep these out of the ten-year patch snapshot.
     const previewGenerals = new Set();
     let source, previews = new Map(), byFamily = new Map();
@@ -50700,11 +50717,11 @@
     // the next picker, never the texture or pending callback already on screen.
     const worn = new Map();
     let versions = catalog.versions, tenVoiceRevision = 0, seatCatalogRevision = 0;
-    let staticCount = catalog.skins.length, dynamicCount = dynamicCatalog.length;
+    let dynamicCount = [...rows.values()].filter(row=>row[9]).length, staticCount = rows.size - dynamicCount;
     // Only include live keys and asset slots. On a new browser session reproject
     // complete rows against these slots without reusing an old append offset.
     function catalogSnapshot() {
-      return {ten:{catalog:{skins:[...rows.values()].map(row=>[row[0]])},dynamicCatalog:[]},
+      return {ten:{catalog:{skins:[...officialRows.values()].map(row=>[row[0]])},dynamicCatalog:[]},
         mobile:mobile?.snapshot?.() || {assets:[],entries:[]}};
     }
     function updateCatalog({ten, mobile: hand}) {
@@ -50726,8 +50743,9 @@
       }
       if (ten) {
         seatCatalogRevision++;
-        for (const key of ten.remove) rows.delete(String(key));
-        for (const row of ten.rows) rows.set(String(row[0]),row);
+        for (const key of ten.remove) officialRows.delete(String(key));
+        for (const row of ten.rows) officialRows.set(String(row[0]),row);
+        rows = mergeForms(ten.forms || embeddedForms);
         versions=ten.versions;
         dynamicCount=0;
         for (const row of rows.values()) if (row[9]) dynamicCount++;
@@ -52375,7 +52393,7 @@
       },
       setDisplaySettings, getDisplaySettings: () => displayFor(selfEditor()), resetDisplaySettings: () => commitDisplay(selfEditor(), null),
       portraitSource, resetPortrait, endMatch, label: gid => generals.get(Number(gid))?.label, skinSource, familyOf,
-      voiceSource, choice: gid => choice(gid), status: () => ({ active, staticRecords: staticCount,
+      voiceParent: key => formParents.get(String(key)), voiceSource, choice: gid => choice(gid), status: () => ({ active, staticRecords: staticCount,
         dynamicRecords: dynamicCount, dynamic: dynamic?.status(), avatarOwners: avatarHooks.size }) };
   };
   // END GENERATED MODULE: ten-year-native
@@ -52643,6 +52661,71 @@
       }
     }
   }
+  // Only explicit state changes create selectable forms. Multiple idle clips do not.
+  function projectForms(config,versions,skins,dynamicCatalog,audit) {
+    const stat=new Map(skins.map(r=>[r[0],r]))
+    const dyn=new Map(dynamicCatalog.map(r=>[r[9].id,r]))
+    const partners=new Map(dynamicCatalog.map(r=>[r[9].staticId,r]))
+    const root='res/assets/runtime/general/'
+    const forms=[], seen=new Set([...skins,...dynamicCatalog].map(r=>String(r[0])))
+    const variants=new Map(), pending=[], titles=new Set()
+    audit.skippedForms=[]
+    function add(base,id,resource,title,motion,group) {
+      if(!base || !Number.isSafeInteger(id) || id<=0 || !/^[1-9]\d*$/.test(resource)) {
+        audit.skippedForms.push([group,id,'identity'])
+        return
+      }
+      if(motion) { pending.push({base,id,resource,group}); return }
+      const key=String(id)
+      if(seen.has(key)) {
+        if(stat.get(id)?.[1]===resource)variants.set(group,stat.get(id))
+        return
+      }
+      const row=base.slice(0,9)
+      row[0]=id
+      row[1]=resource
+      const label=base[0]+'/'+title
+      row[2]+='·'+title+(titles.has(label)?'·'+id:'')
+      titles.add(label)
+      row[6]=versions[root+'big/static/'+resource+'.png'] || ''
+      row[7]=versions[root+'seat/static/'+resource+'.png'] || ''
+      variants.set(group,row)
+      forms.push([base[0],row])
+      seen.add(key)
+    }
+    for(const r of config.SkinColorful || []) {
+      const motion=!!r.IsDynamic
+      const base=motion?partners.get(r.BaseSkinID):stat.get(r.BaseSkinID)
+      const id=r.ColorFulSkinID
+      if(!r.ShowIdx && base && (base[9]?.id ?? base[0])===id)continue
+      add(base,id,String(motion?id:r.BigResource || id),name(r.ColorfulTypeName) || '形态'+r.ShowIdx,
+        motion,'color/'+r.BaseSkinID+'/'+r.ShowIdx)
+    }
+    for(const r of config.ClientAwakeSkin || []) {
+      const motion=dyn.has(r.SkinID), base=motion?dyn.get(r.SkinID):stat.get(r.SkinID)
+      const parent=motion?base[9].staticId:r.SkinID
+      const resource=String(r.Resource || r.BigResource || '')
+      add(base,Number(resource),resource,'觉醒',motion,'awake/'+parent+'/'+r.AwakeType+'/'+(r.BigResource || resource))
+    }
+    for(const {base,id,resource,group} of pending) {
+      const still=variants.get(group), key='dynamic:'+id
+      if(!still) { audit.skippedForms.push([group,id,'pair']); continue }
+      if(seen.has(key))continue
+      const prefix=root+'big/dynamic/'+resource+'/'
+      const pair=file=>[file+'.sk',file+'.png'].every(k=>Object.prototype.hasOwnProperty.call(versions,prefix+k))
+      const big=pair('daiji')
+      const layers=big?['beijing','daiji','qianjing'].filter(pair).map(k=>({file:k+'.sk',version:versions[prefix+k]})):
+        [{file:'daiji2.sk',version:versions[prefix+'daiji2.sk'] || '',animationIndex:0}]
+      const row=still.slice()
+      row[0]=key
+      row[2]='动态·'+row[2]
+      row.push({id,resource,staticId:still[0],mode:big?'big':'seat',layers})
+      forms.push([base[0],row])
+      seen.add(key)
+    }
+    audit.formCount=forms.length
+    return forms
+  }
   function projectTen(source,base) {
     const {generals,familyAliases}=base.catalog
     const families=new Set(generals.map(row=>row[1]))
@@ -52733,7 +52816,8 @@
     }
     dynamicCatalog.sort((a,b)=>a[9].id-b[9].id)
     addEntrances(dynamicCatalog,source.GeneralSkinInfoConfig,versions)
-    return {data:{catalog:{generals,skins,versions:[...pages.values()].sort(comparePair),familyAliases},dynamicCatalog},audit}
+    const forms=projectForms(source.GeneralSkinInfoConfig,versions,skins,dynamicCatalog,audit)
+    return {data:{forms,catalog:{generals,skins,versions:[...pages.values()].sort(comparePair),familyAliases},dynamicCatalog},audit}
   }
 
   function validate(name, data, reference) {
@@ -52748,6 +52832,20 @@
     }
     if (name === 'ten') {
       const {catalog, dynamicCatalog} = data
+      check(data.forms===undefined || Array.isArray(data.forms),'form-shape')
+      if(data.forms?.length) {
+        const parents=new Map([...catalog.skins,...dynamicCatalog].map(r=>[r[0],r]))
+        const extra=[], motion=[]
+        for(const [key,row] of data.forms) {
+          const parent=parents.get(key)
+          check(parent && Array.isArray(row) && row.length===(parent[9]?10:9) &&
+            !!row[9]===!!parent[9] && JSON.stringify(row[8])===JSON.stringify(parent[8]),'form-parent')
+          if(row[9])motion.push(row)
+          else extra.push(row)
+        }
+        return validate(name,{catalog:{...catalog,skins:catalog.skins.concat(extra)},
+          dynamicCatalog:dynamicCatalog.concat(motion)},reference)
+      }
       check(relation(data) === relation(reference), 'incompatible-families')
       check(Array.isArray(catalog.skins) && Array.isArray(dynamicCatalog) && catalog.versions.every(p => pages([p])), 'ten-shape')
       const version = v => typeof v === 'string' && /^[\da-f]{0,64}$/i.test(v)
@@ -52805,7 +52903,7 @@
 
   const voiceRoot = 'res/assets/runtime/voice/skin/';
 
-  function project(source, stat, dyn) {
+  function project(source, stat, dyn, forms = []) {
     const skins = source.GeneralSkinInfoConfig;
     const index = (rows, field) => {
       assert.ok(Array.isArray(rows) && rows.length, '缺表或空表 ' + field);
@@ -52845,6 +52943,15 @@
         else issues.unpaired.push(id);
       }
       records[id] = [];
+    }
+    // Child IDs have DialogConf rows but no separate SkinConf. Only inherit ownership.
+    for (const [parent,row] of forms) {
+      const owner = bySkin.get(Number(String(parent).replace(/^dynamic:/,'')));
+      const id = row[9]?.id ?? row[0];
+      assert.ok(owner && !Object.prototype.hasOwnProperty.call(records,id),'voice-form-parent');
+      bySkin.set(id,owner);
+      records[id]=[];
+      if (row[9]) fallback[id]=row[9].staticId;
     }
     const texts = new Map(), clips = new Map(), byPath = new Map();
     function intern(map, value) {
@@ -52923,7 +53030,24 @@
   }
 
   function withVoices(source, data) {
-    const {catalog,report}=project(source,data.catalog.skins,data.dynamicCatalog);
+    const {catalog,report}=project(source,data.catalog.skins,data.dynamicCatalog,data.forms);
+    if (data.forms) {
+      catalog.formVoices=1;
+      // ClientAwakeSkin identifies the artwork by Resource, but DialogConf keeps the parent ID.
+      const types=new Map();
+      for (const r of source.GeneralSkinInfoConfig.ClientAwakeSkin) {
+        if (Number.isSafeInteger(r.AwakeType) && r.AwakeType>0)
+          types.set(r.SkinID+'/'+(r.Resource || r.BigResource),r.AwakeType);
+      }
+      catalog.awake={};
+      for (const [parent,row] of data.forms) {
+        const id=Number(String(parent).replace(/^dynamic:/,''));
+        const type=types.get(id+'/'+(row[9]?.resource || row[1]));
+        if (!type) continue;
+        catalog.awake[parent]=0;
+        catalog.awake[row[0]]=type;
+      }
+    }
     const {missingSkin,unpaired}=report.counts;
     assert.ok(!missingSkin && !unpaired,'皮肤与配音目录不匹配');
     return {...data,voice:catalog};
@@ -52937,6 +53061,15 @@
     assert.ok(v.texts.every(t=>typeof t==='string') &&
       v.files.every(f=>Array.isArray(f) && /^[\w-]+\/[\w-]+\.(mp3|wav|ogg)$/.test(f[0])),'voice-files');
     const sources=[...data.catalog.skins,...data.dynamicCatalog];
+    if (v.formVoices===1) {
+      assert.ok(Array.isArray(data.forms),'voice-forms');
+      for (const [,row] of data.forms) sources.push(row);
+    }
+    if (v.awake) {
+      const keys=new Set(sources.map(row=>String(row[0])));
+      for (const [key,type] of Object.entries(v.awake))
+        assert.ok(keys.has(key) && Number.isSafeInteger(type) && type>=0,'voice-awake');
+    }
     assert.equal(Object.keys(v.records).length,sources.length,'voice-count');
     for(const skin of sources) {
       const id=skin[9]?.id ?? skin[0], records=v.records[id];
@@ -53187,6 +53320,7 @@
         Object.assign(patch,{assets:added,offset:assets.length,version:data.version})
       } else {
         patch.versions=data.catalog.versions
+        if(data.forms)patch.forms=data.forms
         // Keep voice data compressed over IPC. The query library only unpacks it on use.
 
       }
@@ -53304,7 +53438,7 @@
         } else notify(name,'no-storage');
         if(!isTen && !mobile){notify(name,'offline');return;}
         await new Promise(r=>setTimeout(r,Math.max(0,started+3000-Date.now())));
-        const known=prior?.version;
+        const known=isTen && !prior?.data?.voice?.awake ? undefined : prior?.version;
         let data,version;
         if(isTen) {
           const input=await loadTen(async(file,max)=>{
@@ -53466,7 +53600,7 @@
       return createMobileSkins({ window, catalog, assets, motion, log, offline });
     } catch (error) { log("目录不可用 " + error.message); return null; }
   })();
-  const tenYearNative = createTenYearNative({ window, storage: localStorage, catalog: getTenYearStaticCatalog(),
+  const tenYearNative = createTenYearNative({ window, includeEmbeddedForms: true, storage: localStorage, catalog: getTenYearStaticCatalog(),
     mobile: mobileSkins,
     canSendNative: (...args) => localSkinSelections.canSendNative(...args),
     getSkin: id => window.__xcLayaFacade?.("GeneralSkinManager")?.GetGeneralSkinBySkinID?.(id),
@@ -53493,8 +53627,15 @@
   // END GENERATED MODULE: ten-year-voice-catalog
   // BEGIN GENERATED MODULE: ten-year-voice-library
   // Source: src/features/ten-year-voice-library.js; run npm run build:userscript. Do not edit this block.
-  const createTenYearVoiceLibrary = function createTenYearVoiceLibrary({ window, getData, mobile }) {
-    let pending, installed;
+  const createTenYearVoiceLibrary = function createTenYearVoiceLibrary({ window, getData, mobile, voiceParent }) {
+    let pending, installed, offlineForms;
+    // Same 2026-12-21 projection as embeddedForms, replaced by the paired live catalog.
+    const embeddedAwake = {"620702":0,"620703":4,"650002":0,"650003":6,"650101":0,"650102":6,"651503":0,"651504":6,"651602":0,"651603":6,"651802":0,"651803":6,"652001":0,"652002":6,"670402":0,"670403":6,"1163001":0,"1163002":7,"1163101":0,"1163102":7,"1163201":0,"1163202":7,"1163401":0,"1163402":7,"1163501":0,"1163502":7,"1163601":0,"1163602":7,"1163701":0,"1163702":7,"1163801":0,"1163802":7,"1163901":0,"1163902":7,"1223601":0,"1223602":9,"1223701":0,"1223702":9,"1223801":0,"1223802":9,"1252101":0,"1252102":7,"5163001":0,"5163002":7,"6101702":0,"6101703":4,"6114101":0,"6114102":4,"6163101":0,"6163102":7,"6163201":0,"6163202":7,"6163401":0,"6163402":7,"6163501":0,"6163502":7,"6163801":0,"6163802":7,"dynamic:852001":0,"dynamic:852002":6,"dynamic:870402":0,"dynamic:870403":6,"dynamic:851602":0,"dynamic:851603":6,"dynamic:850101":0,"dynamic:850102":6,"dynamic:851802":0,"dynamic:851803":6,"dynamic:851503":0,"dynamic:851504":6,"dynamic:850002":0,"dynamic:850003":6,"dynamic:8114101":0,"dynamic:8114102":4,"dynamic:8101702":0,"dynamic:8101703":4,"dynamic:820702":0,"dynamic:820703":4,"dynamic:8163201":0,"dynamic:8163202":7,"dynamic:8163001":0,"dynamic:8163002":7,"dynamic:8163501":0,"dynamic:8163502":7,"dynamic:8163101":0,"dynamic:8163102":7,"dynamic:8163401":0,"dynamic:8163402":7,"dynamic:8163801":0,"dynamic:8163802":7};
+    // Compact DialogConf subset for the embedded colorful skins and pre-form caches.
+    function formSnapshot() {
+      if (!offlineForms) offlineForms = {"schema":1,"version":"71d35695:d77826da","records":{"6256101":[[19602,[[2561,1]],2883,0,[[1,0,[0]],[2,1,[1]]]],[19603,[[2561,1]],2884,0,[[1,2,[2]],[2,3,[3]]]],[19604,[[2561,1]],2885,0,[[1,4,[4]],[2,5,[5]]]],[19605,[[2561,1]],-1,0,[[1,6,[6]]]]],"6256102":[[19610,[[2561,1]],2883,0,[[1,7,[7]],[2,8,[8]]]],[19611,[[2561,1]],2884,0,[[1,9,[9]],[2,10,[10]]]],[19612,[[2561,1]],2885,0,[[1,11,[11]],[2,12,[12]]]],[19613,[[2561,1]],-1,0,[[1,13,[13]]]]],"6256103":[[19618,[[2561,1]],2883,0,[[1,14,[14]],[2,15,[15]]]],[19619,[[2561,1]],2884,0,[[1,16,[16]],[2,17,[17]]]],[19620,[[2561,1]],2885,0,[[1,18,[18]],[2,19,[19]]]],[19621,[[2561,1]],-1,0,[[1,20,[20]]]]],"6256104":[[19626,[[2561,1]],2883,0,[[1,21,[21]],[2,22,[22]]]],[19627,[[2561,1]],2884,0,[[1,23,[23]],[2,24,[24]]]],[19628,[[2561,1]],2885,0,[[1,25,[25]],[2,26,[26]]]],[19629,[[2561,1]],-1,0,[[1,27,[27]]]]],"8256101":[[19606,[[2561,1]],2883,0,[[1,0,[0]],[2,1,[1]]]],[19607,[[2561,1]],2884,0,[[1,2,[2]],[2,3,[3]]]],[19608,[[2561,1]],2885,0,[[1,4,[4]],[2,5,[5]]]],[19609,[[2561,1]],-1,0,[[1,6,[6]]]]],"8256102":[[19614,[[2561,1]],2883,0,[[1,7,[7]],[2,8,[8]]]],[19615,[[2561,1]],2884,0,[[1,9,[9]],[2,10,[10]]]],[19616,[[2561,1]],2885,0,[[1,11,[11]],[2,12,[12]]]],[19617,[[2561,1]],-1,0,[[1,13,[13]]]]],"8256103":[[19622,[[2561,1]],2883,0,[[1,14,[14]],[2,15,[15]]]],[19623,[[2561,1]],2884,0,[[1,16,[16]],[2,17,[17]]]],[19624,[[2561,1]],2885,0,[[1,18,[18]],[2,19,[19]]]],[19625,[[2561,1]],-1,0,[[1,20,[20]]]]],"8256104":[[19630,[[2561,1]],2883,0,[[1,21,[21]],[2,22,[22]]]],[19631,[[2561,1]],2884,0,[[1,23,[23]],[2,24,[24]]]],[19632,[[2561,1]],2885,0,[[1,25,[25]],[2,26,[26]]]],[19633,[[2561,1]],-1,0,[[1,27,[27]]]]]},"owners":{"2561":"冥赵云"},"titles":{"2883":"惩魄","2884":"冥袭","2885":"黯击","-1":"阵亡"},"fallback":{"8256101":6256101,"8256102":6256102,"8256103":6256103,"8256104":6256104},"texts":["万鬼同证，天地为凭，纵十殿皆默，岂容魍魉偷生！","现匕割鹿，吞脂而肥，天当执刑，地当惩罪！","六道不昧，因果可咎，一十八层刀山剑树，乃汝来偿！","天可倾，地可覆，汝罪不可移！","孽镜台前藏罪影，业火自焚，刑自来咎！","阳律可避，黄泉无舟，凡世之罪，当以血终！","天下恶人未尽，吾何甘入轮回？","惊雷裂九幽，滚滚天怒，当刑万恶以死！","镇冥司，持天罚，雷鼓鸣，斩罪旌！","天网有疏，冥雷无缺，龙胆破夜，必诛汝三生！","紫电横冥，天威落判，一枪诛邪、孤身镇魂！","九幽敕令，紫电横空，冥雷之下，罪骨无存！","雷啸九天，荡尽不平事，枪走龙蛇，杀尽有罪人！","若闻惊雷，便是我来。","十殿九泉三生，玄甲龙枪火影！","业火焚天照罪魂，吾枪所指即黄泉！","火尽方见清白，罪销才许轮回！","踏火缉魂，千里一瞬，贪者焚其欲，恶者焚其骨！","火海三千丈，焚尽不义人！","枪出如龙，业火随行，且释冥焰照长夜！","火尽之处，善道长生。","冥河倒卷洗人间，冰心玉壶照黄泉！","阴风卷地，冰河倒悬，霜天万里，万恶皆寂！","寒天幕，冰狱牢，霜龙踞九幽，长啸万骨销！","龙胆寒，冥雪乱，一枪涤尽人间怨！","一枪霜华起，万恶俱成冰！","银甲覆冥霜，寒光霜刃，昭雪人间正道！","冰魄在彼，当是常山。"],"files":[["mingzhaoyun02/MingZhaoYun_ChengPo_01.mp3",0],["mingzhaoyun02/MingZhaoYun_ChengPo_02.mp3",0],["mingzhaoyun02/MingZhaoYun_MingXi_01.mp3",0],["mingzhaoyun02/MingZhaoYun_MingXi_02.mp3",0],["mingzhaoyun02/MingZhaoYun_AnJi_01.mp3",0],["mingzhaoyun02/MingZhaoYun_AnJi_02.mp3",0],["mingzhaoyun02/MingZhaoYun_Dead.mp3",0],["mingzhaoyun03/MingZhaoYun_ChengPo_01.mp3",0],["mingzhaoyun03/MingZhaoYun_ChengPo_02.mp3",0],["mingzhaoyun03/MingZhaoYun_MingXi_01.mp3",0],["mingzhaoyun03/MingZhaoYun_MingXi_02.mp3",0],["mingzhaoyun03/MingZhaoYun_AnJi_01.mp3",1],["mingzhaoyun03/MingZhaoYun_AnJi_02.mp3",1],["mingzhaoyun03/MingZhaoYun_Dead.mp3",0],["mingzhaoyun04/MingZhaoYun_ChengPo_01.mp3",0],["mingzhaoyun04/MingZhaoYun_ChengPo_02.mp3",0],["mingzhaoyun04/MingZhaoYun_MingXi_01.mp3",0],["mingzhaoyun04/MingZhaoYun_MingXi_02.mp3",0],["mingzhaoyun04/MingZhaoYun_AnJi_01.mp3",0],["mingzhaoyun04/MingZhaoYun_AnJi_02.mp3",1],["mingzhaoyun04/MingZhaoYun_Dead.mp3",0],["mingzhaoyun05/MingZhaoYun_ChengPo_01.mp3",0],["mingzhaoyun05/MingZhaoYun_ChengPo_02.mp3",0],["mingzhaoyun05/MingZhaoYun_MingXi_01.mp3",0],["mingzhaoyun05/MingZhaoYun_MingXi_02.mp3",0],["mingzhaoyun05/MingZhaoYun_AnJi_01.mp3",0],["mingzhaoyun05/MingZhaoYun_AnJi_02.mp3",0],["mingzhaoyun05/MingZhaoYun_Dead.mp3",0]]};
+      return offlineForms;
+    }
     function install(packet) {
       if (!packet?.version || typeof packet.packed!=='string' || !packet.packed) throw Error('台词更新缺少数据');
       installed=packet;
@@ -53531,12 +53672,27 @@
       if (mobile && String(key).startsWith('cloud-')) return mobile.query(key,label);
       const match = /^(dynamic:)?([1-9]\d*)$/.exec(key);
       if (!match || !label) throw Error('皮肤来源或版本缺失');
-      const data = await load();
-      const id = Number(match[2]), other = match[1] && data.fallback[id];
+      const live = await load();
+      const selectedForm = (live.awake || embeddedAwake)[key];
+      let data = live, id = Number(match[2]);
+      const hasLines = (catalog,source) => catalog.records[source]?.length ||
+        (match[1] && catalog.records[catalog.fallback[source]]?.length);
+      if (selectedForm>0) {
+        const parent=voiceParent?.(key);
+        if (parent) id=Number(parent.replace(/^dynamic:/,''));
+      } else if (!hasLines(data,id)) {
+        if (live.formVoices!==1 && hasLines(formSnapshot(),id)) data=formSnapshot();
+        else {
+          const parent=voiceParent?.(key);
+          if (parent) id=Number(parent.replace(/^dynamic:/,''));
+        }
+      }
+      const other = match[1] && data.fallback[id];
       const found = [], occupied = new Set();
       let unresolved = false;
       function collect(source, fallback) {
         for (const [conf, refs, skill, form, slots] of data.records[source] || []) {
+          if (selectedForm != null && form!==selectedForm) continue;
           for (const [owner, related] of refs) {
             if (!related || !data.owners[owner]) { unresolved = true; continue; }
             if (data.owners[owner] !== label) continue;
@@ -53565,7 +53721,7 @@
       const lines = [...unique.values()].sort((a, b) => a.form - b.form ||
         Number(a.skill === -1) - Number(b.skill === -1) || a.skill - b.skill || a.conf - b.conf || a.slot - b.slot);
       const hasRows = !!(data.records[id]?.length || (other && data.records[other]?.length));
-      return { lines, unresolved: unresolved || (hasRows && !lines.length), version: data.version };
+      return { lines, selectedForm, unresolved: unresolved || (hasRows && !lines.length), version: live.version };
     }
     return { query, install };
   };
@@ -54070,7 +54226,7 @@
       const names = new Set([...eligible].map(o=>nameKey(o.name)));
       const all = new Set(), reserved = new Set(), death = new Set(), byName = new Map();
       for (const line of result.lines) {
-        if (line.form) continue;
+        if (line.form && line.form!==result.selectedForm) continue;
         const kind = lineKind(line);
         const name = nameKey(line.title);
         if (kind === 'death') {
@@ -54200,7 +54356,7 @@
         if (current().auto.sameName) return 0;
         const names=new Set(automaticTargets(options).map(o=>nameKey(o.name)));
         const count = result.lines.filter(l => {
-          if (l.form || !l.clips.length) return false;
+          if ((l.form && l.form!==result.selectedForm) || !l.clips.length) return false;
           const kind = lineKind(l);
           return kind==='death' || (kind==='skill' && l.skill>0 && names.has(nameKey(l.title)));
         }).length;
@@ -56879,7 +57035,7 @@
   window.__xcNativeSkinLink = nativeSkinLink;
   // The picker splits that merge into per-version tabs; it rides on the local-skin switch and has
   // no panel control of its own.
-  const tenYearVoiceLibrary = createTenYearVoiceLibrary({ window, mobile: mobileSkins, getData: getTenYearVoiceCatalog });
+  const tenYearVoiceLibrary = createTenYearVoiceLibrary({ window, mobile: mobileSkins, getData: getTenYearVoiceCatalog, voiceParent: tenYearNative.voiceParent });
   const voiceLog = text => appendLocalSkinDebugLine("[十周年台词] " + text, false, "debug");
   const skinVoiceClient = createTenYearVoiceClient({ window, mobile: mobileSkins, log: voiceLog,
     getMvpClass: () => window.__xcLayaFacade?.("GameMvpWindow") });

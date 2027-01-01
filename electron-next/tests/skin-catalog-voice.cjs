@@ -8,7 +8,7 @@ const create=mod('ten-year-voice-library'), getData=mod('ten-year-voice-catalog'
 const pack=voice=>({version:voice.version,packed:z.gzipSync(JSON.stringify(voice)).toString('base64')})
 const sourceKey='dynamic:8256101', page='冥赵云'
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
-function testCatalog(){
+function testCatalog(children=false){
   const links=[['赵云',page]]
   const still=[[1256101,'1256101','经典形象',1,'',0,'','',links],[6256101,'6256101','镇狱冥王',6,'',0,'','',links]]
   const dynamic=[sourceKey,'6256101','动态·镇狱冥王',6,'',0,'','',links,{id:8256101,staticId:6256101}]
@@ -25,6 +25,21 @@ function testCatalog(){
         Dialog1:'测试甲',Effect1:['line'+j+'a'],...j===3?{}:{Dialog2:'测试乙',Effect2:['line'+j+'b']}
       })))
     }}
+  if(children==='awake'){
+    source.GeneralSkinInfoConfig.ClientAwakeSkin=[{SkinID:8256101,Resource:'99001',AwakeType:6}]
+    source.GeneralSkinInfoConfig.DialogConf.push({ConfID:56,GeneralID:[2561],SkillID:2883,SkinID:8256101,
+      AwakeType:6,SkillPath:'awakened',Dialog1:'觉醒',Effect1:['skill']})
+    const forms=[[sourceKey,['dynamic:99001','6256101','觉醒',6,'',0,'','',links,
+      {id:99001,resource:'99001',staticId:6256101}]]]
+    return withVoices(source,{forms,catalog:{skins:still,versions:links},dynamicCatalog:[dynamic]})
+  }
+  if(children){
+    const forms=[[6256101,[6256102,'6256102','镇狱冥王·雷',6,'',0,'','',links]],
+      [sourceKey,['dynamic:8256102','6256102','动态·镇狱冥王·雷',6,'',0,'','',links,{id:8256102,staticId:6256102}]]]
+    source.GeneralSkinInfoConfig.DialogConf.push({ConfID:55,GeneralID:[2561],SkillID:2883,SkinID:6256102,
+      SkillPath:'thunder',Dialog1:'雷',Effect1:['first']})
+    return withVoices(source,{forms,catalog:{skins:still,versions:links},dynamicCatalog:[dynamic]})
+  }
   return withVoices(source,{catalog:{skins:still,versions:links},dynamicCatalog:[dynamic]})
 }
 function readCatalog(){
@@ -37,6 +52,19 @@ function readCatalog(){
   return result
 }
 async function run(){
+  const children=testCatalog(true)
+  validateVoice(children,children.voice.version)
+  const queryForms=create({window:globalThis,voiceParent:()=>sourceKey})
+  queryForms.install(pack(children.voice))
+  const thunder=await queryForms.query('dynamic:8256102',page)
+  assert.deepEqual(thunder.lines.map(l=>l.clips[0][0]),['thunder/first.mp3'])
+  const awake=testCatalog('awake')
+  validateVoice(awake,awake.voice.version)
+  queryForms.install(pack(awake.voice))
+  const selected=await queryForms.query('dynamic:99001',page)
+  assert.equal(selected.selectedForm,6)
+  assert.deepEqual(selected.lines.map(l=>[l.form,l.clips[0][0]]),[[6,'awakened/skill.mp3']])
+  assert.equal((await queryForms.query(sourceKey,page)).lines.length,7)
   const data=readCatalog(),v=data.voice,packet=pack(v)
   validateVoice(data,v.version)
   assert.throws(()=>validateVoice(data,'wrong'),/voice-version/)

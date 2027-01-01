@@ -178,6 +178,10 @@ function strategy(){
   assert.deepEqual(pool('hurt:1'),[]);
   assert.deepEqual(pool('dead'),['dead']);
   assert.deepEqual(b.editor(1,'10','界',data).plans().get('skill:1').files,['a','b']);
+  const selected=b.editor(1,'10','界',{selectedForm:6,lines:[
+    row(21,'A',['awake'],6),row(-1,'阵亡',['awake-dead'],6),row(21,'A',['other'],7)]});
+  assert.deepEqual(selected.plans().get('skill:1').files,['awake']);
+  assert.deepEqual(selected.plans().get('dead').files,['awake-dead']);
   const spare=b.editor(1,'11','界',{lines:[data.lines[0]]});
   assert.deepEqual(spare.plans().get('skill:2').files,['a','b']);
   spare.setAuto({randomUnmatched:false});

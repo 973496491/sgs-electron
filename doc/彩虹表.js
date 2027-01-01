@@ -32724,6 +32724,14 @@ function daxiaochaoRainbowLookup(decoder, index) {
 // Manual lookup notes. Keep these small and searchable; the generated table above
 // remains the source of truth for decoder/index mappings.
 DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
+  tenYearAwakeVoice: {
+    title: "觉醒形态专属台词和语音",
+    chain: "ClientAwakeSkin.SkinID + Resource → withVoices.awake → voiceParent + DialogConf.AwakeType → query.selectedForm → plans / bindMatching。基础键 0，觉醒 4/6/7/9，独立 SkinID 炫彩仍走原查询。"
+  },
+  tenYearSkinForms: {
+    title: "十周年多形态 冥赵云 镇狱冥王 雷火冰 / 曹纯 虎啸龙渊 觉醒",
+    chain: "projectTen → projectForms(SkinColorful.ShowIdx / ClientAwakeSkin.AwakeType + BigResource) → patch.forms → mergeForms → entries。formVoices=1 按子形态 DialogConf → 同形态静态语音 → 无记录才查 voiceParent。冥赵云 8256101～4 分别为 mingzhaoyun02～05。动态待机不拆分，旧缓存缺 forms 时重读官方配置。"
+  },
   official116Host: {
     login116: "2027-01-01 账号填充、多开按钮慢加载：宿主 dom-ready → secondary-window.attach；xc116-fill → guest → fillLogin，主窗同一登录文档一次消费，导航取消，保留旧外壳路径。",
     title: "官服微端 1.1.6 完整适配 / SGSOL_NEW",

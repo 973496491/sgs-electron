@@ -5,7 +5,7 @@ const { createHash } = require('crypto');
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const voiceRoot = 'res/assets/runtime/voice/skin/';
 
-function project(source, stat, dyn) {
+function project(source, stat, dyn, forms = []) {
   const skins = source.GeneralSkinInfoConfig;
   const index = (rows, field) => {
     assert.ok(Array.isArray(rows) && rows.length, '缺表或空表 ' + field);
@@ -45,6 +45,15 @@ function project(source, stat, dyn) {
       else issues.unpaired.push(id);
     }
     records[id] = [];
+  }
+  // Child IDs have DialogConf rows but no separate SkinConf. Only inherit ownership.
+  for (const [parent,row] of forms) {
+    const owner = bySkin.get(Number(String(parent).replace(/^dynamic:/,'')));
+    const id = row[9]?.id ?? row[0];
+    assert.ok(owner && !Object.prototype.hasOwnProperty.call(records,id),'voice-form-parent');
+    bySkin.set(id,owner);
+    records[id]=[];
+    if (row[9]) fallback[id]=row[9].staticId;
   }
   const texts = new Map(), clips = new Map(), byPath = new Map();
   function intern(map, value) {
@@ -123,7 +132,24 @@ function project(source, stat, dyn) {
 }
 
 function withVoices(source, data) {
-  const {catalog,report}=project(source,data.catalog.skins,data.dynamicCatalog);
+  const {catalog,report}=project(source,data.catalog.skins,data.dynamicCatalog,data.forms);
+  if (data.forms) {
+    catalog.formVoices=1;
+    // ClientAwakeSkin identifies the artwork by Resource, but DialogConf keeps the parent ID.
+    const types=new Map();
+    for (const r of source.GeneralSkinInfoConfig.ClientAwakeSkin) {
+      if (Number.isSafeInteger(r.AwakeType) && r.AwakeType>0)
+        types.set(r.SkinID+'/'+(r.Resource || r.BigResource),r.AwakeType);
+    }
+    catalog.awake={};
+    for (const [parent,row] of data.forms) {
+      const id=Number(String(parent).replace(/^dynamic:/,''));
+      const type=types.get(id+'/'+(row[9]?.resource || row[1]));
+      if (!type) continue;
+      catalog.awake[parent]=0;
+      catalog.awake[row[0]]=type;
+    }
+  }
   const {missingSkin,unpaired}=report.counts;
   assert.ok(!missingSkin && !unpaired,'皮肤与配音目录不匹配');
   return {...data,voice:catalog};
@@ -137,6 +163,15 @@ function validateVoice(data,version) {
   assert.ok(v.texts.every(t=>typeof t==='string') &&
     v.files.every(f=>Array.isArray(f) && /^[\w-]+\/[\w-]+\.(mp3|wav|ogg)$/.test(f[0])),'voice-files');
   const sources=[...data.catalog.skins,...data.dynamicCatalog];
+  if (v.formVoices===1) {
+    assert.ok(Array.isArray(data.forms),'voice-forms');
+    for (const [,row] of data.forms) sources.push(row);
+  }
+  if (v.awake) {
+    const keys=new Set(sources.map(row=>String(row[0])));
+    for (const [key,type] of Object.entries(v.awake))
+      assert.ok(keys.has(key) && Number.isSafeInteger(type) && type>=0,'voice-awake');
+  }
   assert.equal(Object.keys(v.records).length,sources.length,'voice-count');
   for(const skin of sources) {
     const id=skin[9]?.id ?? skin[0], records=v.records[id];

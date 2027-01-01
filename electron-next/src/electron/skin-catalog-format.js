@@ -28,6 +28,20 @@ function validate(name, data, reference) {
   }
   if (name === 'ten') {
     const {catalog, dynamicCatalog} = data
+    check(data.forms===undefined || Array.isArray(data.forms),'form-shape')
+    if(data.forms?.length) {
+      const parents=new Map([...catalog.skins,...dynamicCatalog].map(r=>[r[0],r]))
+      const extra=[], motion=[]
+      for(const [key,row] of data.forms) {
+        const parent=parents.get(key)
+        check(parent && Array.isArray(row) && row.length===(parent[9]?10:9) &&
+          !!row[9]===!!parent[9] && JSON.stringify(row[8])===JSON.stringify(parent[8]),'form-parent')
+        if(row[9])motion.push(row)
+        else extra.push(row)
+      }
+      return validate(name,{catalog:{...catalog,skins:catalog.skins.concat(extra)},
+        dynamicCatalog:dynamicCatalog.concat(motion)},reference)
+    }
     check(relation(data) === relation(reference), 'incompatible-families')
     check(Array.isArray(catalog.skins) && Array.isArray(dynamicCatalog) && catalog.versions.every(p => pages([p])), 'ten-shape')
     const version = v => typeof v === 'string' && /^[\da-f]{0,64}$/i.test(v)

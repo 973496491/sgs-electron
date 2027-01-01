@@ -144,7 +144,7 @@ module.exports = function browserCatalogWorker() {
       } else notify(name,'no-storage');
       if(!isTen && !mobile){notify(name,'offline');return;}
       await new Promise(r=>setTimeout(r,Math.max(0,started+3000-Date.now())));
-      const known=prior?.version;
+      const known=isTen && !prior?.data?.voice?.awake ? undefined : prior?.version;
       let data,version;
       if(isTen) {
         const input=await loadTen(async(file,max)=>{

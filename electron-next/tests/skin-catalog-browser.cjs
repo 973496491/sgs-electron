@@ -179,7 +179,7 @@ async function check(cdp, events) {
   await evaluate('window.__xcNativeSkinTabs.stageCatalog({ten:' + JSON.stringify(patch) + '});void 0');
   const after = await inspect();
   assert.equal(after.skin, '夜蕴狼心');
-  assert.deepEqual(after.rows, ['1256101', 'dynamic:8256101']);
+  assert.deepEqual(after.rows, ['1256101', 'dynamic:8256101', 'dynamic:8256102', 'dynamic:8256103', 'dynamic:8256104']);
   for (const result of after.voices) {
     assert.equal(result.version, data.voice.version);
     assert.equal(result.lines, 7);

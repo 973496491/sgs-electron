@@ -115,7 +115,7 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     const names = new Set([...eligible].map(o=>nameKey(o.name)));
     const all = new Set(), reserved = new Set(), death = new Set(), byName = new Map();
     for (const line of result.lines) {
-      if (line.form) continue;
+      if (line.form && line.form!==result.selectedForm) continue;
       const kind = lineKind(line);
       const name = nameKey(line.title);
       if (kind === 'death') {
@@ -245,7 +245,7 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
       if (current().auto.sameName) return 0;
       const names=new Set(automaticTargets(options).map(o=>nameKey(o.name)));
       const count = result.lines.filter(l => {
-        if (l.form || !l.clips.length) return false;
+        if ((l.form && l.form!==result.selectedForm) || !l.clips.length) return false;
         const kind = lineKind(l);
         return kind==='death' || (kind==='skill' && l.skill>0 && names.has(nameKey(l.title)));
       }).length;

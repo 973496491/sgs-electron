@@ -65,6 +65,7 @@ function projection(base) {
       Object.assign(patch,{assets:added,offset:assets.length,version:data.version})
     } else {
       patch.versions=data.catalog.versions
+      if(data.forms)patch.forms=data.forms
       // Keep voice data compressed over IPC. The query library only unpacks it on use.
       if(data.voice)patch.voice={version:data.voice.version,
         packed:zlib.gzipSync(JSON.stringify(data.voice),{level:4}).toString('base64')}
@@ -132,7 +133,7 @@ async function run(options,emit) {
       try {
         check()
         if(update) {
-          const known=prior[name]?.origin===origin?priorVersion:undefined
+          const known=prior[name]?.origin===origin && (name!=='ten' || activeData.ten.voice?.awake)?priorVersion:undefined
           const source=await update(name,activeData[name],known)
           fetched=source.bytes
           audit=source.audit

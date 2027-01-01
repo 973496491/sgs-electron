@@ -110,6 +110,19 @@ async function run(){
     {SkinID:7111,EnterSceneAnimateInfoInGame:[{Index:2,FileName:'wrong'},{Index:1,FileName:'daiji6'}]},
     {SkinID:7111,AwakeType:7,EnterSceneAnimateInfoInGame:[{Index:1,FileName:'awake'}]}]
   assert.deepEqual(entry(),{file:'daiji6.sk',version:'',placement:'frame'})
+  assert.deepEqual(project().forms,[])
+  fake.GeneralSkinInfoConfig.SkinColorful=[
+    {BaseSkinID:11101,ShowIdx:2,ColorFulSkinID:9001,ColorfulTypeName:'冰',IsDynamic:1},
+    {BaseSkinID:11101,ShowIdx:2,ColorFulSkinID:1234,BigResource:4321,ColorfulTypeName:'冰'}]
+  fake.GeneralSkinInfoConfig.ClientAwakeSkin=[
+    {SkinID:7111,Resource:'8008',BigResource:4567,AwakeType:6},
+    {SkinID:11101,Resource:'4567',BigResource:4567,AwakeType:6}]
+  const forms=project().forms
+  assert.deepEqual(forms.map(([parent,row])=>[parent,row[0],row[1]]),[
+    [11101,1234,'4321'],[11101,4567,'4567'],['dynamic:7111','dynamic:9001','4321'],
+    ['dynamic:7111','dynamic:8008','4567']])
+  assert.equal(forms[2][1][9].staticId,1234)
+  assert.equal(forms[3][1][9].layers[0].file,'daiji2.sk')
   const unsafe=project()
   fmt.validate('ten',unsafe,base.ten)
   unsafe.dynamicCatalog[0][9].enter.file='../arbitrary.sk'

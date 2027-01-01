@@ -32,6 +32,71 @@ function addEntrances(rows,config,versions) {
     }
   }
 }
+// Only explicit state changes create selectable forms. Multiple idle clips do not.
+function projectForms(config,versions,skins,dynamicCatalog,audit) {
+  const stat=new Map(skins.map(r=>[r[0],r]))
+  const dyn=new Map(dynamicCatalog.map(r=>[r[9].id,r]))
+  const partners=new Map(dynamicCatalog.map(r=>[r[9].staticId,r]))
+  const root='res/assets/runtime/general/'
+  const forms=[], seen=new Set([...skins,...dynamicCatalog].map(r=>String(r[0])))
+  const variants=new Map(), pending=[], titles=new Set()
+  audit.skippedForms=[]
+  function add(base,id,resource,title,motion,group) {
+    if(!base || !Number.isSafeInteger(id) || id<=0 || !/^[1-9]\d*$/.test(resource)) {
+      audit.skippedForms.push([group,id,'identity'])
+      return
+    }
+    if(motion) { pending.push({base,id,resource,group}); return }
+    const key=String(id)
+    if(seen.has(key)) {
+      if(stat.get(id)?.[1]===resource)variants.set(group,stat.get(id))
+      return
+    }
+    const row=base.slice(0,9)
+    row[0]=id
+    row[1]=resource
+    const label=base[0]+'/'+title
+    row[2]+='·'+title+(titles.has(label)?'·'+id:'')
+    titles.add(label)
+    row[6]=versions[root+'big/static/'+resource+'.png'] || ''
+    row[7]=versions[root+'seat/static/'+resource+'.png'] || ''
+    variants.set(group,row)
+    forms.push([base[0],row])
+    seen.add(key)
+  }
+  for(const r of config.SkinColorful || []) {
+    const motion=!!r.IsDynamic
+    const base=motion?partners.get(r.BaseSkinID):stat.get(r.BaseSkinID)
+    const id=r.ColorFulSkinID
+    if(!r.ShowIdx && base && (base[9]?.id ?? base[0])===id)continue
+    add(base,id,String(motion?id:r.BigResource || id),name(r.ColorfulTypeName) || '形态'+r.ShowIdx,
+      motion,'color/'+r.BaseSkinID+'/'+r.ShowIdx)
+  }
+  for(const r of config.ClientAwakeSkin || []) {
+    const motion=dyn.has(r.SkinID), base=motion?dyn.get(r.SkinID):stat.get(r.SkinID)
+    const parent=motion?base[9].staticId:r.SkinID
+    const resource=String(r.Resource || r.BigResource || '')
+    add(base,Number(resource),resource,'觉醒',motion,'awake/'+parent+'/'+r.AwakeType+'/'+(r.BigResource || resource))
+  }
+  for(const {base,id,resource,group} of pending) {
+    const still=variants.get(group), key='dynamic:'+id
+    if(!still) { audit.skippedForms.push([group,id,'pair']); continue }
+    if(seen.has(key))continue
+    const prefix=root+'big/dynamic/'+resource+'/'
+    const pair=file=>[file+'.sk',file+'.png'].every(k=>Object.prototype.hasOwnProperty.call(versions,prefix+k))
+    const big=pair('daiji')
+    const layers=big?['beijing','daiji','qianjing'].filter(pair).map(k=>({file:k+'.sk',version:versions[prefix+k]})):
+      [{file:'daiji2.sk',version:versions[prefix+'daiji2.sk'] || '',animationIndex:0}]
+    const row=still.slice()
+    row[0]=key
+    row[2]='动态·'+row[2]
+    row.push({id,resource,staticId:still[0],mode:big?'big':'seat',layers})
+    forms.push([base[0],row])
+    seen.add(key)
+  }
+  audit.formCount=forms.length
+  return forms
+}
 function projectTen(source,base) {
   const {generals,familyAliases}=base.catalog
   const families=new Set(generals.map(row=>row[1]))
@@ -122,7 +187,8 @@ function projectTen(source,base) {
   }
   dynamicCatalog.sort((a,b)=>a[9].id-b[9].id)
   addEntrances(dynamicCatalog,source.GeneralSkinInfoConfig,versions)
-  return {data:{catalog:{generals,skins,versions:[...pages.values()].sort(comparePair),familyAliases},dynamicCatalog},audit}
+  const forms=projectForms(source.GeneralSkinInfoConfig,versions,skins,dynamicCatalog,audit)
+  return {data:{forms,catalog:{generals,skins,versions:[...pages.values()].sort(comparePair),familyAliases},dynamicCatalog},audit}
 }
 module.exports={projectTen,addEntrances}
 
