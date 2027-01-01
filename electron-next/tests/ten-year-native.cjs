@@ -328,6 +328,20 @@ if (require.main === module) (async () => {
   const empty=setup({catalog:{generals:[[99999,'无图角色','无图角色']],skins:[],familyAliases:{}}});
   check(empty.extension.pages(99999).length===1 && !empty.h.manager.HaveOnlineByGeneralId(99999),
     'name-only membership does not claim an empty skin bucket is usable');
+  empty.seat.General2Id=99999;
+  check(empty.h.manager.HaveOnlineByGeneralId(99999), 'empty deputy can open picker');
+  empty.seat.General2Id=0;
+  for (const id of [99999,99998,99999]) {
+    const {win,view}=empty.open(id);
+    check(empty.h.manager.HaveOnlineByGeneralId(id) && !win.closed && view.itemList.length===1 &&
+      view.itemList[0].SkinID===0 && !view.list.length, 'original alone on self picker '+id);
+    view.updateContent();
+    check(view.itemList.length===1 && !empty.h.manager.GetOnlineSKinList(id), 'refresh keeps real list empty');
+    win.Close();
+    check(win.closed && !view.sent.length, 'dismiss without selection');
+  }
+  empty.h.tabs.detach();
+  check(!empty.h.manager.HaveOnlineByGeneralId(99999), 'detach restores empty bucket check');
   const olNamesOnly=setup({catalog:{generals:[[57,'蔡文姬','蔡文姬'],[2053,'蔡文姬','蔡文姬']],skins:[],familyAliases:{}},
     buckets:{57:[],2053:[5703]}});
   const olNamesWindow=olNamesOnly.open(57);

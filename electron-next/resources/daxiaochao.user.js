@@ -56010,13 +56010,21 @@
         tabCount: out.length, reason: out.length > 1 ? 'multiple-pages' : 'peer-empty' });
       return out;
     }
+    function selfGeneral(id) {
+      if (!active || !extension || !Number.isInteger(id) || id <= 0) return false;
+      const { scene, selfSeat } = window.__xcGetLocalSkinScene?.() || {};
+      if (!scene || scene.destroyed || scene.IsViewer || scene.IsReplay || scene.replayBar ||
+          scene.SelfSeatUi?.viewer || !selfSeat?.IsSelf) return false;
+      return (Number(selfSeat.GeneralId) === id && !selfSeat.General?.IsShibing) ||
+        (Number(selfSeat.General2Id) === id && !selfSeat.General2?.IsShibing);
+    }
     function installListHook() {
       if (listUndo) return true;
       const holder = link.getHolder();
       if (extension && !eligibilityUndo && typeof holder?.HaveOnlineByGeneralId === 'function') {
         eligibilityUndo = wrap(holder, 'HaveOnlineByGeneralId', function (original, args) {
           flushCatalogs();
-          if (original.apply(this, args)) return true;
+          if (original.apply(this, args) || selfGeneral(Number(args[0]))) return true;
           if (localRows(this, args[0]).length) return true;
           return extension.pages(Number(args[0])).some(page => extension.entries(Number(args[0]), page.label).length > 0 ||
             page.ids.some(id => localRows(this, id).length || (link.withBucket(() => this.getOnlineSKinListByGeneralId(id, false, false)) || []).length > 0));
@@ -56028,13 +56036,18 @@
         if (!page || !tabbed(page) || Number(args[0]) !== page.generalID) return original.apply(this, args);
         const tab = page.tabs.find(item => item.key === page.activeTab);
         // The default page keeps official GeneralSkinParent sharing; each peer page is a pure bucket.
+        // ChangeSkinWindow checks only length before UpdateInfo. Never expose this
+        // count to the view, share queries, inventory or subsequent list reads.
+        const check = page.openCheck && args.length === 1;
+        if (check) page.openCheck = false;
         if (!tab.self) return listFor(this, tab, args[1], args[2], page.generalID);
         const out = (link.withBucket(() => original.apply(this, args)) || []).slice();
         const seen = new Set(out.map(skin => skin.skinID));
         for (const peer of tab.ids.slice(1)) for (const skin of link.withBucket(() => this.getOnlineSKinListByGeneralId(peer, args[1], args[2])) || []) {
           if (!seen.has(skin.skinID)) { seen.add(skin.skinID); out.push(skin); }
         }
-        return appendExternal(out, page.generalID, tab, args[1]);
+        const rows = appendExternal(out, page.generalID, tab, args[1]);
+        return check && !rows.length ? { length: 1 } : rows;
       });
       return !!listUndo;
     }
@@ -56160,6 +56173,13 @@
         if (page.request) extension?.cancelView?.(view);
         applyLayout(page);
         const result = original.apply(this, args);
+        if (page.allowOriginal && !this.list?.length && this.generalInfo && !this.itemList.length) {
+          const card = this.initDefultItem();
+          card.pos(0, 16);
+          this.pannelContent.size(this.pannel.width, 16 + (card.height || 183));
+          this.pannelContent.setDrawChildIndex(this.selectTex, card.endIndex);
+          this.pannel.refresh();
+        }
         if (page.request) {
           page.loading?.abort();
           extension?.fixItems?.(view, other.selectedRow(page.request.target));
@@ -56203,6 +56223,12 @@
         page.win.closeBtn = null;
       }
     }
+    function pickerTabs(page) {
+      const tabs = buildTabs(page.generalID, page.view, page.diagnostic);
+      if (!tabs.length && (page.request || page.allowOriginal))
+        tabs.push({key:'self', self:true, label:page.request?.target.name || labels[page.generalID] || '默认', ids:[page.generalID]});
+      return tabs;
+    }
     function startPage(win, generalID, request) {
       if (pages.has(win)) releasePage(pages.get(win), 'new-enter');
       flushCatalogs();
@@ -56226,11 +56252,11 @@
         return null;
       }
       if (!request) extension?.bindView(view);
-      const page = { win, view, request, generalID: Number(generalID), activeTab: 'self', external: !!extension && (!!extension.pages(Number(generalID)).length ||
+      const allowOriginal = !request && win.name === 'ChangeSkinWindow' && selfGeneral(Number(generalID));
+      const page = { win, view, request, allowOriginal, diagnostic, generalID: Number(generalID), activeTab: 'self', external: allowOriginal || !!extension && (!!extension.pages(Number(generalID)).length ||
           hasSupplement(generalID)),
-        tabs: buildTabs(generalID, view, diagnostic), undo: [], bar: null, items: [], offset: 0, addedClose: null };
-      if (request && !page.tabs.length)
-        page.tabs.push({key:'self', self:true, label:request.target.name, ids:[Number(generalID)]});
+        tabs: [], undo: [], bar: null, items: [], offset: 0, addedClose: null };
+      page.tabs = pickerTabs(page);
       if (!page.tabs.some(tab => tab.key === 'self')) page.activeTab = page.tabs[0]?.key || 'self';
       pages.set(win, page); mounted = page;
       try {
@@ -56261,12 +56287,14 @@
           return;
         }
         let result;
+        if (page?.allowOriginal) page.openCheck = true;
         try { result = page?.external || request ? scope(page, original, this, args) : original.apply(this, args); }
         catch (error) {
           failure('原生开窗失败', error, { windowID: idOf(this) });
           if (!request) throw error;
           closeOther(page); return;
         }
+        finally { if (page) page.openCheck = false; }
         if (page) applyLayout(page);
         trace('原生开窗完成', snapshot(this));
         logAfterFrame(page);
@@ -56384,7 +56412,7 @@
             if(!current(page)) return;
             extension.cancelView?.(page.view);
             page.bar.destroy(true); page.items=[]; page.offset=0;
-            page.tabs=buildTabs(page.generalID,page.view);
+            page.tabs=pickerTabs(page);
             if (!page.tabs.some(t=>t.key===page.activeTab)) page.activeTab=page.tabs[0]?.key || 'self';
             buildBar(page); rebuild(page);
           });

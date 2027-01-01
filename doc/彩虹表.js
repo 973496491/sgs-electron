@@ -35050,7 +35050,7 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
   },
   nativeSkinTabs: {
     "title": "OL选肤窗口按版本分Tab：原生开窗入口与稳定Tab对象",
-    "verifiedAt": "2026-11-19",
+    "verifiedAt": "2027-01-01",
     "sourceFile": "electron-next/src/features/native-skin-tabs.js",
     "searchKeywords": [
       "皮肤互通",
@@ -35097,6 +35097,7 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     ],
     "decodedIndexes": {},
     "chain": [
+      "2027-01-01 无皮肤武将换肤按钮：本地皮肤启用时，selfGeneral 经 __xcGetLocalSkinScene 实时匹配本人主副将，HaveOnlineByGeneralId 放行，保留原生悬停场景与等级判断。ChangeSkinWindow.enterWindow → pickerTabs → openCheck 只给开窗首次单参数查询提供非零长度，真实空列表由 updateContent → initDefultItem 补原画，保留适用设置。无新增混淆索引。",
       "非混淆增量，无新增decoder索引。沿用本地11月18日OL明文SHA256=62158152c88b48edfb468a46c609061532d7fb1722a890c82f91d57dbeeddbc7，夹具tests/fixtures/native-skin-tabs-20261118.json。",
       "B9t.GetWindow@11486561先返回创建/缓存的窗口，调用者随后Show。实例enterWindow包装在返回时安装；异步资源沿xsi.loadResComplete -> Init -> enterWindow，必须在原生UpdateInfo前startPage，第一帧已按页取数。启用前打开的窗口只读GetWindowData补一次。",
       "删除500ms巡检、5s心跳、2s扫树、250ms重试、GetWindow后0/300/900ms补挂、Show包装、300ms开窗去重、healTabs/dropBars、缓存日志与初屏延迟刷新；数据查询不再操作UI。",
