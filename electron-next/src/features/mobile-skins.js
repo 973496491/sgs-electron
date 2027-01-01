@@ -125,6 +125,16 @@ module.exports = function createMobileSkins({window,catalog,assets,motion,log,of
     });
     if (release) listener={seat,release};
   }
+  function watchOther(target,general) {
+    return skillClient?.watchOtherSkills?.(target.seat,action=>{
+      if (action.owner!==general || action.gid!==target.gid || target.seat.IsDead || !target.other()) return;
+      const p=profile(target);
+      if (!p.skill || action.target!=='skill:'+p.skill) return;
+      if (p.action==='special') {
+        if (p.mode!=='off') motion?.play(target.avatar,'special');
+      } else if (target.row[10].transitions.includes(p.action)) target.change(target,p.action,false);
+    });
+  }
   function settings(body,target,live,change,update,message,replay) {
     const doc=window.document, meta=target.row[10];
     const group=rows.filter(r=>r[10].root===meta.root && ready(r));
@@ -186,7 +196,7 @@ module.exports = function createMobileSkins({window,catalog,assets,motion,log,of
     const skills=window.XC?.initMap?.voiceTargets?.[target.gid]||[];
     if (choices.length && skills.length) {
       const action=()=>profile(target).action||choices[0][0];
-      const skillLine=select('本人技能触发',[['','不自动触发'],...skills.map(s=>[s.id,'发动 '+s.name])],
+      const skillLine=select(target.other?'该武将技能触发':'本人技能触发',[['','不自动触发'],...skills.map(s=>[s.id,'发动 '+s.name])],
         ()=>profile(target).skill||'',skill=>save({skill,action:action()}));
       const actionLine=select('触发动作',choices,action,value=>save({action:value}));
       if (playable) controls.push(()=>{
@@ -203,5 +213,5 @@ module.exports = function createMobileSkins({window,catalog,assets,motion,log,of
   }
   function clear() { unwatch(); audio.clear(); assets.clear(); offline?.clear(); }
   return {updateCatalog,snapshot,rows,byId,pages,urls,validate,motion,query,ready,offline,online:assets.online,
-    listable,needsSeat,prepareSeat,audioUrl,audioBytes,clear,settings,profile,hasMotion,setMotion,connect,watch};
+    listable,needsSeat,prepareSeat,audioUrl,audioBytes,clear,settings,profile,hasMotion,setMotion,connect,watch,watchOther};
 };

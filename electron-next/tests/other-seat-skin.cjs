@@ -42,7 +42,13 @@ function setup(extension,voice,prefs=new Map()) {
       addDrawChild(b){buttons.push(b);},removeDrawChild(b){buttons.splice(buttons.indexOf(b),1);b.destroyed=true;},
       OnSomeTextureOver(){
         if(!this.seat.IsSelf || !h.manager.HaveOnlineByGeneralId(389))return;
-        this.skinBtn={width:26,height:24,x:90,y:27,on(k,obj,fn){this.click=fn;},off(){this.click=null;}};
+        this.skinBtn=new class {
+          width=26;height=24;x=90;y=27;
+          InitSkin(normal,over,down){Object.assign(this,{normal,over,down});}
+          size(w,h){this.width=w;this.height=h;}
+          on(k,obj,fn){this.click=fn;}
+          off(){this.click=null;}
+        };
         this.addDrawChild(this.skinBtn);
       }};
     return {seat,seatAvatar:avatar(general),seatAvatarFu:avatar(second),otherTopManager:top,buttons};
@@ -57,14 +63,69 @@ function setup(extension,voice,prefs=new Map()) {
   }};
   h.tabs.attach();skin.configure(true);
   return {a,b,mine,scene,skin,h,context,delayed,dispatcher,prefs,get registrations(){return registrations;},
-    open(ui=a,n=0){ui.otherTopManager.OnSomeTextureOver();ui.buttons[n].click();return picker;}};
+    open(ui=a,n=0){ui.otherTopManager.OnSomeTextureOver();ui.buttons.filter(x=>x.name!=='xcOtherSeatGear')[n].click();return picker;}};
 }
 function card(p,id){return p.view.itemList.find(i=>i.SkinID===id);}
 function ol() {
-  const f=setup(),{a,b,mine,scene,skin,h,delayed}=f;
+  let edited;
+  const f=setup((window,getContext)=>({
+    ...require('../src/features/ten-year-native')({window,getContext,storage:{getItem:()=>null},
+      getAvatars:()=>[],catalog:{generals:[],skins:[]}}),
+    openOtherOl(target,valid){assert(valid(target));edited=target;return true;}
+  })),
+    {a,b,mine,scene,skin,h,delayed}=f;
   const top=a.otherTopManager;
-  top.OnSomeTextureOver();assert.equal(a.buttons.length,1);assert.equal(mine.buttons.length,0);
-  a.seat.revealed=true;skin.refresh();assert.equal(a.buttons.length,2);
+  top.OnSomeTextureOver();assert.equal(a.buttons.length,2);assert.equal(mine.buttons.length,0);
+  a.seat.revealed=true;skin.refresh();assert.equal(a.buttons.length,4);
+  function column(i) {
+    const upper=a.buttons[i],lower=a.buttons[i+1];
+    assert(upper.visible && lower.visible);
+    assert.equal(lower.name,'xcOtherSeatGear');
+    assert.equal(lower.x+lower.width/2,upper.x+upper.width/2);
+    assert.equal(lower.y,upper.y+upper.height+3);
+    assert(lower.y+lower.height<=top.height);
+  }
+  column(0);column(2);
+  assert(a.buttons[0].x+26<=77 && a.buttons[2].x>=77);
+  top.infoBtn={visible:true,renderX:0,renderY:46,width:75,height:20};
+  top.height=125;skin.refresh();column(0);column(2);
+  assert.equal(a.buttons[0].y,27);
+  const fixed=a.buttons.map(b=>[b.x,b.y]);
+  top.playerNameTxt={visible:true,renderX:40,renderY:0,width:100,height:125};
+  top.infoBtn.renderX=90;
+  skin.refresh();
+  assert.deepEqual(a.buttons.map(b=>[b.x,b.y]),fixed);
+  top.playerNameTxt.visible=false;
+  top.infoBtn.visible=false;top.height=46;skin.refresh();
+  column(0);column(2);assert.equal(a.buttons[1].height,18);
+  top.height=154;skin.refresh();assert.equal(a.buttons[1].height,24);
+  const icon=a.buttons[1];
+  assert.equal(icon.over,icon.normal);assert.equal(icon.down,icon.normal);
+  top.render.getTextureByPosition=()=>icon;
+  top.OnSomeTextureOut();
+  assert.equal(icon.destroyed,undefined);
+  top.OnSomeTextureOver();
+  assert.equal(a.buttons[1],icon);
+  top.render.getTextureByPosition=()=>null;
+  icon.texture={width:40,height:30};
+  skin.refresh();column(0);
+  assert.deepEqual([icon.width,icon.height],[24,18]);
+  top.renderScaleX=1.5;top.renderScaleY=1;
+  icon.texture={width:32,height:32};
+  skin.refresh();column(0);
+  assert.equal(icon.width*top.renderScaleX,icon.height*top.renderScaleY);
+  skin.refresh();column(0);
+  assert.deepEqual([icon.width,icon.height],[16,24]);
+  top.renderScaleX=1;skin.refresh();
+  assert.deepEqual([icon.width,icon.height],[24,24]);
+  a.buttons[1].click();
+  assert.equal(f.registrations,0);
+  assert.equal(edited.avatar,a.seatAvatar);
+  a.buttons[3].click();
+  assert.equal(edited.avatar,a.seatAvatarFu);
+  assert(!h.wm.GetWindowData('ChangeSkinWindow'));
+  top.OnSomeTextureOut();assert.equal(a.buttons.length,0);
+  top.OnSomeTextureOver();assert.equal(a.buttons.length,4);
   top.Activated=true;assert.equal(a.buttons.length,0);top.Activated=false;skin.refresh();
   const p=f.open(a,1);
   assert.equal(f.registrations,0);assert(h.tabs.isOtherView(p.view));
@@ -163,6 +224,16 @@ async function cross() {
   const first=select(a,'__xcTenYearEntry');await tick();
   assert(first.win.closed,h.logs.slice(-2).join(' '));assert.equal(a.seatAvatar.skinTex.visible,false);
   assert.deepEqual(active,[{key:ten[0],label:"甲",revision:0}]);
+  skin.refresh();
+  const gear=a.buttons.find(x=>x.name==='xcOtherSeatGear');
+  assert(gear?.visible && gear.normal==='top_setting_normal');
+  const anchor=a.buttons[0];
+  assert(gear.x+gear.width<=anchor.x || gear.x>=anchor.x+anchor.width ||
+    gear.y+gear.height<=anchor.y || gear.y>=anchor.y+anchor.height);
+  const oldClick=gear.click;
+  gear.click();assert.equal(f.registrations,0);
+  a.otherTopManager.Activated=true;assert(gear.destroyed);oldClick();
+  a.otherTopManager.Activated=false;
   const second=select(b,'__xcMobileEntry');await tick();
   assert(second.win.closed);assert.equal(actors.size,2);assert.equal(enters.length,2);
   assert.equal(enters[0].skinTex.rotation,15);assert.equal(enters[0].testAngle,-25);

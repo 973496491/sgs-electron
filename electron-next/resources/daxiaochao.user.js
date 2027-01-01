@@ -50468,6 +50468,16 @@
       });
       if (release) listener={seat,release};
     }
+    function watchOther(target,general) {
+      return skillClient?.watchOtherSkills?.(target.seat,action=>{
+        if (action.owner!==general || action.gid!==target.gid || target.seat.IsDead || !target.other()) return;
+        const p=profile(target);
+        if (!p.skill || action.target!=='skill:'+p.skill) return;
+        if (p.action==='special') {
+          if (p.mode!=='off') motion?.play(target.avatar,'special');
+        } else if (target.row[10].transitions.includes(p.action)) target.change(target,p.action,false);
+      });
+    }
     function settings(body,target,live,change,update,message,replay) {
       const doc=window.document, meta=target.row[10];
       const group=rows.filter(r=>r[10].root===meta.root && ready(r));
@@ -50529,7 +50539,7 @@
       const skills=window.XC?.initMap?.voiceTargets?.[target.gid]||[];
       if (choices.length && skills.length) {
         const action=()=>profile(target).action||choices[0][0];
-        const skillLine=select('本人技能触发',[['','不自动触发'],...skills.map(s=>[s.id,'发动 '+s.name])],
+        const skillLine=select(target.other?'该武将技能触发':'本人技能触发',[['','不自动触发'],...skills.map(s=>[s.id,'发动 '+s.name])],
           ()=>profile(target).skill||'',skill=>save({skill,action:action()}));
         const actionLine=select('触发动作',choices,action,value=>save({action:value}));
         if (playable) controls.push(()=>{
@@ -50546,7 +50556,7 @@
     }
     function clear() { unwatch(); audio.clear(); assets.clear(); offline?.clear(); }
     return {updateCatalog,snapshot,rows,byId,pages,urls,validate,motion,query,ready,offline,online:assets.online,
-      listable,needsSeat,prepareSeat,audioUrl,audioBytes,clear,settings,profile,hasMotion,setMotion,connect,watch};
+      listable,needsSeat,prepareSeat,audioUrl,audioBytes,clear,settings,profile,hasMotion,setMotion,connect,watch,watchOther};
   };
   // END GENERATED MODULE: mobile-skins
   // BEGIN GENERATED MODULE: ten-year-native
@@ -50615,7 +50625,7 @@
       entranceModes = next;
     }
     function displayFor(target) {
-      return normalize(target && displays[target.id], inherited);
+      return normalize(target && displays[target.id], target?.ol ? defaults : inherited);
     }
     const generals = new Map(catalog.generals.map(row => [row[0], { family: row[1], label: row[2] }]));
     const rows = new Map([...catalog.skins, ...dynamicCatalog].map(row => [String(row[0]), row]));
@@ -51003,11 +51013,21 @@
     }
     // Other players use their own Laya layer as the player key. Never route them
     // through targetFor(), setChoice(), self voice, gear or the self entrance map.
-    function seatMotion(layer, target, row, current) {
+    function seatMotion(layer, target, row, current, change) {
       const profile = { owner:account(), gid:target.id, row, id:String(row[9]?.id ?? row[0]) };
       const player = row[10] ? mobile?.motion : dynamic;
-      let playing = false, entered = false, lastRotation;
-      const live = () => current() && !target.seat.IsDead && moving(profile);
+      // Keep placement and playback local to this mounted layer between edits.
+      let playing = false, entered = false, display = displayFor(profile), enabled = moving(profile);
+      const editor = { ...profile, avatar:layer, scene:target.scene, seat:target.seat, ui:target.ui,
+        other:() => active && !layer.destroyed && current(), change,
+        apply:() => update(true),
+        restart:() => { entered=false; update(true); } };
+      let releaseSkill;
+      if (row[10]) {
+        try { releaseSkill = mobile?.watchOther?.(editor, target.general); }
+        catch (error) { log('其他座位技能监听失败 '+error.message); }
+      }
+      const live = () => enabled && current() && !target.seat.IsDead;
       const allowed = () => live() && !effectsBlocked();
       function ready(available = true) {
         if (entered || !playing || !live()) return;
@@ -51022,16 +51042,29 @@
       }
       function update(resized) {
         if (playing && effectsBlocked()) player?.stopEnter?.(layer);
+        if (resized) enabled = moving(profile);
         const next = !!player && canSwitchMotion(row) && live();
-        const angle = displayFor(profile).dynamicRotation;
-        if (playing === next && !resized && angle === lastRotation) return;
-        lastRotation = angle;
+        if (playing === next && !resized) return;
+        if (resized) display = displayFor(profile);
         if (!next) { if (playing) stop(); return; }
         playing = true;
-        try { player.show(layer, row[10] ? row : row[9], live, () => dynamicTransform(profile), ready); }
+        try { player.show(layer, row[10] ? row : row[9], live, () => ({scale:display.dynamic,x:display.dynamicX,y:display.dynamicY,rotation:display.dynamicRotation}), ready); }
         catch (error) { stop(); log('他人动态回退静态 '+error.message); }
       }
-      return { update, stop, get staticRotation() { return displayFor(profile).staticRotation; } };
+      return { update, get display() { return display; },
+        open(redraw) {
+          if (!editor.other()) return;
+          editor.redraw = redraw;
+          // Reopening the editor reads the shared values, including edits made elsewhere.
+          update(true);
+          redraw();
+          openSettings(editor);
+        },
+        stop() {
+          if (settings?.target === editor) closeSettings();
+          try { releaseSkill?.(); } finally { stop(); }
+        }
+      };
     }
     function fixItems(view, selected = choice(view.realGeneralID)) {
       if (!active) return;
@@ -51252,6 +51285,7 @@
       try { onPortraitChange(); } catch (error) { log('刷新姓名失败 ' + error.message); }
     }
     function resetPortrait() {
+      for (const avatar of olEditors.keys()) releaseOl(avatar);
       for (const avatar of swaps.keys()) cancelSwap(avatar);
       portrait = loadingPortrait = null;
       clearForms();
@@ -51337,7 +51371,7 @@
       const scene = target.scene;
       return !scene.destroyed && !scene.IsViewer && !scene.IsReplay && !scene.replayBar &&
         !target.ui?.viewer && !target.seat.IsDead && !target.seat.destroyed && !effectsBlocked() &&
-        sameTarget(target,targetFor(target.avatar)) && moving(target);
+        (target.other ? target.other() : sameTarget(target,targetFor(target.avatar))) && moving(target);
     }
     async function playEntrance(target) {
       try {
@@ -51662,7 +51696,13 @@
         });
         add('SetSkin', function (original, args) {
           const target = targetFor(this), row = target?.row;
-          if (!row) { cancelSwap(this); return original.apply(this, args); }
+          if (this===context().scene?.SelfSeatUi?.seatAvatar) releaseOl(this);
+          if (!row) {
+            cancelSwap(this);
+            const result = original.apply(this, args);
+            if (this===context().scene?.SelfSeatUi?.seatAvatar) refreshGear();
+            return result;
+          }
           if (swapPlayer(target)) {
             const value = this.loadSkin(urls(row).big);
             this.skinItemID = Number(args[0]) || 0; this.skinBaseVO = null; this.skinVO = null;
@@ -51694,6 +51734,7 @@
             return this.loadDefaultSkin();
           }
           const result = original.apply(this, args);
+          if (!row && this===context().scene?.SelfSeatUi?.seatAvatar) refreshGear();
           if (row && args[0] && sameTarget(target, targetFor(this))) {
             const swap = swaps.get(this);
             if (!swap?.committing) this.removeSkeleton?.();
@@ -51710,6 +51751,7 @@
             cancelSwap(this);
           }
           if (name === 'clearSkin' || name === 'Reset' || name === 'destroy') {
+            releaseOl(this);
             displayed.delete(this);
             if (loadingPortrait?.avatar === this) loadingPortrait = null;
             if (portrait?.avatar === this) portrait = null;
@@ -51795,6 +51837,7 @@
       }
     }
     function detach(restoring) {
+      for (const avatar of olEditors.keys()) releaseOl(avatar);
       for (const avatar of swaps.keys()) cancelSwap(avatar);
       window.removeEventListener?.('xc-skin-effects-change',effectsChanged);
       endMatch();
@@ -51831,6 +51874,138 @@
       }
       renderedAvatars.clear();
     }
+    // Native OL keeps ownership of loading, motion and the viewport. Remember only
+    // the transforms we actually wrote, so a native redraw can replace any field.
+    const olEditors = new Map();
+    const olMotionNodes = ['skinBigSps','spineSkeleon','skeleton','skeletonBg','skeletonTop'];
+    const transformKeys = ['x','y','scaleX','scaleY','rotation'];
+    function restoreOlNode(node, record) {
+      if (node.destroyed) return;
+      for (const key of transformKeys) {
+        if (node[key] === record.written[key] && node[key] !== record.base[key]) node[key] = record.base[key];
+      }
+    }
+    function releaseOl(avatar) {
+      const editor = olEditors.get(avatar);
+      if (!editor) return;
+      olEditors.delete(avatar);
+      if (settings?.target === editor) closeSettings();
+      for (const [node,record] of editor.nodes) restoreOlNode(node,record);
+      if (!avatar.destroyed && editor.mask && avatar.scrollRect === editor.mask) avatar.scrollRect = editor.previous;
+    }
+    function layoutOl(editor) {
+      const {avatar,nodes,display} = editor;
+      const layers = new Map();
+      if (avatar.skinTex && !avatar.skinTex.destroyed) layers.set(avatar.skinTex,'static');
+      for (const name of olMotionNodes) {
+        const node = avatar[name];
+        if (node && !node.destroyed && node.parent === avatar) layers.set(node,'dynamic');
+      }
+      // Reload preferences when native replaces the artwork, not on every seat scan.
+      const texture = avatar.skinTex?.texture;
+      const motion = avatar.skinBigSps || avatar.spineSkeleon || avatar.skeleton;
+      if (editor.texture!==texture || editor.motion!==motion) {
+        editor.texture=texture;
+        editor.motion=motion;
+        editor.display=displayFor(editor);
+      }
+      const animated = [...layers.values()].includes('dynamic');
+      if (editor.animated !== animated) {
+        editor.animated = animated;
+        if (settings?.target === editor) renderSettings();
+      }
+      for (const [node,record] of nodes) {
+        if (!layers.has(node)) { restoreOlNode(node,record); nodes.delete(node); }
+      }
+      const box = avatar.scrollRect || avatar;
+      const width = box.width || 146, height = box.height || 172;
+      const cx = (avatar.scrollRect?.x || 0)+width/2, cy = (avatar.scrollRect?.y || 0)+height/2;
+      for (const [node,kind] of layers) {
+        const scale = display[kind]/100, angle = display[kind+'Rotation'];
+        const dx = display[kind+'X'], dy = display[kind+'Y'];
+        let record = nodes.get(node);
+        if (scale===1 && !angle && !dx && !dy) {
+          if (record) { restoreOlNode(node,record); nodes.delete(node); }
+          continue;
+        }
+        if (!transformKeys.every(key=>Number.isFinite(node[key]))) continue;
+        if (!record) {
+          record = {base:{},written:{}};
+          nodes.set(node,record);
+        }
+        const {base,written} = record;
+        for (const key of transformKeys) if (node[key] !== written[key]) base[key] = node[key];
+        const rad = angle*Math.PI/180, cos = Math.cos(rad), sin = Math.sin(rad);
+        const x = base.x-cx, y = base.y-cy;
+        const next = {
+          x:cx+dx+scale*(x*cos-y*sin), y:cy+dy+scale*(x*sin+y*cos),
+          scaleX:base.scaleX*scale, scaleY:base.scaleY*scale, rotation:base.rotation+angle
+        };
+        for (const key of transformKeys) {
+          if (node[key] !== next[key]) node[key] = next[key];
+          written[key] = node[key];
+        }
+      }
+      if (nodes.size && !avatar.scrollRect) {
+        const Rect = (window.Laya || window.laya)?.Rectangle;
+        if (Rect) {
+          editor.previous = avatar.scrollRect;
+          avatar.scrollRect = editor.mask = new Rect(0,0,width,height);
+        }
+      } else if (!nodes.size && editor.mask && avatar.scrollRect === editor.mask) {
+        avatar.scrollRect = editor.previous;
+        editor.mask = null;
+      }
+    }
+    function olEditor(avatar, remote, valid) {
+      const c=context(), scene=c.scene, owner=account(c), ui=remote?.ui || scene?.SelfSeatUi;
+      const seat=remote?.seat || c.selfSeat, card=avatar?.generalCard;
+      const gid=Number(card?.CardId), skin=Number(avatar?.skinItemID);
+      if (!active || !owner || !scene || scene.destroyed || scene.IsViewer || scene.IsReplay || scene.replayBar ||
+          !ui || ui.viewer || ui.destroyed || !seat || seat.destroyed || !avatar || avatar.destroyed ||
+          avatar.skinItemID==null || !card || card.IsShibing || !(gid>0) || gid===65535 || !Number.isSafeInteger(skin) || skin<0 ||
+          (remote && (remote.scene!==scene || seat.IsSelf || seat===c.selfSeat)) ||
+          (!remote && (avatar.seat!==seat || seat.IsSelf===false || ui.seatAvatar!==avatar ||
+            targetFor(avatar) || avatar.__xcTenYearFitted))) return null;
+      const id = skin ? 'ol:'+skin : 'ol:default:'+gid;
+      let editor = olEditors.get(avatar);
+      if (editor && (editor.card!==card || editor.id!==id || editor.scene!==scene || editor.ui!==ui ||
+          editor.seat!==seat || editor.owner!==owner || editor.gid!==gid || editor.remote!==!!remote ||
+          editor.client!==remote?.client || editor.container!==ui.stateContainer)) {
+        releaseOl(avatar); editor=null;
+      }
+      if (!editor) {
+        editor = {ol:true, remote:!!remote,client:remote?.client,avatar,seat,scene,ui,owner,card,gid,id,skin,
+          container:ui.stateContainer,nodes:new Map(),display:normalize(displays[id],defaults)};
+        olEditors.set(avatar,editor);
+      }
+      editor.valid = valid;
+      layoutOl(editor);
+      return editor;
+    }
+    function syncOtherOl(targets, valid) {
+      const keep = new Set();
+      for (const t of targets) {
+        if (olEditor(t.avatar,t,()=>valid(t))) keep.add(t.avatar);
+      }
+      for (const [avatar,editor] of olEditors)
+        if (editor.remote && !keep.has(avatar)) releaseOl(avatar);
+    }
+    function openOtherOl(t,valid) {
+      const editor = olEditor(t.avatar,t,()=>valid(t));
+      if (!editor || !validEditor(editor)) return false;
+      openSettings(editor);
+      return true;
+    }
+    function selfEditor() {
+      const avatar = context().scene?.SelfSeatUi?.seatAvatar;
+      for (const [node,editor] of olEditors)
+        if (!editor.remote && node!==avatar) releaseOl(node);
+      const external = targetFor();
+      const editor = !external && olEditor(avatar);
+      if (!editor && !olEditors.get(avatar)?.remote) releaseOl(avatar);
+      return external || editor;
+    }
     function renderSettings() {
       if (!settings) return;
       const { target, dialog, switchable } = settings;
@@ -51839,7 +52014,7 @@
       for (const button of dialog.querySelectorAll('[data-mode]'))
         button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
       for (const group of dialog.querySelectorAll('[data-placement]'))
-        group.hidden = group.dataset.placement !== mode;
+        group.hidden = target.ol ? group.dataset.placement === 'dynamic' && !target.animated : group.dataset.placement !== mode;
       settings.renderActions?.();
       for (const [key, inputs] of Object.entries(settings.inputs)) {
         inputs.range.value = inputs.number.value = String(display[key]);
@@ -51851,16 +52026,27 @@
       if (!values || Object.keys(values).some(key => !['static', 'dynamic'].includes(key))) return false;
       return setDisplaySettings(values);
     }
-    function setDisplaySettings(values, target = targetFor()) {
+    function setDisplaySettings(values, target = selfEditor()) {
       if (!values || !Object.keys(values).length || Object.keys(values).some(key =>
         !Object.prototype.hasOwnProperty.call(defaults, key) || !Number.isFinite(values[key]))) return false;
       return commitDisplay(target, values);
     }
+    function validEditor(target) {
+      if (target?.ol) {
+        const {avatar,scene,seat,card,skin,ui} = target, c=context();
+        return active && olEditors.get(avatar)===target && c.scene===scene && account(c)===target.owner &&
+          !scene.destroyed && !scene.IsViewer && !scene.IsReplay && !scene.replayBar && !ui.viewer &&
+          !seat.destroyed && !avatar.destroyed && !ui.destroyed && avatar.generalCard===card &&
+          Number(card.CardId)===target.gid && avatar.skinItemID!=null && Number(avatar.skinItemID)===skin && (target.remote ? target.valid() :
+            c.selfSeat===seat && scene.SelfSeatUi===ui && ui.seatAvatar===avatar && !targetFor(avatar));
+      }
+      return target?.other ? target.other() : sameTarget(target, targetFor());
+    }
     function commitDisplay(target, values) {
-      if (!sameTarget(target, targetFor())) return false;
+      if (!validEditor(target)) return false;
       try {
         const next = readTable(DISPLAY_STORAGE);
-        if (values) next[target.id] = normalize(values, normalize(next[target.id], inherited));
+        if (values) next[target.id] = normalize(values, normalize(next[target.id], target.ol ? defaults : inherited));
         else delete next[target.id];
         storage.setItem(DISPLAY_STORAGE, JSON.stringify(next));
         displays = next;
@@ -51868,11 +52054,15 @@
         log('显示设置保存失败：' + error.message); notify('本地皮肤显示设置保存失败，保留原设置');
         settings?.message('保存失败，保留原设置', true); renderSettings(); return false;
       }
-      for (const avatar of renderAvatars()) {
-        const current = targetFor(avatar);
-        if (current?.id !== target.id) continue;
-        if (avatar.__xcTenYearFitted) fit(avatar);
-        applyDynamicSettings(current);
+      if (target.ol) {
+        target.display=displayFor(target);
+        layoutOl(target);
+      } else if (target.other) {
+        target.apply();
+        target.redraw();
+      } else {
+        if (target.avatar.__xcTenYearFitted) fit(target.avatar);
+        applyDynamicSettings(target);
       }
       settings?.message('已保存'); renderSettings(); return true;
     }
@@ -51892,8 +52082,8 @@
       return gear;
     }
     function refreshGear() {
-      const target = targetFor();
-      if (settings && (!sameTarget(settings.target, target) || !settings.dialog.isConnected)) closeSettings();
+      const target = selfEditor();
+      if (settings && (!validEditor(settings.target) || !settings.dialog.isConnected)) closeSettings();
       if (!hover || hover.gear.destroyed) return;
       const { container, gear, avatar, ui } = hover;
       gear.visible = false;
@@ -51953,7 +52143,7 @@
           return dispatch.apply(this, args);
         });
         listen(gear, E.MOUSE_DOWN, event => {
-          event.stopPropagation(); downOnGear = true; crossed = null; binding.pressed = targetFor();
+          event.stopPropagation(); downOnGear = true; crossed = null; binding.pressed = selfEditor();
         });
         listen(gear, E.MOUSE_UP, event => {
           event.stopPropagation(); crossed = downOnGear ? null : event; downOnGear = false;
@@ -51963,7 +52153,7 @@
           event.stopPropagation();
           const pressed = binding.pressed; binding.pressed = null;
           refreshGear();
-          if (gear.visible && sameTarget(pressed, targetFor())) openSettings(pressed);
+          if (gear.visible && validEditor(pressed)) openSettings(pressed);
         });
       }
       refreshGear();
@@ -52016,8 +52206,8 @@
     `;
     function openSettings(target) {
       const document = window.document;
-      if (!document?.body || !sameTarget(target, targetFor())) return;
-      if (settings?.dialog.isConnected && sameTarget(target, settings.target)) {
+      if (!document?.body || !validEditor(target)) return;
+      if (settings?.dialog.isConnected && (target.other || target.ol ? target === settings.target : sameTarget(target, settings.target))) {
         renderSettings(); settings.dialog.focus({ preventScroll: true }); return;
       }
       closeSettings();
@@ -52034,9 +52224,15 @@
         </div>
         <footer><small role="status" aria-live="polite">更改自动保存</small><button type="button" data-reset>恢复默认显示</button></footer>`;
       const body = dialog.querySelector('.xc-skin-body'), status = dialog.querySelector('[role=status]');
-      body.querySelector('.xc-skin-source').textContent = target.row[10] ? '手杀' : '十周年';
-      body.querySelector('.xc-skin-name').textContent = target.row[2].replace(/^动态·/, '') + ' · ID ' + target.id;
-      const switchable = canSwitchMotion(target.row);
+      if (target.ol) {
+        target.display=displayFor(target);
+        layoutOl(target);
+      }
+      body.querySelector('.xc-skin-source').textContent = target.ol ? 'OL' : target.row[10] ? '手杀' : '十周年';
+      body.querySelector('.xc-skin-name').textContent = target.ol ?
+        (target.skin ? (target.avatar.skinBaseVO?.skinname || '原生皮肤')+' · ID '+target.skin :
+          '经典形象 · '+(target.card.CardName || target.gid)) : target.row[2].replace(/^动态·/, '') + ' · ID ' + target.id;
+      const switchable = !target.ol && canSwitchMotion(target.row);
       if (!switchable) body.querySelector('.xc-skin-mode').remove();
       function message(text, error = false) {
         status.textContent = text;
@@ -52046,7 +52242,7 @@
       let replayId = 0;
       const live = () => {
         if (settings !== owner) return false;
-        if (dialog.isConnected && sameTarget(target, targetFor())) return true;
+        if (dialog.isConnected && validEditor(target)) return true;
         closeSettings(); return false;
       };
       for (const button of dialog.querySelectorAll('[data-mode]')) {
@@ -52060,7 +52256,8 @@
             message('保存失败，保留原模式', true); return;
           }
           replayId++;
-          if (enabled) enableMotion(target);
+          if (target.other) target.restart();
+          else if (enabled) enableMotion(target);
           else showDynamic(target.avatar, target.row);
           renderSettings(); message('已保存');
         });
@@ -52069,7 +52266,9 @@
       dialog.addEventListener('keydown', event => {
         if (event.key === 'Escape' && live()) { event.stopPropagation(); closeSettings(); }
       });
-      for (const [kind, title] of [['static', '静态皮肤'], ['dynamic', '动态皮肤']]) {
+      const placements = [['static', '静态皮肤'], ['dynamic', '动态皮肤']];
+      if (target.ol) placements.reverse();
+      for (const [kind, title] of placements) {
         const section = document.createElement('section');
         section.dataset.placement = kind;
         section.innerHTML = '<strong>' + title + '</strong>';
@@ -52111,6 +52310,7 @@
       function introChanged(mode) {
         replayId++;
         stopEntrance(target.avatar);
+        if (target.other) { if (mode === 'enter') target.restart(); return; }
         if (mode === 'enter') {
           entrances.delete(slotOf(target));
           const job = swaps.get(target.avatar);
@@ -52118,9 +52318,9 @@
           else showDynamic(target.avatar,target.row);
         }
       }
-      if (target.row[10]) owner.renderActions = mobile.settings(body, target, live, changeForm, patch => {
+      if (!target.ol && target.row[10]) owner.renderActions = mobile.settings(body, target, live, target.change || changeForm, patch => {
         if (patch.mode) introChanged(patch.mode);
-        else if ('skill' in patch) sync();
+        else if (!target.other && 'skill' in patch) sync();
       }, message, replay);
       else if (switchable && target.row[9]?.enter) {
         const section = document.createElement('section');
@@ -52169,11 +52369,11 @@
       if (!latest || sourceLabel(gid, latest, label) !== label) return null;
       return {key, label, revision:latest[10] ? mediaRevision : tenVoiceRevision};
     }
-    return { bindSeatPreview, seatVoiceSource, seatSourceRevision, seatSource, seatMotion, attach, detach, updateCatalog, catalogSnapshot, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
+    return { syncOtherOl, openOtherOl, bindSeatPreview, seatVoiceSource, seatSourceRevision, seatSource, seatMotion, attach, detach, updateCatalog, catalogSnapshot, sync, onSeatReady, importMedia, bindView, cancelView, fixItems, entries, pages, urls, validate, observeVoice,
       unmountSettings, setScales, getScales: () => {
-        const { static, dynamic } = displayFor(targetFor()); return { static, dynamic };
+        const { static, dynamic } = displayFor(selfEditor()); return { static, dynamic };
       },
-      setDisplaySettings, getDisplaySettings: () => displayFor(targetFor()), resetDisplaySettings: () => commitDisplay(targetFor(), null),
+      setDisplaySettings, getDisplaySettings: () => displayFor(selfEditor()), resetDisplaySettings: () => commitDisplay(selfEditor(), null),
       portraitSource, resetPortrait, endMatch, label: gid => generals.get(Number(gid))?.label, skinSource, familyOf,
       voiceSource, choice: gid => choice(gid), status: () => ({ active, staticRecords: staticCount,
         dynamicRecords: dynamicCount, dynamic: dynamic?.status(), avatarOwners: avatarHooks.size }) };
@@ -53466,7 +53666,7 @@
     function subscribe(seat,kind,listener,guard) {
       let state=sessions.get(seat);
       if (!state) {
-        state={other:null,voices:new Set(),skills:new Set()};
+        state={other:null,voices:new Set(),skills:new Set(),otherSkills:new Set()};
         state.release=install(seat,state);
         if (!state.release) return null;
         sessions.set(seat,state);
@@ -53481,7 +53681,7 @@
           if (state.other!==other) return;
           state.other=null;
         } else if (!state[kind].delete(listener)) return;
-        if (state.other || state.voices.size || state.skills.size) return;
+        if (state.other || state.voices.size || state.skills.size || state.otherSkills.size) return;
         sessions.delete(seat); state.release();
       };
     }
@@ -53539,12 +53739,16 @@
           const stamp=other.guard(found);
           if (stamp) return {...found,other,stamp};
         });
+        const remote = kind==='skill' && state.otherSkills.size && !seat.IsSelf &&
+          read(()=>identify(seat,kind,args,true));
         const key = kind === 'skill' && action?.key;
         const before = key && read(() => queue(key)), size = before?.length || 0;
         shared.frame = {entry,action};
         try { return play(); }
         finally {
           shared.frame = previous;
+          if (remote && remote.target.startsWith('skill:'))
+            for (const notify of [...state.otherSkills]) read(()=>notify(remote));
           if (action && !action.other && kind==='skill' && !action.target.startsWith('card:')) {
             for (const onSkill of state.skills) read(()=>onSkill(action));
           }
@@ -53744,6 +53948,7 @@
     }
     return {load,attachOther:(seat,resolve,guard)=>typeof guard==='function' && subscribe(seat,'voices',resolve,guard),
       attach:(seat,resolve)=>subscribe(seat,'voices',resolve),
+      watchOtherSkills:(seat,notify)=>subscribe(seat,'otherSkills',notify),
       watchSkills:(seat,notify)=>subscribe(seat,'skills',notify),watchVictory};
   };
   // END GENERATED MODULE: ten-year-voice-client
@@ -55028,6 +55233,7 @@
       for (const job of recalls.values()) job.controller?.abort();
       recalls.clear();
       targets = [];
+      extension?.syncOtherOl?.([]);
       updateVoices();
       warned.clear(); lastState = "";
       for (const [, record] of nameOverrides) restoreName(record);
@@ -55104,6 +55310,9 @@
       blocked = result.length ? "" : "无其他亮将座位";
       return result;
     }
+    function validOl(t) {
+      return !choices.get(t.key)?.portrait && !!current(t);
+    }
     function current(target) {
       return read(() => collect().find(item => matches(target, item)));
     }
@@ -55125,6 +55334,7 @@
         if (rendered !== choice.skin.id && !draw(t, choice.skin)) retire(choice);
       }
       syncRemembered();
+      extension?.syncOtherOl?.(targets.filter(t=>!choices.get(t.key)?.portrait && !drawing.has(t.avatar)),validOl);
       if (pending && !pending.valid()) cancelPending();
       if (picker && !picker.job.valid()) closePicker();
       const laya = window.Laya || window.laya, desired = new Set();
@@ -55207,9 +55417,6 @@
      * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
      * SOFTWARE.
      */
-    const furniture = ['infoBtn', 'propBtn', 'lookOnBtn', 'viewHandCardBtn', 'changeReplayBtn', 'voiceBtn',
-      'playerNameBg', 'playerNameTxt', 'playerLevelTxt'];
-
     function otherSeatSkinOwner(target) {
       return (target.deputy && target.ui.fuSeatUI?.topManager) || target.ui.otherTopManager;
     }
@@ -55280,48 +55487,37 @@
       }
     }
 
-    function position(owner, target, { button, nativeX, nativeY }, Point) {
+    function fitGear(owner, gear, limit) {
+      // Flat textures are drawn at width * renderScaleX and height * renderScaleY.
+      const texture = gear.texture;
+      const aspect = texture?.width > 0 && texture.height > 0 ? texture.width / texture.height : 1;
+      const sx = Math.abs(gear.renderScaleX || owner.renderScaleX || 1);
+      const sy = Math.abs(gear.renderScaleY || owner.renderScaleY || 1);
+      const ratio = aspect * sy / sx;
+      const w = limit * Math.min(1, ratio), h = limit / Math.max(1, ratio);
+      if (gear.width !== w || gear.height !== h) gear.size(w,h);
+    }
+
+    function position(owner, target, { button, gear, nativeX, nativeY }) {
       const shared = owner === target.ui.otherTopManager &&
         target.ui.seatAvatarFu && !target.ui.fuSeatUI?.topManager;
       const width = Number(owner.overMask?.width || owner.width || 154);
       const height = Number(owner.overMask?.height || owner.height || 154);
       const left = shared && target.deputy ? width / 2 : 0;
       const right = shared && !target.deputy ? width / 2 : width;
-      const w = button.width, h = button.height;
-      if (!(w > 0 && h > 0 && right - left >= w + 8)) return false;
-      const occupied = [];
-      for (const top of [target.ui.otherTopManager, target.ui.fuSeatUI?.topManager]) {
-        for (const key of furniture) {
-          const node = top?.[key];
-          if (node?.visible !== true) continue;
-          // Flat textures and the Laya text-layer buttons share seat coordinates.
-          let x = node.renderX, y = node.renderY;
-          const parent = node.parent ?? top?.textSprite;
-          if (!Number.isFinite(x) && parent?.localToGlobal && owner.render?.globalToLocal && Point) {
-            const point = owner.render.globalToLocal(parent.localToGlobal(new Point(node.x, node.y)));
-            x = point.x; y = point.y;
-          }
-          if (Number.isFinite(x) && Number.isFinite(y)) occupied.push([x, y, node.renderWidth ?? node.width, node.renderHeight ?? node.height]);
-        }
+      const w = Math.max(button.width, gear?.width || 0);
+      const h = button.height + (gear ? gear.height + 3 : 0);
+      if (!(w > 0 && h > 0 && right - left >= w && height >= h)) return false;
+      // Keep the native anchor independent of the name and info controls.
+      const x = shared && !target.deputy ? right-w-5 : nativeX;
+      const column = Math.max(left,Math.min(x,right-w));
+      button.x = column + (w-button.width)/2;
+      button.y = Math.max(0,Math.min(nativeY,height-h));
+      if (gear) {
+        gear.x = column + (w-gear.width)/2;
+        gear.y = button.y + button.height + 3;
       }
-      const sx = owner.renderScaleX || 1, sy = owner.renderScaleY || 1;
-      const originX = owner.renderX || 0, originY = owner.renderY || 0;
-      const xs = shared && !target.deputy
-        ? [right - w - 5, left + 5]
-        : [Math.max(left + 5, Math.min(nativeX, right - w - 5)), right - w - 5, left + 5];
-      for (const y of [nativeY, height - h - 5, 5]) {
-        if (y < 0 || y + h > height) continue;
-        for (const x of xs) {
-          if (x < left || x + w > right) continue;
-          const ax = originX + x * sx, ay = originY + y * sy;
-          if (occupied.some(([bx, by, bw, bh]) =>
-            ax < bx + bw + 2 && ax + w * sx + 2 > bx && ay < by + bh + 2 && ay + h * sy + 2 > by)) continue;
-          button.x = Math.round(x);
-          button.y = Math.round(y);
-          return true;
-        }
-      }
-      return false;
+      return true;
     }
 
     function attachOtherSeatSkin(owner, laya, seats, open) {
@@ -55330,10 +55526,47 @@
       const actions = new Map();
       // The native draw layer already tracks the hovered texture when the switch is enabled.
       let stock, hovered = owner.render?.lastRolloverTexute?.parentContainer === owner;
+      function dropGear(action) {
+        const {gear,edit} = action;
+        if (!gear) return;
+        action.gear = action.edit = null;
+        if (stage.focus === gear) stage.focus = null;
+        if (owner.render?.lastRolloverTexute === gear) owner.render.lastRolloverTexute = owner.overMask || null;
+        if (gear.destroyed) return;
+        gear.off(click,owner,edit);
+        gear.visible=false;
+        removeButton(owner,gear);
+      }
+      function syncGear(action) {
+        const {target,button} = action;
+        if (action.gear?.destroyed) dropGear(action);
+        if (!action.gear) {
+          // Use the same flat draw/hit layer as the adjacent native skin button.
+          const gear = new button.constructor();
+          if (!gear.InitSkin) return;
+          // Keep a single atlas frame for hover and press as well as idle.
+          gear.InitSkin('top_setting_normal','top_setting_normal','top_setting_normal');
+          gear.changeState?.(); // Resolve the normal texture before the first layout.
+          gear.name = 'xcOtherSeatGear';
+          gear.ToolTip = '本地皮肤设置 · '+target.name;
+          action.edit = event => {
+            event?.stopPropagation?.();
+            if (action.gear!==gear || !gear.visible || !current(target) ||
+                otherSeatSkinOwner(target)!==owner || !canUseOtherSeatSkin(owner,target)) return;
+            const choice = choices.get(target.key);
+            if (choice?.portrait && matches(choice.target,target)) choice.portrait.open();
+            else if (!extension?.openOtherOl?.(target,validOl)) notify("当前武将皮肤尚未就绪");
+          };
+          gear.on(click,owner,action.edit);
+          owner.addDrawChild(gear);
+          action.gear=gear;
+        }
+      }
       function release(deputy) {
         const action = actions.get(deputy);
         if (!action) return;
         actions.delete(deputy);
+        dropGear(action);
         const { button, choose } = action;
         if (stage.focus === button) stage.focus = null;
         const { render, overMask } = owner;
@@ -55388,7 +55621,22 @@
             } };
             actions.set(target.deputy, action);
           }
-          const shown = position(owner, target, action, laya.Point);
+          try { syncGear(action); } catch (error) { warn('gear:'+target.key,'设置按钮创建失败 '+error.message); }
+          const gear = action.gear;
+          if (gear) fitGear(owner,gear,24);
+          let shown = position(owner, target, action);
+          if (gear) {
+            if (!shown) {
+              fitGear(owner,gear,18);
+              shown = position(owner,target,action);
+            }
+            gear.visible = shown;
+            if (!shown) {
+              if (stage.focus === gear) stage.focus = null;
+              warn("column:"+target.key,"竖排空间不足 座位="+target.key);
+              shown = position(owner,target,{...action,gear:null});
+            }
+          }
           action.button.visible = shown;
           if (!shown) warn("pos:" + target.key, "按钮定位失败 座位=" + target.key + " " + target.name +
             " 原生位置=" + action.nativeX + "," + action.nativeY + " 区域=" +
@@ -55410,7 +55658,14 @@
         return result;
       });
       const offOut = patch(owner, 'OnSomeTextureOut', original => function (...args) {
-        if (this === owner) { hovered = false; hide(); }
+        if (this === owner) {
+          // OL dispatches the old flat texture's OUT before the new texture's OVER.
+          // Do not destroy the next hit target while moving within this seat.
+          const hit = read(() => owner.render?.getTextureByPosition?.(stage.mouseX,stage.mouseY));
+          const inside = hit && (hit.parentContainer === owner ||
+            [...actions.values()].some(a => hit === a.gear || hit === a.button));
+          if (!inside) { hovered = false; hide(); }
+        }
         return Reflect.apply(original, this, args);
       });
       const offTextOver = typeof owner.OnTextSpriteOver === 'function'
@@ -55619,6 +55874,7 @@
       const {target, skin} = choice;
       if (choices.get(target.key) !== choice) return;
       choices.delete(target.key);
+      choice.form?.abort();
       if (choice.portrait) { choice.portrait.dispose(); return; }
       loads.delete(target.avatar);
       if (occupied(target) && Number(target.avatar.skinItemID) === skin.id)
@@ -55653,6 +55909,7 @@
         notify("该头像暂时无法换肤，已保留原选择");
         return false;
       }
+      previous?.form?.abort();
       previous?.portrait?.dispose();
       choices.set(t.key, {target:t, base, skin});
       updateVoices();
@@ -55666,6 +55923,7 @@
     async function chooseExternal(target, data, signal, valid) {
       if (!valid() || !current(target)) return false;
       stopRecall(target);
+      choices.get(target.key)?.form?.abort();
       try {
         const source = await extension.seatSource(target.id, data, signal);
         if (!valid()) return false;
@@ -55703,11 +55961,11 @@
       });
     }
     const nativeLayers = ["skinTex","skinBigSps","spineSkeleon","skeleton","skeletonBg","skeletonTop","tempStaticSkin"];
-    function createPortrait(t, image, row, live) {
+    function createPortrait(t, image, row, live, change) {
       const Laya = window.Laya || window.laya, avatar = t.avatar;
       const layer = new Laya.Sprite(), art = new Laya.Sprite(), hidden = new Map();
       const w = image.naturalWidth, h = image.naturalHeight;
-      let texture, bitmap, motion, disposed = false, bounds = "";
+      let texture, bitmap, motion, disposed = false, bounds = "", drawn = "";
       function layout() {
         const clip = avatar.scrollRect;
         const width = clip?.width || avatar.width, height = clip?.height || avatar.height;
@@ -55718,10 +55976,22 @@
         layer.pos(x,y);
         layer.size(width,height);
         layer.scrollRect = new Laya.Rectangle(0,0,width,height);
-        const scale = Math.max(width / w, height / h);
-        art.graphics.clear();
-        art.graphics.drawTexture(texture, (width - w*scale)/2, (height - h*scale)*(row?.[10] ? 0.16 : 0.5), w*scale, h*scale);
         return true;
+      }
+      function paint() {
+        const {width,height} = layer;
+        const d = motion?.display;
+        const key = bounds + '/' + (d?.static ?? 100);
+        if (drawn !== key) {
+          const scale = Math.max(width/w,height/h)*(d?.static ?? 100)/100;
+          art.graphics.clear();
+          art.graphics.drawTexture(texture,(width-w*scale)/2,(height-h*scale)*(row?.[10] && h*scale>height ? 0.16 : 0.5),w*scale,h*scale);
+          drawn=key;
+        }
+        art.rotation=d?.staticRotation || 0;
+        art.pivotX=width/2;
+        art.pivotY=height/2;
+        art.pos(art.pivotX+(d?.staticX || 0),art.pivotY+(d?.staticY || 0));
       }
       function dispose() {
         if (disposed) return;
@@ -55744,14 +56014,8 @@
             node.visible = false;
           }
           const resized = layout();
-          const angle = motion?.staticRotation || 0;
-          if (resized || art.rotation !== angle) {
-            art.rotation = angle;
-            art.pivotX = layer.width / 2;
-            art.pivotY = layer.height / 2;
-            art.pos(art.pivotX, art.pivotY);
-          }
           motion?.update(resized);
+          paint();
           return true;
         } catch (error) {
           log("立绘刷新失败 " + error.message);
@@ -55768,9 +56032,9 @@
         layer.skinTex = art;
         layer.addChild(art);
         layout();
-        if (row) motion = extension.seatMotion(layer, t, row, live);
+        if (row) motion = extension.seatMotion(layer, t, row, live, change);
         avatar.addChild(layer);
-        return { refresh, dispose };
+        return { refresh, dispose, open:()=>motion?.open(paint) };
       } catch (error) { dispose(); throw error; }
     }
     async function showPortrait(target, source, signal, valid) {
@@ -55778,8 +56042,22 @@
       const t = current(target);
       if (!t || signal.aborted || !valid()) return false;
       const choice = { target:t, row:source.row, label:source.label };
-      choice.portrait = createPortrait(t, image, source.row,
-        () => choices.get(t.key) === choice && !!current(t));
+      const live = () => choices.get(t.key) === choice && !!current(t);
+      async function change(editor,key,manual) {
+        if (!live()) return false;
+        choice.form?.abort();
+        const job = choice.form = new window.AbortController();
+        const valid = () => !job.signal.aborted && live();
+        try {
+          const next = await extension.seatSource(t.id,{__xcMobileEntry:key,__xcVoicePage:choice.label},job.signal);
+          if (!valid() || !next.row[10] || next.row[10].root!==choice.row[10].root) return false;
+          if (!await showPortrait(t,next,job.signal,valid)) return false;
+          if (manual && current(t) && choices.get(t.key)?.row===next.row)
+            remember(t,{type:"mobile",key:String(next.row[0]),label:next.label});
+          return true;
+        } catch(error) { if (valid()) log("形态切换失败 "+error.message); return false; }
+      }
+      choice.portrait = createPortrait(t, image, source.row, live, change);
       const previous = choices.get(t.key);
       if (previous) retire(previous);
       choices.set(t.key, choice);

@@ -69,6 +69,7 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
     for (const job of recalls.values()) job.controller?.abort();
     recalls.clear();
     targets = [];
+    extension?.syncOtherOl?.([]);
     updateVoices();
     warned.clear(); lastState = "";
     for (const [, record] of nameOverrides) restoreName(record);
@@ -145,6 +146,9 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
     blocked = result.length ? "" : "无其他亮将座位";
     return result;
   }
+  function validOl(t) {
+    return !choices.get(t.key)?.portrait && !!current(t);
+  }
   function current(target) {
     return read(() => collect().find(item => matches(target, item)));
   }
@@ -166,6 +170,7 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
       if (rendered !== choice.skin.id && !draw(t, choice.skin)) retire(choice);
     }
     syncRemembered();
+    extension?.syncOtherOl?.(targets.filter(t=>!choices.get(t.key)?.portrait && !drawing.has(t.avatar)),validOl);
     if (pending && !pending.valid()) cancelPending();
     if (picker && !picker.job.valid()) closePicker();
     const laya = window.Laya || window.laya, desired = new Set();
@@ -248,9 +253,6 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
    * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
    * SOFTWARE.
    */
-  const furniture = ['infoBtn', 'propBtn', 'lookOnBtn', 'viewHandCardBtn', 'changeReplayBtn', 'voiceBtn',
-    'playerNameBg', 'playerNameTxt', 'playerLevelTxt'];
-
   function otherSeatSkinOwner(target) {
     return (target.deputy && target.ui.fuSeatUI?.topManager) || target.ui.otherTopManager;
   }
@@ -321,48 +323,37 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
     }
   }
 
-  function position(owner, target, { button, nativeX, nativeY }, Point) {
+  function fitGear(owner, gear, limit) {
+    // Flat textures are drawn at width * renderScaleX and height * renderScaleY.
+    const texture = gear.texture;
+    const aspect = texture?.width > 0 && texture.height > 0 ? texture.width / texture.height : 1;
+    const sx = Math.abs(gear.renderScaleX || owner.renderScaleX || 1);
+    const sy = Math.abs(gear.renderScaleY || owner.renderScaleY || 1);
+    const ratio = aspect * sy / sx;
+    const w = limit * Math.min(1, ratio), h = limit / Math.max(1, ratio);
+    if (gear.width !== w || gear.height !== h) gear.size(w,h);
+  }
+
+  function position(owner, target, { button, gear, nativeX, nativeY }) {
     const shared = owner === target.ui.otherTopManager &&
       target.ui.seatAvatarFu && !target.ui.fuSeatUI?.topManager;
     const width = Number(owner.overMask?.width || owner.width || 154);
     const height = Number(owner.overMask?.height || owner.height || 154);
     const left = shared && target.deputy ? width / 2 : 0;
     const right = shared && !target.deputy ? width / 2 : width;
-    const w = button.width, h = button.height;
-    if (!(w > 0 && h > 0 && right - left >= w + 8)) return false;
-    const occupied = [];
-    for (const top of [target.ui.otherTopManager, target.ui.fuSeatUI?.topManager]) {
-      for (const key of furniture) {
-        const node = top?.[key];
-        if (node?.visible !== true) continue;
-        // Flat textures and the Laya text-layer buttons share seat coordinates.
-        let x = node.renderX, y = node.renderY;
-        const parent = node.parent ?? top?.textSprite;
-        if (!Number.isFinite(x) && parent?.localToGlobal && owner.render?.globalToLocal && Point) {
-          const point = owner.render.globalToLocal(parent.localToGlobal(new Point(node.x, node.y)));
-          x = point.x; y = point.y;
-        }
-        if (Number.isFinite(x) && Number.isFinite(y)) occupied.push([x, y, node.renderWidth ?? node.width, node.renderHeight ?? node.height]);
-      }
+    const w = Math.max(button.width, gear?.width || 0);
+    const h = button.height + (gear ? gear.height + 3 : 0);
+    if (!(w > 0 && h > 0 && right - left >= w && height >= h)) return false;
+    // Keep the native anchor independent of the name and info controls.
+    const x = shared && !target.deputy ? right-w-5 : nativeX;
+    const column = Math.max(left,Math.min(x,right-w));
+    button.x = column + (w-button.width)/2;
+    button.y = Math.max(0,Math.min(nativeY,height-h));
+    if (gear) {
+      gear.x = column + (w-gear.width)/2;
+      gear.y = button.y + button.height + 3;
     }
-    const sx = owner.renderScaleX || 1, sy = owner.renderScaleY || 1;
-    const originX = owner.renderX || 0, originY = owner.renderY || 0;
-    const xs = shared && !target.deputy
-      ? [right - w - 5, left + 5]
-      : [Math.max(left + 5, Math.min(nativeX, right - w - 5)), right - w - 5, left + 5];
-    for (const y of [nativeY, height - h - 5, 5]) {
-      if (y < 0 || y + h > height) continue;
-      for (const x of xs) {
-        if (x < left || x + w > right) continue;
-        const ax = originX + x * sx, ay = originY + y * sy;
-        if (occupied.some(([bx, by, bw, bh]) =>
-          ax < bx + bw + 2 && ax + w * sx + 2 > bx && ay < by + bh + 2 && ay + h * sy + 2 > by)) continue;
-        button.x = Math.round(x);
-        button.y = Math.round(y);
-        return true;
-      }
-    }
-    return false;
+    return true;
   }
 
   function attachOtherSeatSkin(owner, laya, seats, open) {
@@ -371,10 +362,47 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
     const actions = new Map();
     // The native draw layer already tracks the hovered texture when the switch is enabled.
     let stock, hovered = owner.render?.lastRolloverTexute?.parentContainer === owner;
+    function dropGear(action) {
+      const {gear,edit} = action;
+      if (!gear) return;
+      action.gear = action.edit = null;
+      if (stage.focus === gear) stage.focus = null;
+      if (owner.render?.lastRolloverTexute === gear) owner.render.lastRolloverTexute = owner.overMask || null;
+      if (gear.destroyed) return;
+      gear.off(click,owner,edit);
+      gear.visible=false;
+      removeButton(owner,gear);
+    }
+    function syncGear(action) {
+      const {target,button} = action;
+      if (action.gear?.destroyed) dropGear(action);
+      if (!action.gear) {
+        // Use the same flat draw/hit layer as the adjacent native skin button.
+        const gear = new button.constructor();
+        if (!gear.InitSkin) return;
+        // Keep a single atlas frame for hover and press as well as idle.
+        gear.InitSkin('top_setting_normal','top_setting_normal','top_setting_normal');
+        gear.changeState?.(); // Resolve the normal texture before the first layout.
+        gear.name = 'xcOtherSeatGear';
+        gear.ToolTip = '本地皮肤设置 · '+target.name;
+        action.edit = event => {
+          event?.stopPropagation?.();
+          if (action.gear!==gear || !gear.visible || !current(target) ||
+              otherSeatSkinOwner(target)!==owner || !canUseOtherSeatSkin(owner,target)) return;
+          const choice = choices.get(target.key);
+          if (choice?.portrait && matches(choice.target,target)) choice.portrait.open();
+          else if (!extension?.openOtherOl?.(target,validOl)) notify("当前武将皮肤尚未就绪");
+        };
+        gear.on(click,owner,action.edit);
+        owner.addDrawChild(gear);
+        action.gear=gear;
+      }
+    }
     function release(deputy) {
       const action = actions.get(deputy);
       if (!action) return;
       actions.delete(deputy);
+      dropGear(action);
       const { button, choose } = action;
       if (stage.focus === button) stage.focus = null;
       const { render, overMask } = owner;
@@ -429,7 +457,22 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
           } };
           actions.set(target.deputy, action);
         }
-        const shown = position(owner, target, action, laya.Point);
+        try { syncGear(action); } catch (error) { warn('gear:'+target.key,'设置按钮创建失败 '+error.message); }
+        const gear = action.gear;
+        if (gear) fitGear(owner,gear,24);
+        let shown = position(owner, target, action);
+        if (gear) {
+          if (!shown) {
+            fitGear(owner,gear,18);
+            shown = position(owner,target,action);
+          }
+          gear.visible = shown;
+          if (!shown) {
+            if (stage.focus === gear) stage.focus = null;
+            warn("column:"+target.key,"竖排空间不足 座位="+target.key);
+            shown = position(owner,target,{...action,gear:null});
+          }
+        }
         action.button.visible = shown;
         if (!shown) warn("pos:" + target.key, "按钮定位失败 座位=" + target.key + " " + target.name +
           " 原生位置=" + action.nativeX + "," + action.nativeY + " 区域=" +
@@ -451,7 +494,14 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
       return result;
     });
     const offOut = patch(owner, 'OnSomeTextureOut', original => function (...args) {
-      if (this === owner) { hovered = false; hide(); }
+      if (this === owner) {
+        // OL dispatches the old flat texture's OUT before the new texture's OVER.
+        // Do not destroy the next hit target while moving within this seat.
+        const hit = read(() => owner.render?.getTextureByPosition?.(stage.mouseX,stage.mouseY));
+        const inside = hit && (hit.parentContainer === owner ||
+          [...actions.values()].some(a => hit === a.gear || hit === a.button));
+        if (!inside) { hovered = false; hide(); }
+      }
       return Reflect.apply(original, this, args);
     });
     const offTextOver = typeof owner.OnTextSpriteOver === 'function'
@@ -660,6 +710,7 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
     const {target, skin} = choice;
     if (choices.get(target.key) !== choice) return;
     choices.delete(target.key);
+    choice.form?.abort();
     if (choice.portrait) { choice.portrait.dispose(); return; }
     loads.delete(target.avatar);
     if (occupied(target) && Number(target.avatar.skinItemID) === skin.id)
@@ -694,6 +745,7 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
       notify("该头像暂时无法换肤，已保留原选择");
       return false;
     }
+    previous?.form?.abort();
     previous?.portrait?.dispose();
     choices.set(t.key, {target:t, base, skin});
     updateVoices();
@@ -707,6 +759,7 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
   async function chooseExternal(target, data, signal, valid) {
     if (!valid() || !current(target)) return false;
     stopRecall(target);
+    choices.get(target.key)?.form?.abort();
     try {
       const source = await extension.seatSource(target.id, data, signal);
       if (!valid()) return false;
@@ -744,11 +797,11 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
     });
   }
   const nativeLayers = ["skinTex","skinBigSps","spineSkeleon","skeleton","skeletonBg","skeletonTop","tempStaticSkin"];
-  function createPortrait(t, image, row, live) {
+  function createPortrait(t, image, row, live, change) {
     const Laya = window.Laya || window.laya, avatar = t.avatar;
     const layer = new Laya.Sprite(), art = new Laya.Sprite(), hidden = new Map();
     const w = image.naturalWidth, h = image.naturalHeight;
-    let texture, bitmap, motion, disposed = false, bounds = "";
+    let texture, bitmap, motion, disposed = false, bounds = "", drawn = "";
     function layout() {
       const clip = avatar.scrollRect;
       const width = clip?.width || avatar.width, height = clip?.height || avatar.height;
@@ -759,10 +812,22 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
       layer.pos(x,y);
       layer.size(width,height);
       layer.scrollRect = new Laya.Rectangle(0,0,width,height);
-      const scale = Math.max(width / w, height / h);
-      art.graphics.clear();
-      art.graphics.drawTexture(texture, (width - w*scale)/2, (height - h*scale)*(row?.[10] ? 0.16 : 0.5), w*scale, h*scale);
       return true;
+    }
+    function paint() {
+      const {width,height} = layer;
+      const d = motion?.display;
+      const key = bounds + '/' + (d?.static ?? 100);
+      if (drawn !== key) {
+        const scale = Math.max(width/w,height/h)*(d?.static ?? 100)/100;
+        art.graphics.clear();
+        art.graphics.drawTexture(texture,(width-w*scale)/2,(height-h*scale)*(row?.[10] && h*scale>height ? 0.16 : 0.5),w*scale,h*scale);
+        drawn=key;
+      }
+      art.rotation=d?.staticRotation || 0;
+      art.pivotX=width/2;
+      art.pivotY=height/2;
+      art.pos(art.pivotX+(d?.staticX || 0),art.pivotY+(d?.staticY || 0));
     }
     function dispose() {
       if (disposed) return;
@@ -785,14 +850,8 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
           node.visible = false;
         }
         const resized = layout();
-        const angle = motion?.staticRotation || 0;
-        if (resized || art.rotation !== angle) {
-          art.rotation = angle;
-          art.pivotX = layer.width / 2;
-          art.pivotY = layer.height / 2;
-          art.pos(art.pivotX, art.pivotY);
-        }
         motion?.update(resized);
+        paint();
         return true;
       } catch (error) {
         log("立绘刷新失败 " + error.message);
@@ -809,9 +868,9 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
       layer.skinTex = art;
       layer.addChild(art);
       layout();
-      if (row) motion = extension.seatMotion(layer, t, row, live);
+      if (row) motion = extension.seatMotion(layer, t, row, live, change);
       avatar.addChild(layer);
-      return { refresh, dispose };
+      return { refresh, dispose, open:()=>motion?.open(paint) };
     } catch (error) { dispose(); throw error; }
   }
   async function showPortrait(target, source, signal, valid) {
@@ -819,8 +878,22 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
     const t = current(target);
     if (!t || signal.aborted || !valid()) return false;
     const choice = { target:t, row:source.row, label:source.label };
-    choice.portrait = createPortrait(t, image, source.row,
-      () => choices.get(t.key) === choice && !!current(t));
+    const live = () => choices.get(t.key) === choice && !!current(t);
+    async function change(editor,key,manual) {
+      if (!live()) return false;
+      choice.form?.abort();
+      const job = choice.form = new window.AbortController();
+      const valid = () => !job.signal.aborted && live();
+      try {
+        const next = await extension.seatSource(t.id,{__xcMobileEntry:key,__xcVoicePage:choice.label},job.signal);
+        if (!valid() || !next.row[10] || next.row[10].root!==choice.row[10].root) return false;
+        if (!await showPortrait(t,next,job.signal,valid)) return false;
+        if (manual && current(t) && choices.get(t.key)?.row===next.row)
+          remember(t,{type:"mobile",key:String(next.row[0]),label:next.label});
+        return true;
+      } catch(error) { if (valid()) log("形态切换失败 "+error.message); return false; }
+    }
+    choice.portrait = createPortrait(t, image, source.row, live, change);
     const previous = choices.get(t.key);
     if (previous) retire(previous);
     choices.set(t.key, choice);

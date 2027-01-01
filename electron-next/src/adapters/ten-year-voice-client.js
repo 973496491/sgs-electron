@@ -94,7 +94,7 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
   function subscribe(seat,kind,listener,guard) {
     let state=sessions.get(seat);
     if (!state) {
-      state={other:null,voices:new Set(),skills:new Set()};
+      state={other:null,voices:new Set(),skills:new Set(),otherSkills:new Set()};
       state.release=install(seat,state);
       if (!state.release) return null;
       sessions.set(seat,state);
@@ -109,7 +109,7 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
         if (state.other!==other) return;
         state.other=null;
       } else if (!state[kind].delete(listener)) return;
-      if (state.other || state.voices.size || state.skills.size) return;
+      if (state.other || state.voices.size || state.skills.size || state.otherSkills.size) return;
       sessions.delete(seat); state.release();
     };
   }
@@ -167,12 +167,16 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
         const stamp=other.guard(found);
         if (stamp) return {...found,other,stamp};
       });
+      const remote = kind==='skill' && state.otherSkills.size && !seat.IsSelf &&
+        read(()=>identify(seat,kind,args,true));
       const key = kind === 'skill' && action?.key;
       const before = key && read(() => queue(key)), size = before?.length || 0;
       shared.frame = {entry,action};
       try { return play(); }
       finally {
         shared.frame = previous;
+        if (remote && remote.target.startsWith('skill:'))
+          for (const notify of [...state.otherSkills]) read(()=>notify(remote));
         if (action && !action.other && kind==='skill' && !action.target.startsWith('card:')) {
           for (const onSkill of state.skills) read(()=>onSkill(action));
         }
@@ -372,5 +376,6 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
   }
   return {load,attachOther:(seat,resolve,guard)=>typeof guard==='function' && subscribe(seat,'voices',resolve,guard),
     attach:(seat,resolve)=>subscribe(seat,'voices',resolve),
+    watchOtherSkills:(seat,notify)=>subscribe(seat,'otherSkills',notify),
     watchSkills:(seat,notify)=>subscribe(seat,'skills',notify),watchVictory};
 };
