@@ -35095,8 +35095,9 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "closeSelectSure",
       "native-skin-tabs"
     ],
-    "decodedIndexes": {},
+    "decodedIndexes": {"B":{"190":"cha_gs_dbs_fs_skininfo","271":"cha_gs_dbs_fs_skininfo.sgs","339":"sys_gs_dbs_fs_goodsbaseinfo","391":"sys_gs_dbs_fs_goodsbaseinfo.sgs"}},
     "chain": [
+      "2027-01-01 预告本地·踏芳游园：XC.initMap.upcomingSkinData → ten-year-native.upcoming → entries → native-skin-tabs.appendExternal。族荀莳 738/73801、族陈群 737/73701 同名分武将页。按道具 PicID、usedeffect、官方完整名匹配，排除正式、定时和占位条目。 仅本地静态 upcoming:<id>，原画恢复，关闭清理沿用 detach。",
       "2027-01-01 无皮肤武将换肤按钮：本地皮肤启用时，selfGeneral 经 __xcGetLocalSkinScene 实时匹配本人主副将，HaveOnlineByGeneralId 放行，保留原生悬停场景与等级判断。ChangeSkinWindow.enterWindow → pickerTabs → openCheck 只给开窗首次单参数查询提供非零长度，真实空列表由 updateContent → initDefultItem 补原画，保留适用设置。无新增混淆索引。",
       "非混淆增量，无新增decoder索引。沿用本地11月18日OL明文SHA256=62158152c88b48edfb468a46c609061532d7fb1722a890c82f91d57dbeeddbc7，夹具tests/fixtures/native-skin-tabs-20261118.json。",
       "B9t.GetWindow@11486561先返回创建/缓存的窗口，调用者随后Show。实例enterWindow包装在返回时安装；异步资源沿xsi.loadResComplete -> Init -> enterWindow，必须在原生UpdateInfo前startPage，第一帧已按页取数。启用前打开的窗口只读GetWindowData补一次。",

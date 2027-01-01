@@ -41,6 +41,10 @@
 - **2026-12-24 觉醒按钮与首绘**　同一快照的 Nai.DataProvider 只有 setter，可同步触发 drawRenderers。Uis.RendererData 首次赋值会初始化 Vrs，所有分类都构建 JueXingbtn。UF 通过 super.on 处理自身 onMouse，通过覆写的 on/off 把 ChangeSkinJxState 等外部回调转给 eventDispatcher，再由 onMouse 转发事件。普通扁平按钮 loi 和列表行 showSprite 直接派发。已将 UF.on/off 与本机旧版 Laya.EventDispatcher 组合做离线复现，未注入当前微端。
 
 <a id="other-seat-skin-native"></a>
+## OL 道具表预告本地皮肤（2027-01-01）
+
+普通版 [Config.sgs](https://web.sanguosha.com/220/h5_2/res/config/Config.sgs) 版本 2091974944，SHA256 2b3658c7f5b3d6e5410b52af576b554a66113109c03b380322a662d4fd018bf7。内存按已有流程核对 character、cha_gs_dbs_fs_skininfo、sys_gs_dbs_fs_goodsbaseinfo。root.goodslist.goods 按 root.abbreviation.field 映射，6199809 踏芳游园*族荀莳 PicID=usedeffect=73801，6199709 族陈群为 73701，均未登记在皮肤表。version.json 及 HTTP 核验 73801 在 res/runtime/pc/general/ 下 big/static、seat/static PNG 分别 1915×1080、146×172。仅证明当时静态素材存在，不代表开放日期、持有或动效。两将均以真实表离线开窗核对。没有保存本次配置包或验证 _w。
+
 ## 其他座位换肤按钮与头像显示（2026-12-26，仅调查）
 
 复用 12 月 23 日普通版快照 `tmp/sgx-audit-20261223/main.js`。以下字符偏移仅适用于该文件。工具箱的使用方式与小抄迁移边界见[原生皮肤互通链路 2.14](原生皮肤互通链路.md#other-seat-skin)。

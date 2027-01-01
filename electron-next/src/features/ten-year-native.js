@@ -67,7 +67,52 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   }
   const generals = new Map(catalog.generals.map(row => [row[0], { family: row[1], label: row[2] }]));
   const rows = new Map([...catalog.skins, ...dynamicCatalog].map(row => [String(row[0]), row]));
+  // Optional OL goods-only illustrations. Keep these out of the ten-year patch snapshot.
+  const previewGenerals = new Set();
+  let source, previews = new Map(), byFamily = new Map();
+  function upcoming() {
+    const data = window.XC?.initMap?.upcomingSkinData;
+    if (source === data) return previews;
+    source = data;
+    for (const id of previewGenerals) generals.delete(id);
+    previewGenerals.clear();
+    previews = new Map(); byFamily = new Map();
+    const {goods, skins, characters} = data || {};
+    const items = goods?.goodslist?.goods, manu = skins?.root?.manu?.item, display = skins?.generalskin?.items?.item;
+    if (!Array.isArray(items) || !Array.isArray(characters) || !Array.isArray(manu) || !manu.length ||
+        !Array.isArray(display) || !display.length) return previews;
+    const fields = new Map((goods.abbreviation?.field || []).map(x => [x.Long,x.Short]));
+    const field = (r,k) => r[k] ?? r[fields.get(k)];
+    const known = new Set(manu.map(r => Number(r.skinID)));
+    for (const r of display) known.add(Number(r.skinID ?? r.a));
+    const names = new Map();
+    for (const r of characters) {
+      const family = r?.name ?? r?.b;
+      if (family) names.set(Number(r.id ?? r.a), {family, label:(r.name_prefix ?? r.ai ?? '') + family});
+    }
+    for (const r of items) if (r && Number(field(r,'TypeID')) === 36 && field(r,'SellTime'))
+      known.add(Number(field(r,'PicID')));
+    for (const r of items) {
+      if (!r || Number(field(r,'TypeID')) !== 36) continue;
+      const id = Number(field(r,'PicID')), gid = Math.floor(id/100), general = generals.get(gid) || names.get(gid);
+      if (!general || !Number.isSafeInteger(id) || id<=100 || !(id%100) || known.has(id) ||
+          Number(field(r,'usedeffect')) !== id || Number(field(r,'period')) !== 315360000 ||
+          Number(field(r,'PropPosID')) !== 4 || ['clientControl','shoppresent','shopvisual','usingType'].some(k=>Number(field(r,k)))) continue;
+      const parts = String(field(r,'name') || '').split('*').map(x=>x.trim());
+      if (parts.length!==2 || !parts[0] || parts[1]!==names.get(gid)?.label ||
+          /体验卡|试用|敬请期待|未配置|预留|经典形象|测试|占位|待定|即将上线|暂未开放/.test(parts[0])) continue;
+      if (!generals.has(gid)) { generals.set(gid,general); previewGenerals.add(gid); }
+      const key = 'upcoming:'+id;
+      if (previews.has(key)) continue;
+      const row = [key,key,parts[0],1,0,false,0,0,[[general.family,general.label]],null,null,id];
+      previews.set(key,row);
+      if (!byFamily.has(general.family)) byFamily.set(general.family,[]);
+      byFamily.get(general.family).push(row);
+    }
+    return previews;
+  }
   function rowFor(id) {
+    if (String(id).startsWith('upcoming:')) return upcoming().get(String(id));
     const row=rows.get(String(id)) || mobile?.byId.get(String(id));
     return row?.[10] && !mobile.ready(row) ? null : row;
   }
@@ -173,7 +218,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   }
   function voiceSource(gid) {
     const c=context(), row=choice(gid,c);
-    if (!row) return null;
+    if (!row || row[11]) return null;
     const key=String(row[0]), page=saved[account(c)]?.__voicePages?.[gid], form=formChoices.get(gid);
     const preferred=form?.row===row && form.scene===c.scene && form.seat===c.selfSeat && form.owner===account(c)
       ? form.label : page?.key===key ? page.label : '';
@@ -203,6 +248,10 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     voiceObserver?.();
   }
   function urls(row) {
+    if (row[11]) {
+      const base = 'https://web.sanguosha.com/220/h5_2/res/runtime/pc/general/';
+      return {big:base+'big/static/'+row[11]+'.png', seat:base+'seat/static/'+row[11]+'.png'};
+    }
     if (row[10]) return mobile.urls(row);
     const version = (path, value) => BASE + path + row[1] + '.png' + (value ? '?v=' + value : '');
     return { big: version('big/static/', row[6]), seat: version('seat/static/', row[7]) };
@@ -241,6 +290,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     catch (error) { if (checked.get(key) === pending) checked.delete(key); throw error; }
   }
   function pages(gid) {
+    upcoming();
     const general = generals.get(Number(gid));
     if (!general) return [];
     const labels = new Set((versions || []).filter(p => p[0] === general.family).map(p => p[1]));
@@ -252,6 +302,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     return [...labels].map(label => ({ label, ids: [...generals].filter(([, g]) => g.family === general.family && g.label === label).map(([id]) => id) }));
   }
   function entries(gid, label, nativeEntries = []) {
+    upcoming();
     const general = generals.get(Number(gid));
     if (!active || !general) return [];
     // Only the display marker is removed; compare complete titles within this page.
@@ -264,8 +315,10 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     // Source rows remain intact for saved choices and the player's static fallback.
     const dynamicStatics = new Set(candidates.filter(row => row[9]).map(row => String(row[1])));
     const dynamicNames = new Set(candidates.filter(row => row[9]).map(row => nameKey(row[2])).filter(Boolean));
-    return candidates.filter(row => row[9] || !dynamicStatics.has(String(row[1])) && !dynamicNames.has(nameKey(row[2])))
-      .sort((a, b) => Number(!!a[9]) - Number(!!b[9]) || Number(a[0] !== Number(a[1])) - Number(b[0] !== Number(b[1])) || Number(a[0]) - Number(b[0]))
+    const early = (byFamily.get(general.family) || []).filter(row => row[8][0][1] === label &&
+      !nativeEntries.some(item => Number(item.skinID) === row[11]));
+    return early.concat(candidates.filter(row => row[9] || !dynamicStatics.has(String(row[1])) && !dynamicNames.has(nameKey(row[2])))
+      .sort((a, b) => Number(!!a[9]) - Number(!!b[9]) || Number(a[0] !== Number(a[1])) - Number(b[0] !== Number(b[1])) || Number(a[0]) - Number(b[0])))
       .concat((mobile?.pages.get(general.family)?.get(label) || []).filter(mobile?.listable || mobile?.ready || Boolean))
       .filter(row => {
         const key = artKey(row), name = nameKey(row[2]);
@@ -281,7 +334,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       // while the separate entry key distinguishes every source row and its using marker.
       const identity = row[10] ? { __xcMobileEntry: row[0], __xcSkinKey:'mobile:'+row[0] } :
         { __xcTenYearEntry:String(row[0]), __xcSkinKey:'ten:'+row[0] };
-      return { skinID:0, generalID:Number(gid), skinname:row[2], ...identity, __xcVoicePage:label,
+      return { skinID:0, generalID:Number(gid), skinname:row[11] ? "预告本地·"+row[2] : row[2], ...identity, __xcVoicePage:label,
         SkinSeatUrl:seatUrl, SkinUrlInWindow:seatUrl,
         SkinUrlInTip:seatUrl, SkinBigUrl:preview, SkinMaxUrl:preview,
         BaseInfo: null, CanUpdate: false, CanCompose: false, IsManyStateDyskin: false, IsSkillEffect: false,
@@ -496,7 +549,8 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       const oldForm=formChoices.get(gid), previous=choice(gid,c);
       const previousKey=saved[account(c)]?.[gid], previousPage=saved[account(c)]?.__voicePages?.[gid];
       const rollback=()=>{
-        const oldRow=rows.get(String(previousKey)) || mobile?.byId.get(String(previousKey));
+        const oldRow=String(previousKey).startsWith('upcoming:') ? rowFor(previousKey) :
+          rows.get(String(previousKey)) || mobile?.byId.get(String(previousKey));
         setChoice(gid,oldRow,previousPage && previousPage.key===previousKey ? previousPage.label : '',oldForm);
         refresh(gid);
       };
@@ -551,7 +605,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
         if (Object.getOwnPropertyDescriptor(item, 'IsUsing')?.writable) item.IsUsing = false;
         if (Object.getOwnPropertyDescriptor(item, 'DynamicState')?.writable) item.DynamicState = 0;
         const animated = row[10] ? mobile.hasMotion(row) && moving({owner:account(c),gid,row}) : tenYearMoving(row);
-        log('选择' + (animated ? '动态' : '静态') + '皮肤：gid=' + gid + ' ' + row[2] + '（' + (row[10] ? '手杀' : '十周年') + row[0] + '）');
+        log('选择' + (animated ? '动态' : '静态') + '皮肤：gid=' + gid + ' ' + row[2] + '（' + (row[11] ? '预告本地' : row[10] ? '手杀' : '十周年') + row[0] + '）');
         const alternate = !row[9] && dynamicCatalog.find(candidate => candidate[9].staticId === row[0]);
         if (alternate) log('同页动态项：' + alternate[2] + '（需单独选择）');
         try {
@@ -1558,7 +1612,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     });
   } : null;
   function seatVoiceSource(gid, row, label) {
-    if (!active || !row || !label) return null;
+    if (!active || !row || row[11] || !label) return null;
     const key = String(row[0]), latest = rowFor(key);
     if (!latest || sourceLabel(gid, latest, label) !== label) return null;
     return {key, label, revision:latest[10] ? mediaRevision : tenVoiceRevision};

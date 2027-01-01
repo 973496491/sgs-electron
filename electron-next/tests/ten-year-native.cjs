@@ -74,7 +74,7 @@ function setup(options = {}) {
   const avatar = new Avatar(seat, 8), other = new Avatar({ IsSelf: false }, 8);
   ctx.selfSeat=seat;
   let avatars = options.noAvatar ? [] : [avatar];
-  const extensionWindow = {AbortController};
+  const extensionWindow = {AbortController, XC:{initMap:{upcomingSkinData:options.upcomingSkinData}}};
   const extension = create({ window: extensionWindow, mobile:options.mobile, storage, catalog: options.catalog || catalog,
     canSendNative: (...args) => boot?.localSkinSelections.canSendNative(...args) || false,
     getSkin: options.getSkin, onPortraitChange: options.onPortraitChange,
@@ -325,6 +325,31 @@ if (require.main === module) (async () => {
   const unavailable=candidatesFail.open(57);await unavailable.view.itemList.find(i=>i.skinData?.__xcTenYearEntry==='105801').click();
   check(!unavailable.win.closed && !unavailable.view.sent.length && !candidatesFail.extension.choice(57),
     'unlisted static candidates are visible but failed image checks never submit or change selection');
+  {
+  const upcomingSkinData={
+    characters:[{a:738,b:'荀莳',ai:'族'},{a:737,b:'陈群',ai:'族'}],
+    skins:{root:{manu:{item:[{skinID:73802}]}},generalskin:{items:{item:[{a:73803}]}}},
+    goods:{goodslist:{goods:[73801,73701,73802,73803,73804,73805].map(id=>({
+      TypeID:36, PicID:id, usedeffect:String(id), period:315360000, PropPosID:4,
+      SellTime:id===73804?'dated':'',name:'踏芳游园*族'+(id===73801?'荀莳':'陈群')
+    }))}}};
+  const early=setup({upcomingSkinData});
+  const picker=early.open(738), card=picker.view.itemList.find(i=>i.skinData?.__xcTenYearEntry==='upcoming:73801');
+  check(card && card.skinData.skinname==='预告本地·踏芳游园' && picker.view.list.length===1,'only eligible preview');
+  check(!early.h.manager.GetOnlineSKinList(738) && card.SkinID===0,'preview never enters OL inventory');
+  await card.click();
+  check(early.extension.choice(738)?.[11]===73801 && !JSON.stringify(picker.view.sent).includes('73801'),'preview selection stays local');
+  const again=setup({upcomingSkinData,data:early.data});
+  check(again.extension.choice(738)?.[11]===73801 && !again.extension.choice(737),'remember by general');
+  check(again.open(737).view.list[0].SkinSeatUrl.endsWith('/73701.png'),'same title separate illustration');
+  const fail=setup({upcomingSkinData,loadImage:async()=>{throw Error('missing')}});
+  const missing=fail.open(738);
+  await missing.view.itemList.find(i=>i.skinData?.__xcTenYearEntry).click();
+  check(!fail.extension.choice(738) && !missing.win.closed,'missing art keeps picker open');
+  const promoted=setup({data:early.data,upcomingSkinData:{...upcomingSkinData,skins:{
+    ...upcomingSkinData.skins,root:{manu:{item:[{skinID:73801},{skinID:73802}]}}}}});
+  check(!promoted.extension.choice(738),'registered skin retires preview');
+  }
   const empty=setup({catalog:{generals:[[99999,'无图角色','无图角色']],skins:[],familyAliases:{}}});
   check(empty.extension.pages(99999).length===1 && !empty.h.manager.HaveOnlineByGeneralId(99999),
     'name-only membership does not claim an empty skin bucket is usable');

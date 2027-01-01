@@ -597,7 +597,7 @@ module.exports = function createNativeSkinTabs({ window, laya, groups = [], labe
     page.strip.x = -page.offset;
   }
   function voiceEntries(page) {
-    return (page.view.list || []).filter(row => row?.__xcTenYearEntry || row?.__xcMobileEntry);
+    return (page.view.list || []).filter(row => row?.__xcMobileEntry || (row?.__xcTenYearEntry && !String(row.__xcTenYearEntry).startsWith('upcoming:')));
   }
   function buildBar(page) {
     const Laya = namespace(), bar = new Laya.Sprite(), clip = new Laya.Sprite(), strip = new Laya.Sprite();
