@@ -90,6 +90,7 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     window.localStorage.setItem(otherKey(gid),JSON.stringify({...latest,[skin]:next}));
     slot.profiles.set(skin,next);
     syncOtherSeat(slot.target.seat);
+    syncGrants();
   }
 
   function targets(gid) {
@@ -580,6 +581,7 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     try { if (enabled) update(); else reset(); }
     catch (error) { reset(); log?.('配音同步失败，保留原声 '+error.message); }
     syncVictoryHook();
+    syncGrants();
     if (!session) {
       if (timer != null) window.clearInterval(timer);
       timer = null;
@@ -706,7 +708,86 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     const seats=new Set(otherSessions.keys());
     for (const slot of slots.values()) seats.add(slot.target.seat);
     for (const seat of seats) syncOtherSeat(seat);
+    syncGrants();
     pump();
+  }
+  // Recipients need no local portrait. Track the actual granted object, not just its ID.
+  const receivers=new Map();
+  function table(ctx) {
+    if (!ctx || getContext()?.matchActive===false || ctx.scene.Manager?.IsGameOver ||
+        !Array.isArray(ctx.scene.seatContainer?.seatUIs)) return [];
+    const seats=new Set([ctx.seat]);
+    for (const ui of ctx.scene.seatContainer.seatUIs) {
+      const seat=ui?.Seat ?? ui?.seat;
+      if (seat && !ui.destroyed && !seat.destroyed && !seat.IsNameless && seat.IsFull!==false &&
+          !seat.IsSelf && [0,1].some(i=>seat.IsFaceUp?.(i)===true)) seats.add(seat);
+    }
+    return [...seats];
+  }
+  function visible(seat) {
+    return [seat.General||seat.general,seat.General2||seat.general2].filter((g,i)=>
+      g && !g.IsShibing && (seat.IsSelf ? seat.IsFaceUp?.(i)!==false : seat.IsFaceUp?.(i)===true));
+  }
+  function watchRecipient(ctx,seat) {
+    const sources=new WeakMap(), clientId=seat.PlayerInfo?.ClientId;
+    function add(gid,count,ids,flags,from) {
+      const msg=manager('GameContext')?.LastUseSpellMsg;
+      if (!msg || !from || Number(msg.SpellID)!==Number(from) || !msg.DestSeatIDs?.includes(seat.Index)) return;
+      const source=table(ctx).find(s=>s.Index===msg.SeatID);
+      if (!source || source===seat) return;
+      for (const id of ids.slice(0,count)) {
+        const skill=seat.GetGeneralSkill?.(id,gid);
+        if (skill && Number(skill.FromSkillId)===Number(from))
+          sources.set(skill,{source,gid:Number(msg.GeneralID),owners:visible(source),clientId:source.PlayerInfo?.ClientId});
+      }
+    }
+    function find(skill) {
+      const now=live(true);
+      if (!now || now.scene!==ctx.scene || now.user!==ctx.user || now.seat!==ctx.seat ||
+          seat.PlayerInfo?.ClientId!==clientId || seat.GetGeneralSkill?.(skill.ID)!==skill) return;
+      const id=Number(skill.ID), from=Number(skill.FromSkillId)||0;
+      const own=visible(seat);
+      if (!own.length || own.some(g=>getSkills(g.CardId)?.some(t=>t.id===id && !t.derived))) return;
+      const attached=own.find(g=>g.GetSkill?.(id)===skill);
+      if (!(seat.SkillsOnSeat||seat.skillsOnSeat)?.includes(skill) &&
+          !(attached && (from || attached.IsinAddServerSkill?.(id)))) return;
+      const seats=table(now), recorded=sources.get(skill);
+      if (!seats.includes(seat)) return;
+      const candidates=[];
+      for (const source of seats) {
+        if (source===seat || (recorded && (recorded.source!==source ||
+            source.PlayerInfo?.ClientId!==recorded.clientId))) continue;
+        for (const owner of visible(source)) {
+          if (recorded && (!recorded.owners.includes(owner) || recorded.gid && recorded.gid!==Number(owner.CardId))) continue;
+          const skills=getSkills(owner.CardId);
+          if (skills?.some(t=>t.id===id) && (!from || skills.some(t=>t.id===from)))
+            candidates.push({source,owner});
+        }
+      }
+      if (candidates.length!==1) return;
+      const {source,owner}=candidates[0];
+      const s=source===now.seat ? session : otherSessions.get(source);
+      if (!s || s.seat!==source || source.HuaShenCard) return;
+      return s.items.find(item=>item.owner===owner && stillCurrent(s,item));
+    }
+    return client.watchGrants(seat,{find,add,sound(item,action){
+      if (item.ready.get(action.target)?.sounds.length) log('授技取音 '+item.gid+' → 座位'+seat.Index+' '+action.target);
+      return nextSound(item,action);
+    }});
+  }
+  function syncGrants() {
+    const ctx=client?.watchGrants && (session || otherSessions.size) && safe(()=>live(true));
+    const seats=ctx && safe(()=>table(ctx)) || [];
+    for (const [seat,entry] of receivers) {
+      if (seats.includes(seat) && entry.scene===ctx.scene && entry.user===ctx.user &&
+          entry.self===ctx.seat && entry.id===seat.PlayerInfo?.ClientId) continue;
+      receivers.delete(seat);
+      safe(entry.release);
+    }
+    for (const seat of seats) if (!receivers.has(seat)) {
+      const release=safe(()=>watchRecipient(ctx,seat));
+      if (release) receivers.set(seat,{release,scene:ctx.scene,user:ctx.user,self:ctx.seat,id:seat.PlayerInfo?.ClientId});
+    }
   }
   const others={
     connect(api) { bridge=api; },

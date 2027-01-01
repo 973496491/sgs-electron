@@ -94,7 +94,7 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
   function subscribe(seat,kind,listener,guard) {
     let state=sessions.get(seat);
     if (!state) {
-      state={other:null,voices:new Set(),skills:new Set(),otherSkills:new Set()};
+      state={other:null,voices:new Set(),skills:new Set(),otherSkills:new Set(),grants:new Set()};
       state.release=install(seat,state);
       if (!state.release) return null;
       sessions.set(seat,state);
@@ -109,7 +109,7 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
         if (state.other!==other) return;
         state.other=null;
       } else if (!state[kind].delete(listener)) return;
-      if (state.other || state.voices.size || state.skills.size || state.otherSkills.size) return;
+      if (state.other || state.voices.size || state.skills.size || state.otherSkills.size || state.grants.size) return;
       sessions.delete(seat); state.release();
     };
   }
@@ -161,6 +161,17 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
     function track(kind, args, play) {
       const previous = shared.frame;
       const action = read(() => {
+        if ((kind==='skill' && args[1]!=='card' || kind==='hurt') && !seat.HuaShenCard) {
+          const skill=args[0], event=kind==='hurt'?args[1]:args[2];
+          for (const grant of state.grants) {
+            if (!skill?.IsGeneral || skill.Seat && skill.Seat!==seat || !skill.ID ||
+                event?.SpellID && Number(event.SpellID)!==Number(skill.ID)) break;
+            const stamp=grant.find(skill);
+            if (!stamp) continue;
+            const gid=event && event.GeneralID==0 ? seat.GetGeneralBySkillId?.(skill.ID)?.CardId ?? 0 : event?.GeneralID || 0;
+            return {grant,stamp,skill,owner:stamp.owner,target:kind+':'+skill.ID,key:(seat.Index??seat.index)+'-'+gid};
+          }
+        }
         const other=seat.IsSelf === true ? null : state.other;
         const found=identify(seat,kind,args,other);
         if (!found || !other) return found;
@@ -177,7 +188,7 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
         shared.frame = previous;
         if (remote && remote.target.startsWith('skill:'))
           for (const notify of [...state.otherSkills]) read(()=>notify(remote));
-        if (action && !action.other && kind==='skill' && !action.target.startsWith('card:')) {
+        if (action && !action.grant && !action.other && kind==='skill' && !action.target.startsWith('card:')) {
           for (const onSkill of state.skills) read(()=>onSkill(action));
         }
         if (key) read(() => {
@@ -201,13 +212,18 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
         if (group[i] !== url) continue;
         const action = entries.get(i);
         if (!action || (result && (result.owner !== action.owner || result.target !== action.target ||
-            result.other !== action.other || result.stamp !== action.stamp))) return;
+            result.grant !== action.grant || result.skill !== action.skill || result.other !== action.other || result.stamp !== action.stamp))) return;
         result = action;
       }
       return result;
     }
     function resolve(action) {
       if (seat.HuaShenCard || seat.destroyed) return;
+      if (action.grant) {
+        if (state.grants.has(action.grant) && action.grant.find(action.skill)===action.stamp)
+          return action.grant.sound(action.stamp,action);
+        return;
+      }
       if (action.other) {
         const other=state.other;
         if (seat.IsSelf || other!==action.other || other.guard(action)!==action.stamp) return;
@@ -249,7 +265,15 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
         const undo = hook(seat,method,(args,play) => track(kind,args,play));
         if (undo) undos.push(undo);
       }
-      if (undos.length > 1) return detach;
+      if (undos.length > 1) {
+        const undo=hook(seat,'AddSkill',(args,play)=>{
+          const result=play();
+          for (const grant of state.grants) read(()=>grant.add(...args));
+          return result;
+        });
+        if (undo) undos.push(undo);
+        return detach;
+      }
     } catch (error) { log('座位配音未接入 ' + error.message); }
     detach();
     return null;
@@ -374,7 +398,7 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
       stopChannels();
     };
   }
-  return {load,attachOther:(seat,resolve,guard)=>typeof guard==='function' && subscribe(seat,'voices',resolve,guard),
+  return {load,watchGrants:(seat,listener)=>subscribe(seat,'grants',listener),attachOther:(seat,resolve,guard)=>typeof guard==='function' && subscribe(seat,'voices',resolve,guard),
     attach:(seat,resolve)=>subscribe(seat,'voices',resolve),
     watchOtherSkills:(seat,notify)=>subscribe(seat,'otherSkills',notify),
     watchSkills:(seat,notify)=>subscribe(seat,'skills',notify),watchVictory};

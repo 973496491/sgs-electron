@@ -33000,6 +33000,7 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "_0x3812": { "368": "Self", "459": "managerList", "613": "skillAutoSkipLv", "1274": "_events", "1451": "SettingManager", "1735": "LEVEL_CHANGE" }
     },
     chain: [
+      "授技配音 2027-01-02 明文模块，无新增索引。许靖实荐 890 → 誉虚 889、刘宏甚宠 → 飞扬/跋扈。ten-year-voice-bindings.sync / refreshOthers → syncGrants 按实战亮将订阅 watchGrants，无需受技者换肤。AddSkill 后以技能对象弱关联 LastUseSpellMsg 的来源与目标，FromSkillId 是技能号。find 复核当前持技对象和亮将，缺记录只认全场唯一符合 voiceTargets 的来源。复用本人或他人当前 item 的 skill/hurt 与 nextSound，延迟回调核对同一配置。撤技、换局、停用后失效，detach 释放订阅。无新增配置，观战、回放、化身、歧义和缺音保留原声。回退撤销 watchGrants 和 syncGrants 接线并重装配。granted-voice.cjs 及 OL 片段模拟通过，实战待验。",
       "2027-01-02 本人跨局自动恢复台词：座位先于选将就绪时无 session。十周年和手杀 loadSkin / 有效 loadSkinComplete → voiceObserver → bindings.sync → prepare，sameChoice 去重。明文模块，无新增解码索引。",
       "绑定声音：第一 IIFE 的 B 对应 character.sgs / cha_spell.sgs。XC.initMap.voiceTargets → view.realGeneralID → xcTenYearVoiceBindings.v2。v2 缺失时保护 xcTenYearVoiceBindings.v1 的旧绑定。本人穿戴后，ten-year-voice-client 保留 GetSeatGeneralVoiceUrl 重选和 generalSkillSoundDelayDic 队列，最终 playSound 同步取预载音频，停用恢复原声。",
       "随机设置与同名绑定：工具箱 createCrossVoice 用 unmatchedSkillClips 补位。本地 xcTenYearVoiceBindings.v2 分开 manual 与 auto。bindingControls → setAuto / toggle / clearManual → plans → prepare → resolve。手动优先，失效保留原声。指定随机 randomTargets、同名 sameName、未匹配随机 randomUnmatched 仅在无手动记录时选音。详见专项第 15 节。",
