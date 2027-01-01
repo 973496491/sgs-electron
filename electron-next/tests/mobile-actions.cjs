@@ -109,9 +109,12 @@ async function run(){
   }});
   const target={seat,width:146,height:172,addChild(actor){added.push(actor.id);}};
   const actor=id=>({actor:{id,scale(){},pos(){}},fit:()=>true,setPlaying(){},dispose(){disposed.push(id);}});
-  const start=()=>motion.show(target,mobile.byId.get('cloud-505'),()=>true,()=>({scale:100,x:0,y:0}));
+  let rotation=-15; const start=()=>motion.show(target,mobile.byId.get('cloud-505'),()=>true,()=>({scale:100,x:0,y:0,rotation}));
   start();await flush();motion.stop(target);start();await flush();
-  pending[1](actor(2));await flush();pending[0](actor(1));await flush();
+  const mounted=actor(2);pending[1](mounted);await flush();
+  assert.equal(mounted.actor.rotation,-15);assert.equal(mounted.actor.pivotX,73);
+  rotation=0;start();assert.equal(mounted.actor.rotation,0);assert.equal(mounted.actor.pivotX,0);
+  pending[0](actor(1));await flush();
   assert.deepEqual(added,[2],'a retired motion cannot mount after rapid static/dynamic clicks');
   assert.deepEqual(disposed,[1]);motion.stop(target);assert.deepEqual(disposed,[1,2]);
   process.stdout.write('PASS mobile forms, sound hook sharing, binding priority, mute, cleanup\n');

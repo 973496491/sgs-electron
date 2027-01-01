@@ -134,7 +134,7 @@ function rememberOL() {
 async function cross() {
   const actors=new Set(), enters=[];
   const player={attach(){},reset(){},detach(){},prepare(){},stop(layer){actors.delete(layer);},
-    show(layer,row,live,transform,ready){assert(live());actors.add(layer);ready();},
+    show(layer,row,live,transform,ready){assert(live());actors.add(layer);layer.testAngle=transform().rotation;ready();},
     playEnter(layer){enters.push(layer);},play(layer){enters.push(layer);}};
   const ten=['dynamic:10',10,'天籁',1,null,null,0,0,[[1,'甲']],{resource:'ten',id:10,enter:{}}];
   const phone=['mobile:11',11,'清音',1,null,null,0,0,[[1,'甲']],null,{motion:1}];
@@ -142,7 +142,7 @@ async function cross() {
     urls:()=>({seat:'seat',big:'big'}),ready:()=>true,hasMotion:()=>true,profile:()=>({}),
     watch(){},validate:async()=>true,clear(){},motion:player};
   let request,extension;
-  const f=setup((window,getContext,storage)=>extension=require('../src/features/ten-year-native')({
+  const f=setup((window,getContext,storage = {getItem:key=>key==='xcTenYearDisplayBySkin.v1' ? JSON.stringify({10:{staticRotation:15,dynamicRotation:-25}}) : null})=>extension=require('../src/features/ten-year-native')({
     window,getContext,storage, getAvatars:()=>[], loadImage:async()=>({width:256,height:300}),
     catalog:{generals:[[389,1,'甲']],skins:[]},dynamicCatalog:[ten],dynamic:player,mobile
   }),{open(_v,label,entries,live,job){assert(live());assert(entries.length);request=job;},close(){}});
@@ -165,6 +165,8 @@ async function cross() {
   assert.deepEqual(active,[{key:ten[0],label:"甲",revision:0}]);
   const second=select(b,'__xcMobileEntry');await tick();
   assert(second.win.closed);assert.equal(actors.size,2);assert.equal(enters.length,2);
+  assert.equal(enters[0].skinTex.rotation,15);assert.equal(enters[0].testAngle,-25);
+  assert.equal(enters[1].testAngle,0);
   assert.equal(h.storage.getItem('xcTenYearMergedSkins.v1'),null);
   const late=select(a,'__xcMobileEntry');late.win.Close();await tick();
   assert.equal(actors.size,2);assert(actors.has(enters[0]));

@@ -32922,6 +32922,7 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     searchKeywords: ["本人武将牌悬停齿轮", "xcTenYearSeatGear", "xcTenYearDisplayBySkin.v1", "syncGear", "十周年静态合页验证版", "同名合页", "ten-year-native", "ten-year-static-catalog", "xcTenYearMergedSkins.v1", "神孙权", "碧海潮生", "668", "360", "OL默认0载体", "__xcTenYearEntry", "__xcSkinKey", "onSeatReady", "selfSeat", "CardId", "SendReqShareItem", "原子同步"],
     decodedIndexes: {},
     chain: [
+      "2027-01-01 本地皮肤旋转。xcTenYearDisplayBySkin.v1 的 staticRotation / dynamicRotation 经 fit、dynamicTransform → resize / mobile-motion.place 应用于牌框内，其他座位 seatMotion.staticRotation / update 跟随。resetFit 清角度。无新解码索引。",
       "2026-12-15 修复见迁移报告24.8。renderAvatars/targetFor 补本人 fuSeatUI.seatAvatar 渲染，主将独占齿轮。syncGear 仅包 stateContainer.event 过滤跨区共同祖先 CLICK / DOUBLE_CLICK，releaseDispatch 清理。requests WeakMap 按头像记录请求对象，loadSkinComplete 核对当次请求及 sameTarget。clearSkin/Reset 取消请求、收起旧浮层，onSeatReady 跨账号或换局同图补载。",
       "2026-12-15 修前复查：国战 cns.General_SkinChanged → fuSeatUI.SetSKin → Ne.seatAvatar.SetSkin 被 targetFor 主头像限制漏掉。Ne.operateContainer 与 rLs 的姓名隐藏逻辑独立。TouchManager.onMouseUp 跨按钮松手会向共同祖先派发 CLICK。clearSkin/Reset 迟到回调、onSeatReady 同图切账号漏补载见迁移报告24.7，未实战。",
       "2026-12-15 本地皮肤开启后 attach/sync/onSeatReady → syncGear 在 SelfSeatUi.stateContainer 监听 ROLL_OVER/ROLL_OUT，xcTenYearSeatGear 点击复核 targetFor 后 openSettings。撤掉 localSkinThemeLabel 齿轮和 mountSettings。setChoice 刷新目标，重建或 detach/Exit → unmountSettings 释放监听、节点、旧输入。",

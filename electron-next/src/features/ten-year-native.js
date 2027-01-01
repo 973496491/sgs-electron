@@ -10,7 +10,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   const DISPLAY_STORAGE = 'xcTenYearDisplayBySkin.v1';
   const MOTION_STORAGE = 'xcTenYearMotionMode.v1';
   const ENTRANCE_STORAGE = 'xcTenYearEntrance.v1';
-  const defaults = { static: 100, dynamic: 100, staticX: 0, staticY: 0, dynamicX: 0, dynamicY: 0 };
+  const defaults = { static: 100, dynamic: 100, staticX: 0, staticY: 0, dynamicX: 0, dynamicY: 0, staticRotation: 0, dynamicRotation: 0 };
   let settings = null, hover = null;
   function readTable(key) {
     const value = JSON.parse(storage.getItem(key) || '{}');
@@ -20,7 +20,8 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     const result = { ...fallback };
     for (const key of Object.keys(defaults)) {
       if (Number.isFinite(values?.[key]))
-        result[key] = key === 'static' || key === 'dynamic' ? percent(values[key]) : offset(values[key]);
+        result[key] = key === 'static' || key === 'dynamic' ? percent(values[key]) :
+          key.endsWith('Rotation') ? Math.max(-180, Math.min(180, Math.round(values[key]))) : offset(values[key]);
     }
     return result;
   }
@@ -400,7 +401,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   function seatMotion(layer, target, row, current) {
     const profile = { owner:account(), gid:target.id, row, id:String(row[9]?.id ?? row[0]) };
     const player = row[10] ? mobile?.motion : dynamic;
-    let playing = false, entered = false;
+    let playing = false, entered = false, lastRotation;
     const live = () => current() && !target.seat.IsDead && moving(profile);
     const allowed = () => live() && !effectsBlocked();
     function ready(available = true) {
@@ -417,13 +418,15 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     function update(resized) {
       if (playing && effectsBlocked()) player?.stopEnter?.(layer);
       const next = !!player && canSwitchMotion(row) && live();
-      if (playing === next && !resized) return;
+      const angle = displayFor(profile).dynamicRotation;
+      if (playing === next && !resized && angle === lastRotation) return;
+      lastRotation = angle;
       if (!next) { if (playing) stop(); return; }
       playing = true;
       try { player.show(layer, row[10] ? row : row[9], live, () => dynamicTransform(profile), ready); }
       catch (error) { stop(); log('他人动态回退静态 '+error.message); }
     }
-    return { update, stop };
+    return { update, stop, get staticRotation() { return displayFor(profile).staticRotation; } };
   }
   function fixItems(view, selected = choice(view.realGeneralID)) {
     if (!active) return;
@@ -679,7 +682,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
   }
   function dynamicTransform(target) {
     const value = displayFor(target);
-    return { scale: value.dynamic, x: value.dynamicX, y: value.dynamicY };
+    return { scale: value.dynamic, x: value.dynamicX, y: value.dynamicY, rotation: value.dynamicRotation };
   }
   function applyDynamicSettings(target) {
     if (swaps.has(target.avatar)) return;
@@ -917,8 +920,12 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     const scale = base * display.static / 100;
     const w = image.width * scale, h = image.height * scale;
     texture.size?.(w, h);
-    texture.pos?.((clipped ? clip.x || 0 : 0) + (wBox - w) / 2 + display.staticX,
-      (clipped ? clip.y || 0 : 0) + (hBox - h) * (target.row[10] && h>hBox ? 0.16 : 0.5) + display.staticY);
+    // Rotate around the translated viewport center, retaining the mobile portrait crop.
+    const dx = -w / 2, dy = (hBox - h) * (target.row[10] && h>hBox ? 0.16 : 0.5) - hBox / 2;
+    const radians = display.staticRotation * Math.PI / 180, cos = Math.cos(radians), sin = Math.sin(radians);
+    texture.rotation = display.staticRotation;
+    texture.pos?.((clipped ? clip.x || 0 : 0) + wBox / 2 + display.staticX + dx*cos - dy*sin,
+      (clipped ? clip.y || 0 : 0) + hBox / 2 + display.staticY + dx*sin + dy*cos);
     texture.scaleX = texture.scaleY = 1;
     if (!clipped && !avatar.__xcTenYearFitWarned) {
       avatar.__xcTenYearFitWarned = true; log('裁切区域不可用，暂按完整图显示');
@@ -928,6 +935,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     releaseFitMask(avatar);
     avatar.__xcTenYearFitted = false;
     if (avatar.destroyed) return;
+    if (avatar.skinTex) avatar.skinTex.rotation = 0;
     avatar.skinTex?.size?.(avatar.width || 146, avatar.height || 172);
     avatar.skinTex?.pos?.(0, 0);
   }
@@ -1418,7 +1426,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
           <button type="button" data-mode="static">静态</button><button type="button" data-mode="dynamic">动态</button>
         </div></div>
       </div>
-      <footer><small role="status" aria-live="polite">更改自动保存</small><button type="button" data-reset>恢复缩放与位置</button></footer>`;
+      <footer><small role="status" aria-live="polite">更改自动保存</small><button type="button" data-reset>恢复默认显示</button></footer>`;
     const body = dialog.querySelector('.xc-skin-body'), status = dialog.querySelector('[role=status]');
     body.querySelector('.xc-skin-source').textContent = target.row[10] ? '手杀' : '十周年';
     body.querySelector('.xc-skin-name').textContent = target.row[2].replace(/^动态·/, '') + ' · ID ' + target.id;
@@ -1460,7 +1468,8 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       section.dataset.placement = kind;
       section.innerHTML = '<strong>' + title + '</strong>';
       for (const [key, text, min, max, step, unit] of [[kind, '缩放', 50, 200, 5, '%'],
-        [kind + 'X', '水平平移', -200, 200, 1, 'px'], [kind + 'Y', '垂直平移', -200, 200, 1, 'px']]) {
+        [kind + 'X', '水平平移', -200, 200, 1, 'px'], [kind + 'Y', '垂直平移', -200, 200, 1, 'px'],
+        [kind + 'Rotation', '旋转', -180, 180, 1, '°']]) {
         const row = document.createElement('div'); row.className = 'xc-skin-field';
         const label = document.createElement('label'); label.textContent = text;
         label.htmlFor = 'xcTenYearScale-' + key;
@@ -1479,7 +1488,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
         row.append(label, range, number, suffix); section.appendChild(row);
       }
       const hint = document.createElement('small');
-      hint.textContent = '正值向右、向下移动，超出牌框的部分会被裁切。';
+      hint.textContent = '平移正值向右、向下，旋转正值为顺时针。露角时可手动放大。';
       section.appendChild(hint); body.appendChild(section);
     }
     async function replay() {
@@ -1527,7 +1536,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
       section.querySelector('button').onclick = replay;
     }
     dialog.querySelector('[data-reset]').addEventListener('click', () => {
-      if (live() && commitDisplay(target, null)) message('已恢复默认位置和缩放');
+      if (live() && commitDisplay(target, null)) message('已恢复默认显示');
     });
     document.body.appendChild(dialog);
     renderSettings(); dialog.focus({ preventScroll: true });

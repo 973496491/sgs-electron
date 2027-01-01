@@ -25,7 +25,13 @@ module.exports = function createMobileMotionController({window,assets,player,log
     const transform=state.transform(), scale=transform.scale/100;
     if (animation.fit(0,0,width,height)==null) throw Error('未找到合适的座位取景');
     animation.actor.scale(scale,scale);
-    animation.actor.pos(x+width*(1-scale)/2+transform.x,y+height*(1-scale)/2+transform.y);
+    // Keep the authored rotation of child layers intact.
+    const actor=animation.actor;
+    actor.rotation=transform.rotation || 0;
+    actor.pivotX=actor.rotation ? width/2 : 0;
+    actor.pivotY=actor.rotation ? height/2 : 0;
+    actor.pos(x+width/2-(width/2-actor.pivotX)*scale+transform.x,
+      y+height/2-(height/2-actor.pivotY)*scale+transform.y);
   }
   function visible(avatar,value) {
     const state=actors.get(avatar);

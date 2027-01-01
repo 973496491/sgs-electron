@@ -158,6 +158,11 @@ async function exercise() {
   if(location.hash==='#static')mode('static').click();
   const current=panel().querySelector('[data-placement]:not([hidden])');
   check(current.dataset.placement===(active('dynamic')?'dynamic':'static'),'show controls for active mode');
+  const angle=current.querySelector('input[id$="Rotation"]');
+  angle.value='-15';angle.dispatchEvent(new Event('input'));
+  check(api.getDisplaySettings()[current.dataset.placement+'Rotation']===-15,'rotation saves in active mode');
+  panel().querySelector('[data-reset]').click();
+  check(angle.value==='0','reset rotation');
   const slider=current.querySelector('input[type=range]');
   slider.value='120';slider.dispatchEvent(new Event('input'));
   check(api.getScales()[current.dataset.placement]===120,'scale selected layer');

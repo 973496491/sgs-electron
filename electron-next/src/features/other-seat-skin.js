@@ -785,6 +785,13 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
           node.visible = false;
         }
         const resized = layout();
+        const angle = motion?.staticRotation || 0;
+        if (resized || art.rotation !== angle) {
+          art.rotation = angle;
+          art.pivotX = layer.width / 2;
+          art.pivotY = layer.height / 2;
+          art.pos(art.pivotX, art.pivotY);
+        }
         motion?.update(resized);
         return true;
       } catch (error) {

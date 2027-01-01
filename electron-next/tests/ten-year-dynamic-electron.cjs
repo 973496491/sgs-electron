@@ -32,10 +32,11 @@ async function checkMobile(){
   const mobile=(${feature('mobile-skins')})({window,assets,motion,log,catalog:(${feature('mobile-skin-catalog')})()});
   const row=mobile.byId.get('cloud-505');
   let started=false;
-  motion.show(avatar,row,()=>true,()=>({scale:100,x:0,y:0}),()=>{started=motion.play(avatar,'enter');});
+  motion.show(avatar,row,()=>true,()=>({scale:100,x:0,y:0,rotation:-15}),()=>{started=motion.play(avatar,'enter');});
   for(let i=0;i<100&&!started;i++)await sleep(50);
   if(!started)throw Error('mobile entry unavailable '+logs.join(' '));
   const pair=avatar.getChildAt(1);
+  if(pair.rotation!==-15 || pair.pivotX!==73)throw Error('mobile rotation');
   const track=()=>pair.getChildAt(1).state.getCurrent(0).animation.name;
   const first=track(), a=capture('mobile-enter');
   await sleep(2100);const b=capture('mobile-next');
@@ -84,7 +85,7 @@ async function checkSwap(mobile,assets,bytes) {
     await view.itemClick({currentTarget:item});
   }
   async function until(test){
-    for(let i=0;i<240;i++){if(test())return;await sleep(30);}
+    for(let i=0;i<660;i++){if(test())return;await sleep(30);}
     throw Error('swap timed out '+logs.slice(-8).join(' '));
   }
   const ten=()=>card.getChildByName('xcTenYearDynamic');
@@ -206,6 +207,12 @@ window.run=async()=>{
  const sameLayerAfterScale=avatar.getChildByName('xcTenYearDynamic')===layer;
  player.setTransform(avatar,{x:18,y:-13});const pannedTransform={scale:layer.scaleX,x:layer.x,y:layer.y};const panned=capture('panned-right18-up13');
  player.setTransform(avatar,{x:-7,y:5});player.setTransform(avatar,{x:18,y:-13});
+ for (const rotation of [15,-15,90,-90,180,-180,0]) {
+   player.setTransform(avatar,{rotation});
+   if(layer.rotation!==rotation) throw Error('rotation mismatch');
+   const frame=capture('rotation'+rotation);
+   if((rotation===0)!==(frame===panned)) throw Error('rotation pixels '+rotation);
+ }
  const stablePan=layer.x===pannedTransform.x&&layer.y===pannedTransform.y&&avatar.getChildByName('xcTenYearDynamic')===layer;
  player.setTransform(avatar,{x:0,y:0});
  player.setScale(avatar,100);

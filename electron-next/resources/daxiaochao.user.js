@@ -47829,6 +47829,7 @@
       // inherit the native scrollRect. Other clips may extend beyond the card.
       const sx = (avatar.width || w) / 229 * k, sy = (avatar.height || h) / 270 * k;
       if (clip.placement === 'frame') {
+        actor.rotation = p.transform.rotation;
         actor.pos(x, y); actor.scale(sx, sy);
         return;
       }
@@ -47918,8 +47919,11 @@
       const transform = p.transform;
       const scale = Math.max(box.width / p.bounds.width, box.height / p.bounds.height) * transform.scale / 100;
       p.root.scale(scale, scale);
-      p.root.pos((box.x || 0) + box.width / 2 - (p.bounds.x + p.bounds.width / 2) * scale + transform.x,
-        (box.y || 0) + box.height / 2 - (p.bounds.y + p.bounds.height / 2) * scale + transform.y);
+      const dx = (p.bounds.x + p.bounds.width / 2) * scale, dy = (p.bounds.y + p.bounds.height / 2) * scale;
+      const radians = transform.rotation * Math.PI / 180, cos = Math.cos(radians), sin = Math.sin(radians);
+      p.root.rotation = transform.rotation;
+      p.root.pos((box.x || 0) + box.width / 2 - dx*cos + dy*sin + transform.x,
+        (box.y || 0) + box.height / 2 - dx*sin - dy*cos + transform.y);
       syncFallback(p);
       if (p.enter?.actor) {
         try { placeEnter(avatar,p); } catch (_) { stopEnter(avatar); }
@@ -47931,10 +47935,11 @@
     function setTransform(avatar, values) {
       const player = players.get(avatar);
       if (!player || !values || Object.keys(values).some(key =>
-        !['scale', 'x', 'y'].includes(key) || !Number.isFinite(values[key]))) return false;
+        !['scale', 'x', 'y', 'rotation'].includes(key) || !Number.isFinite(values[key]))) return false;
       if (avatar.destroyed || avatar.seat?.IsDead || !player.isCurrent()) { stop(avatar); return false; }
       for (const [key, value] of Object.entries(values)) player.transform[key] = key === 'scale' ?
-        Math.max(50, Math.min(200, Math.round(value / 5) * 5)) : Math.max(-200, Math.min(200, Math.round(value)));
+        Math.max(50, Math.min(200, Math.round(value / 5) * 5)) :
+        key === 'rotation' ? Math.max(-180, Math.min(180, Math.round(value))) : Math.max(-200, Math.min(200, Math.round(value)));
       resize(avatar);
       return true;
     }
@@ -47962,7 +47967,7 @@
     // may be preparing the same file; aborting one must not dispose the other.
     async function prepareSwap({avatar,row,controller,transform,entrySignal}) {
       const spec = row[9], signal = controller.signal;
-      const player = {id:spec.id,spec,templateKey:templateKey(spec),transform:{scale:100,x:0,y:0}};
+      const player = {id:spec.id,spec,templateKey:templateKey(spec),transform:{scale:100,x:0,y:0,rotation:0}};
       const pins = new Set();
       function reserve(source) {
         const key = templateKey(source), result = prepare(source), record = templates.get(key);
@@ -48029,7 +48034,7 @@
         return;
       }
       stop(avatar);
-      const player = { id: spec.id, spec, ready, templateKey: templateKey(spec), isCurrent, transform: { scale: 100, x: 0, y: 0 } }; players.set(avatar, player);
+      const player = { id: spec.id, spec, ready, templateKey: templateKey(spec), isCurrent, transform: { scale: 100, x: 0, y: 0, rotation: 0 } }; players.set(avatar, player);
       prepare(spec).then(layers => {
         if (players.get(avatar) !== player || !attached || avatar.destroyed || avatar.seat?.IsDead || !isCurrent()) {
           if (players.get(avatar) === player) stop(avatar); return;
@@ -50230,7 +50235,13 @@
       const transform=state.transform(), scale=transform.scale/100;
       if (animation.fit(0,0,width,height)==null) throw Error('未找到合适的座位取景');
       animation.actor.scale(scale,scale);
-      animation.actor.pos(x+width*(1-scale)/2+transform.x,y+height*(1-scale)/2+transform.y);
+      // Keep the authored rotation of child layers intact.
+      const actor=animation.actor;
+      actor.rotation=transform.rotation || 0;
+      actor.pivotX=actor.rotation ? width/2 : 0;
+      actor.pivotY=actor.rotation ? height/2 : 0;
+      actor.pos(x+width/2-(width/2-actor.pivotX)*scale+transform.x,
+        y+height/2-(height/2-actor.pivotY)*scale+transform.y);
     }
     function visible(avatar,value) {
       const state=actors.get(avatar);
@@ -50549,7 +50560,7 @@
     const DISPLAY_STORAGE = 'xcTenYearDisplayBySkin.v1';
     const MOTION_STORAGE = 'xcTenYearMotionMode.v1';
     const ENTRANCE_STORAGE = 'xcTenYearEntrance.v1';
-    const defaults = { static: 100, dynamic: 100, staticX: 0, staticY: 0, dynamicX: 0, dynamicY: 0 };
+    const defaults = { static: 100, dynamic: 100, staticX: 0, staticY: 0, dynamicX: 0, dynamicY: 0, staticRotation: 0, dynamicRotation: 0 };
     let settings = null, hover = null;
     function readTable(key) {
       const value = JSON.parse(storage.getItem(key) || '{}');
@@ -50559,7 +50570,8 @@
       const result = { ...fallback };
       for (const key of Object.keys(defaults)) {
         if (Number.isFinite(values?.[key]))
-          result[key] = key === 'static' || key === 'dynamic' ? percent(values[key]) : offset(values[key]);
+          result[key] = key === 'static' || key === 'dynamic' ? percent(values[key]) :
+            key.endsWith('Rotation') ? Math.max(-180, Math.min(180, Math.round(values[key]))) : offset(values[key]);
       }
       return result;
     }
@@ -50939,7 +50951,7 @@
     function seatMotion(layer, target, row, current) {
       const profile = { owner:account(), gid:target.id, row, id:String(row[9]?.id ?? row[0]) };
       const player = row[10] ? mobile?.motion : dynamic;
-      let playing = false, entered = false;
+      let playing = false, entered = false, lastRotation;
       const live = () => current() && !target.seat.IsDead && moving(profile);
       const allowed = () => live() && !effectsBlocked();
       function ready(available = true) {
@@ -50956,13 +50968,15 @@
       function update(resized) {
         if (playing && effectsBlocked()) player?.stopEnter?.(layer);
         const next = !!player && canSwitchMotion(row) && live();
-        if (playing === next && !resized) return;
+        const angle = displayFor(profile).dynamicRotation;
+        if (playing === next && !resized && angle === lastRotation) return;
+        lastRotation = angle;
         if (!next) { if (playing) stop(); return; }
         playing = true;
         try { player.show(layer, row[10] ? row : row[9], live, () => dynamicTransform(profile), ready); }
         catch (error) { stop(); log('他人动态回退静态 '+error.message); }
       }
-      return { update, stop };
+      return { update, stop, get staticRotation() { return displayFor(profile).staticRotation; } };
     }
     function fixItems(view, selected = choice(view.realGeneralID)) {
       if (!active) return;
@@ -51218,7 +51232,7 @@
     }
     function dynamicTransform(target) {
       const value = displayFor(target);
-      return { scale: value.dynamic, x: value.dynamicX, y: value.dynamicY };
+      return { scale: value.dynamic, x: value.dynamicX, y: value.dynamicY, rotation: value.dynamicRotation };
     }
     function applyDynamicSettings(target) {
       if (swaps.has(target.avatar)) return;
@@ -51456,8 +51470,12 @@
       const scale = base * display.static / 100;
       const w = image.width * scale, h = image.height * scale;
       texture.size?.(w, h);
-      texture.pos?.((clipped ? clip.x || 0 : 0) + (wBox - w) / 2 + display.staticX,
-        (clipped ? clip.y || 0 : 0) + (hBox - h) * (target.row[10] && h>hBox ? 0.16 : 0.5) + display.staticY);
+      // Rotate around the translated viewport center, retaining the mobile portrait crop.
+      const dx = -w / 2, dy = (hBox - h) * (target.row[10] && h>hBox ? 0.16 : 0.5) - hBox / 2;
+      const radians = display.staticRotation * Math.PI / 180, cos = Math.cos(radians), sin = Math.sin(radians);
+      texture.rotation = display.staticRotation;
+      texture.pos?.((clipped ? clip.x || 0 : 0) + wBox / 2 + display.staticX + dx*cos - dy*sin,
+        (clipped ? clip.y || 0 : 0) + hBox / 2 + display.staticY + dx*sin + dy*cos);
       texture.scaleX = texture.scaleY = 1;
       if (!clipped && !avatar.__xcTenYearFitWarned) {
         avatar.__xcTenYearFitWarned = true; log('裁切区域不可用，暂按完整图显示');
@@ -51467,6 +51485,7 @@
       releaseFitMask(avatar);
       avatar.__xcTenYearFitted = false;
       if (avatar.destroyed) return;
+      if (avatar.skinTex) avatar.skinTex.rotation = 0;
       avatar.skinTex?.size?.(avatar.width || 146, avatar.height || 172);
       avatar.skinTex?.pos?.(0, 0);
     }
@@ -51957,7 +51976,7 @@
             <button type="button" data-mode="static">静态</button><button type="button" data-mode="dynamic">动态</button>
           </div></div>
         </div>
-        <footer><small role="status" aria-live="polite">更改自动保存</small><button type="button" data-reset>恢复缩放与位置</button></footer>`;
+        <footer><small role="status" aria-live="polite">更改自动保存</small><button type="button" data-reset>恢复默认显示</button></footer>`;
       const body = dialog.querySelector('.xc-skin-body'), status = dialog.querySelector('[role=status]');
       body.querySelector('.xc-skin-source').textContent = target.row[10] ? '手杀' : '十周年';
       body.querySelector('.xc-skin-name').textContent = target.row[2].replace(/^动态·/, '') + ' · ID ' + target.id;
@@ -51999,7 +52018,8 @@
         section.dataset.placement = kind;
         section.innerHTML = '<strong>' + title + '</strong>';
         for (const [key, text, min, max, step, unit] of [[kind, '缩放', 50, 200, 5, '%'],
-          [kind + 'X', '水平平移', -200, 200, 1, 'px'], [kind + 'Y', '垂直平移', -200, 200, 1, 'px']]) {
+          [kind + 'X', '水平平移', -200, 200, 1, 'px'], [kind + 'Y', '垂直平移', -200, 200, 1, 'px'],
+          [kind + 'Rotation', '旋转', -180, 180, 1, '°']]) {
           const row = document.createElement('div'); row.className = 'xc-skin-field';
           const label = document.createElement('label'); label.textContent = text;
           label.htmlFor = 'xcTenYearScale-' + key;
@@ -52018,7 +52038,7 @@
           row.append(label, range, number, suffix); section.appendChild(row);
         }
         const hint = document.createElement('small');
-        hint.textContent = '正值向右、向下移动，超出牌框的部分会被裁切。';
+        hint.textContent = '平移正值向右、向下，旋转正值为顺时针。露角时可手动放大。';
         section.appendChild(hint); body.appendChild(section);
       }
       async function replay() {
@@ -52066,7 +52086,7 @@
         section.querySelector('button').onclick = replay;
       }
       dialog.querySelector('[data-reset]').addEventListener('click', () => {
-        if (live() && commitDisplay(target, null)) message('已恢复默认位置和缩放');
+        if (live() && commitDisplay(target, null)) message('已恢复默认显示');
       });
       document.body.appendChild(dialog);
       renderSettings(); dialog.focus({ preventScroll: true });
@@ -55668,6 +55688,13 @@
             node.visible = false;
           }
           const resized = layout();
+          const angle = motion?.staticRotation || 0;
+          if (resized || art.rotation !== angle) {
+            art.rotation = angle;
+            art.pivotX = layer.width / 2;
+            art.pivotY = layer.height / 2;
+            art.pos(art.pivotX, art.pivotY);
+          }
           motion?.update(resized);
           return true;
         } catch (error) {

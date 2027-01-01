@@ -414,7 +414,12 @@ if (require.main === module) (async () => {
   check(Math.abs(env.avatar.skinTex.x-((146-env.avatar.skinTex.width)/2+18))<0.001 && env.avatar.skinTex.y===-54 &&
     env.avatar.scrollRect===nativeClip && env.requests.length===beforeScaleRequests && view.sent.length===1,
     'static horizontal and vertical pan act after zoom without moving the viewport or issuing skin changes');
+  env.extension.setDisplaySettings({staticRotation:90,dynamicRotation:-190});
+  const tex=env.avatar.skinTex;
+  check(tex.rotation===90 && Math.abs(tex.x-tex.height/2-91)<0.001 && Math.abs(tex.y+tex.width/2-75)<0.001,'rotate about translated center');
   const restoredDisplay=setup({data:env.data});
+  check(restoredDisplay.extension.getDisplaySettings().dynamicRotation===-180 && restoredDisplay.extension.getDisplaySettings().staticRotation===90,'independent rotation persistence and clamp');
+  env.extension.setDisplaySettings({staticRotation:0,dynamicRotation:0});
   check(restoredDisplay.extension.getDisplaySettings().staticX===18 && restoredDisplay.extension.getDisplaySettings().dynamicX===-9 &&
     restoredDisplay.extension.getDisplaySettings().dynamicY===6,'static and dynamic offsets persist independently with legacy zoom preferences');
   restoredDisplay.extension.detach();
@@ -575,7 +580,7 @@ if (require.main === module) (async () => {
   sharing.avatar.generalCard.CardId=2;
   check(!data.has(displayKey)&&api.getScales().static===120,'reading never creates a display table');
   check(api.setDisplaySettings({dynamic:85}) && JSON.parse(data.get(displayKey))[700201].static===120 &&
-    Object.keys(JSON.parse(data.get(displayKey))[700201]).length===6 && Object.keys(JSON.parse(data.get(displayKey))).join()==='700201',
+    Object.keys(JSON.parse(data.get(displayKey))[700201]).length===8 && Object.keys(JSON.parse(data.get(displayKey))).join()==='700201',
     'numeric dynamic ID alone owns all fields, never carrier zero or static 500201');
   sharing.avatar.generalCard.CardId=300;sharing.ctx.account=999;api.sync();
   check(api.getScales().dynamic===85 && data.get(choiceKey)===prefs,'different account and general share one ID without migrating choices');

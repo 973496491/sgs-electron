@@ -91,6 +91,7 @@ module.exports = function createTenYearDynamic({ window, log = () => {} }) {
     // inherit the native scrollRect. Other clips may extend beyond the card.
     const sx = (avatar.width || w) / 229 * k, sy = (avatar.height || h) / 270 * k;
     if (clip.placement === 'frame') {
+      actor.rotation = p.transform.rotation;
       actor.pos(x, y); actor.scale(sx, sy);
       return;
     }
@@ -180,8 +181,11 @@ module.exports = function createTenYearDynamic({ window, log = () => {} }) {
     const transform = p.transform;
     const scale = Math.max(box.width / p.bounds.width, box.height / p.bounds.height) * transform.scale / 100;
     p.root.scale(scale, scale);
-    p.root.pos((box.x || 0) + box.width / 2 - (p.bounds.x + p.bounds.width / 2) * scale + transform.x,
-      (box.y || 0) + box.height / 2 - (p.bounds.y + p.bounds.height / 2) * scale + transform.y);
+    const dx = (p.bounds.x + p.bounds.width / 2) * scale, dy = (p.bounds.y + p.bounds.height / 2) * scale;
+    const radians = transform.rotation * Math.PI / 180, cos = Math.cos(radians), sin = Math.sin(radians);
+    p.root.rotation = transform.rotation;
+    p.root.pos((box.x || 0) + box.width / 2 - dx*cos + dy*sin + transform.x,
+      (box.y || 0) + box.height / 2 - dx*sin - dy*cos + transform.y);
     syncFallback(p);
     if (p.enter?.actor) {
       try { placeEnter(avatar,p); } catch (_) { stopEnter(avatar); }
@@ -193,10 +197,11 @@ module.exports = function createTenYearDynamic({ window, log = () => {} }) {
   function setTransform(avatar, values) {
     const player = players.get(avatar);
     if (!player || !values || Object.keys(values).some(key =>
-      !['scale', 'x', 'y'].includes(key) || !Number.isFinite(values[key]))) return false;
+      !['scale', 'x', 'y', 'rotation'].includes(key) || !Number.isFinite(values[key]))) return false;
     if (avatar.destroyed || avatar.seat?.IsDead || !player.isCurrent()) { stop(avatar); return false; }
     for (const [key, value] of Object.entries(values)) player.transform[key] = key === 'scale' ?
-      Math.max(50, Math.min(200, Math.round(value / 5) * 5)) : Math.max(-200, Math.min(200, Math.round(value)));
+      Math.max(50, Math.min(200, Math.round(value / 5) * 5)) :
+      key === 'rotation' ? Math.max(-180, Math.min(180, Math.round(value))) : Math.max(-200, Math.min(200, Math.round(value)));
     resize(avatar);
     return true;
   }
@@ -224,7 +229,7 @@ module.exports = function createTenYearDynamic({ window, log = () => {} }) {
   // may be preparing the same file; aborting one must not dispose the other.
   async function prepareSwap({avatar,row,controller,transform,entrySignal}) {
     const spec = row[9], signal = controller.signal;
-    const player = {id:spec.id,spec,templateKey:templateKey(spec),transform:{scale:100,x:0,y:0}};
+    const player = {id:spec.id,spec,templateKey:templateKey(spec),transform:{scale:100,x:0,y:0,rotation:0}};
     const pins = new Set();
     function reserve(source) {
       const key = templateKey(source), result = prepare(source), record = templates.get(key);
@@ -291,7 +296,7 @@ module.exports = function createTenYearDynamic({ window, log = () => {} }) {
       return;
     }
     stop(avatar);
-    const player = { id: spec.id, spec, ready, templateKey: templateKey(spec), isCurrent, transform: { scale: 100, x: 0, y: 0 } }; players.set(avatar, player);
+    const player = { id: spec.id, spec, ready, templateKey: templateKey(spec), isCurrent, transform: { scale: 100, x: 0, y: 0, rotation: 0 } }; players.set(avatar, player);
     prepare(spec).then(layers => {
       if (players.get(avatar) !== player || !attached || avatar.destroyed || avatar.seat?.IsDead || !isCurrent()) {
         if (players.get(avatar) === player) stop(avatar); return;
