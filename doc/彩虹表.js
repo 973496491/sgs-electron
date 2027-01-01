@@ -33000,6 +33000,7 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "_0x3812": { "368": "Self", "459": "managerList", "613": "skillAutoSkipLv", "1274": "_events", "1451": "SettingManager", "1735": "LEVEL_CHANGE" }
     },
     chain: [
+      "2027-01-02 本人跨局自动恢复台词：座位先于选将就绪时无 session。十周年和手杀 loadSkin / 有效 loadSkinComplete → voiceObserver → bindings.sync → prepare，sameChoice 去重。明文模块，无新增解码索引。",
       "绑定声音：第一 IIFE 的 B 对应 character.sgs / cha_spell.sgs。XC.initMap.voiceTargets → view.realGeneralID → xcTenYearVoiceBindings.v2。v2 缺失时保护 xcTenYearVoiceBindings.v1 的旧绑定。本人穿戴后，ten-year-voice-client 保留 GetSeatGeneralVoiceUrl 重选和 generalSkillSoundDelayDic 队列，最终 playSound 同步取预载音频，停用恢复原声。",
       "随机设置与同名绑定：工具箱 createCrossVoice 用 unmatchedSkillClips 补位。本地 xcTenYearVoiceBindings.v2 分开 manual 与 auto。bindingControls → setAuto / toggle / clearManual → plans → prepare → resolve。手动优先，失效保留原声。指定随机 randomTargets、同名 sameName、未匹配随机 randomUnmatched 仅在无手动记录时选音。详见专项第 15 节。",
       "2026-12-20 A 组选肤后自动配音已接入。entries.__xcVoicePage → itemClick → setChoice → xcTenYearMergedSkins.v1 账号内 __voicePages → voiceSource。sync → selected → prepare → resolve 对本人当前穿戴默认启用。面板查浏览页，局内查穿戴页，手动保留 ref.label。sameChoice 核对键、页名、资源代次和配置对象。",

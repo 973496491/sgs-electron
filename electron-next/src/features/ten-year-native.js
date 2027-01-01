@@ -1103,6 +1103,8 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
         const target = targetFor(this);
         if (this === hover?.avatar) refreshGear();
         checkDisplayed(this);
+        // Seat setup may run before the general exists. Wake voices even on a cached portrait.
+        if (target && !target.row[11]) voiceObserver?.();
         const player = swapPlayer(target);
         if (player && sameTarget(swaps.get(this)?.target,target)) return;
         const previousSource = player && portraitSource(this);
@@ -1195,6 +1197,8 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
           const swap = swaps.get(this);
           if (!swap?.committing) this.removeSkeleton?.();
           fit(this); this.__xcTenYearFitted = true;
+          // The seat model can become available during the texture request.
+          if (!row[11]) voiceObserver?.();
           displayed.set(this,{target,texture:this.skinTex?.texture});
           if (swap?.committing) mountSwap(swap);
           else showDynamic(this,row);
