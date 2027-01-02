@@ -12,8 +12,10 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
       bytes=await mobile.audioBytes(file,signal);
       url=mobile.audioUrl(file);
     } else {
+      const ol=file.startsWith('ol/');
+      if (ol) file=file.slice(3);
       if (!/^[\w-]+\/[\w-]+\.(mp3|wav|ogg)$/.test(file)) throw Error('声音路径不可用');
-      url = root + file;
+      url = (ol ? 'https://web.sanguosha.com/220/h5_2/res/runtime/pc/voice/spell/' : root) + file;
       const response = await window.fetch(url, { credentials:'omit', redirect:'error', signal });
       if (!response.ok || Number(response.headers.get('content-length')) > 4194304) throw Error('HTTP ' + response.status);
       bytes = await response.arrayBuffer();
@@ -74,7 +76,7 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
     const specified = Number(event?.GeneralID || 0);
     // OL's skill lookup prefers the primary general when both own the skill.
     // Only an explicit, unique general ID can resolve that tie for another seat.
-    if (other && main && deputy) {
+    if (main && deputy) {
       const owns=g=>g.HasSkillOnlyId?.(id) || g.HasSkill?.(id);
       if (owns(main) && owns(deputy)) {
         if (!specified || Number(main.CardId)===Number(deputy.CardId)) return;
@@ -174,7 +176,8 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
         }
         const other=seat.IsSelf === true ? null : state.other;
         const found=identify(seat,kind,args,other);
-        if (!found || !other) return found;
+        if (!found) return;
+        if (!other) return {...found,voiceListener:state.voices.values().next().value};
         const stamp=other.guard(found);
         if (stamp) return {...found,other,stamp};
       });
@@ -212,7 +215,7 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
         if (group[i] !== url) continue;
         const action = entries.get(i);
         if (!action || (result && (result.owner !== action.owner || result.target !== action.target ||
-            result.grant !== action.grant || result.skill !== action.skill || result.other !== action.other || result.stamp !== action.stamp))) return;
+            result.voiceListener !== action.voiceListener || result.grant !== action.grant || result.skill !== action.skill || result.other !== action.other || result.stamp !== action.stamp))) return;
         result = action;
       }
       return result;
@@ -229,15 +232,18 @@ module.exports = function createTenYearVoiceClient({ window, log, mobile, getMvp
         if (seat.IsSelf || other!==action.other || other.guard(action)!==action.stamp) return;
         return other.resolve(action,action.stamp);
       }
-      if (seat.IsSelf!==true) return;
+      if (seat.IsSelf!==true || action.voiceListener && !state.voices.has(action.voiceListener)) return;
       for (const readSound of state.voices) {
         const sound=readSound(action);
         if (sound) return sound;
       }
     }
     function route(args, play, action) {
-      const sound = read(() => resolve(action));
-      if (!sound?.loaded || !sound.audioBuffer || read(() => loader.getRes(sound.url))) return play();
+      const sound = read(() => resolve({...action,originalUrl:args[0]}));
+      if (!sound?.loaded || !sound.audioBuffer) return play();
+      const cached=read(()=>loader.getRes(sound.url));
+      if (cached) return cached.loaded && cached.audioBuffer && sound.url.includes('/voice/spell/')
+        ? play([sound.url,...args.slice(1)]) : play();
       // The native mixer looks up its sound synchronously. Keep our cache entry private to this call.
       const installed = read(() => {
         loader.cacheRes(sound.url, sound);

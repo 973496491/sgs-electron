@@ -234,6 +234,16 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     if (pages.has(general.label)) return general.label;
     return pages.size === 1 ? pages.values().next().value : '';
   }
+  let olSelections = new WeakMap();
+  function olVoice(gid) {
+    const c=context(), seat=c.selfSeat;
+    const card=[seat?.General,seat?.General2].find(g=>Number(g?.CardId)===gid);
+    const selected=olSelections.get(card);
+    if (!active || !selected || selected.gid!==gid || selected.scene!==c.scene ||
+        selected.seat!==seat || selected.user!==account(c) || choice(gid,c) ||
+        Number(card.SkinId)!==selected.id) return;
+    return {ol:true,id:selected.id,form:card.JueXingState || 1};
+  }
   function voiceSource(gid) {
     const c=context(), row=choice(gid,c);
     if (!row || row[11]) return null;
@@ -257,6 +267,8 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     if (!row || saved[owner]?.[gid] !== next[owner][gid])
       for (const [slot, record] of entrances) if (record.gid === gid) entrances.delete(slot);
     saved = next;
+    if (row) for (const g of [context().selfSeat?.General,context().selfSeat?.General2])
+      if (Number(g?.CardId)===gid) olSelections.delete(g);
     worn.delete(gid);
     if (restoreForm) formChoices.set(gid,restoreForm);
     else formChoices.delete(gid);
@@ -596,6 +608,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
         refresh(gid);
       };
       if (!source) {
+        const olId=Number(item.SkinID);
         const server = canSendNative(gid, item.SkinID, item.DynamicState, this.clientID);
         if (previous || String(saved[account(c)]?.[gid] || '').startsWith('cloud-')) {
           try { setChoice(gid, null); } catch (error) { log('切回OL失败：' + error.message); return; }
@@ -609,6 +622,12 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
           const result = original.apply(this, args);
           // A server-routed OL choice is rendered by the real response, including rejection.
           if (!server) refresh(gid, Number(this.closeSelectSkinId) || 0, this.closeSelectDynamicState);
+          const seat=c.selfSeat, card=[seat?.General,seat?.General2].find(g=>Number(g?.CardId)===gid);
+          if (card && active && context().scene===c.scene && account(c)===account() &&
+              (!this.clientID || Number(this.clientID)===Number(c.selfClientID))) {
+            olSelections.set(card,{gid,seat,scene:c.scene,user:account(c),id:olId});
+            voiceObserver?.();
+          }
           return result;
         } catch (error) {
           if (active && server && previous && !choice(gid) && (state.token === token || state.disposed && state.token === token + 1) &&
@@ -1104,7 +1123,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
         if (this === hover?.avatar) refreshGear();
         checkDisplayed(this);
         // Seat setup may run before the general exists. Wake voices even on a cached portrait.
-        if (target && !target.row[11]) voiceObserver?.();
+        if ((target && !target.row[11]) || olSelections.has(this.generalCard)) voiceObserver?.();
         const player = swapPlayer(target);
         if (player && sameTarget(swaps.get(this)?.target,target)) return;
         const previousSource = player && portraitSource(this);
@@ -1297,6 +1316,7 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     }
   }
   function detach(restoring) {
+    olSelections = new WeakMap();
     for (const avatar of olEditors.keys()) releaseOl(avatar);
     for (const avatar of swaps.keys()) cancelSwap(avatar);
     window.removeEventListener?.('xc-skin-effects-change',effectsChanged);
@@ -1835,6 +1855,6 @@ module.exports = function createTenYearNative({ window, storage, catalog, getCon
     },
     setDisplaySettings, getDisplaySettings: () => displayFor(selfEditor()), resetDisplaySettings: () => commitDisplay(selfEditor(), null),
     portraitSource, resetPortrait, endMatch, label: gid => generals.get(Number(gid))?.label, skinSource, familyOf,
-    voiceParent: key => formParents.get(String(key)), voiceSource, choice: gid => choice(gid), status: () => ({ active, staticRecords: staticCount,
+    voiceParent: key => formParents.get(String(key)), voiceSource, olVoice, choice: gid => choice(gid), status: () => ({ active, staticRecords: staticCount,
       dynamicRecords: dynamicCount, dynamic: dynamic?.status(), avatarOwners: avatarHooks.size }) };
 };

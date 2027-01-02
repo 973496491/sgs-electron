@@ -9,6 +9,7 @@ const definitions = [
   { id: "wuxie-client", file: "src/adapters/wuxie-client.js", name: "createWuxieClient" },
   { id: "wuxie-buttons", file: "src/adapters/wuxie-buttons.js", name: "createWuxieButtons" },
   { id: "wuxie-pass", file: "src/features/wuxie-pass.js", name: "createWuxiePass" },
+  { id: "ol-skin-voice", file: "src/adapters/ol-skin-voice.js", name: "buildOlSkinVoice" },
   { id: "ten-year-voice-targets", file: "src/adapters/ten-year-voice-targets.js", name: "buildTenYearVoiceTargets" },
   { id: "shixi-client", file: "src/adapters/shixi-client.js", name: "createShiXiClient" },
   { id: "shixi-tags", file: "src/features/shixi-tags.js", name: "createShiXiTags" },

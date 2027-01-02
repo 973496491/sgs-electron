@@ -1,5 +1,5 @@
 // Manual choices and automatic rules are independent per account, OL general and worn source.
-module.exports = function createTenYearVoiceBindings({ window, otherStorage, library, skins, client, getContext, manager, getSkills, log, random = Math.random }) {
+module.exports = function createTenYearVoiceBindings({ window, otherStorage, library, skins, client, getContext, manager, getSkills, getOlLines, log, random = Math.random }) {
   const storageKey = 'xcTenYearVoiceBindings.v2';
   const account = ctx => String(ctx?.account || ctx?.selfClientID || '');
   const keyOf = (user, gid, skin) => JSON.stringify([user, Number(gid), skin]);
@@ -287,9 +287,25 @@ module.exports = function createTenYearVoiceBindings({ window, otherStorage, lib
     const row=skins.choice?.(gid);
     return row && {key:String(row[0]),label:skins.label(gid)};
   }
+  function olChoice(gid,source) {
+    const lines=getOlLines?.();
+    if (!lines || !source) return;
+    const sm=manager('GeneralSkinManager');
+    const vo=source.id && sm?.GetGeneralSkinBySkinID?.(source.id);
+    const origin=Number(vo?.generalID) || gid;
+    let id=source.id;
+    if (!id) {
+      const settings=manager('SettingManager')?.SoundSets ||
+        sm?.constructor?.managerList?.find?.(entry=>entry?.SoundSets)?.SoundSets;
+      id=(settings?.SoundFileName ?? safe(()=>window.localStorage.getItem('soundFileName')))==='Sound' ? -2 : -1;
+    }
+    const style=vo?.IsManyStateDyskin ? Number(source.form)||1 : 0;
+    return {ol:true,key:'ol:'+id+':'+style,revision:lines,config:defaults,origin,id,style};
+  }
   function selected(user,gid) {
     const source=sourceFor(gid);
-    if (!source || !saved) return;
+    if (!source) return olChoice(gid,skins.olVoice?.(gid));
+    if (!saved) return;
     const config=saved[keyOf(user,gid,source.key)] || defaults;
     return config.enabled ? {...source,config} : null;
   }
@@ -322,6 +338,13 @@ module.exports = function createTenYearVoiceBindings({ window, otherStorage, lib
   function nextSound(item,action) {
     const slot = item.ready.get(action.target);
     if (!slot?.sounds.length) return;
+    if (item.ol && action.originalUrl) {
+      const path=String(action.originalUrl).split(/[?#]/)[0];
+      if (slot.files.some(file=>path.endsWith('/'+file.slice(3)))) return;
+      const variant=path.match(/(skill\d+_\d+(?:_\d+)?|dead\d+(?:_\d+)?)\.mp3$/i)?.[1];
+      const exact=variant && slot.sounds.find(sound=>sound.url.endsWith(variant+'.mp3'));
+      if (exact) return exact;
+    }
     const sound = slot.manual ? slot.sounds[slot.next++ % slot.sounds.length]
       : pick(slot.sounds, action.target === 'dead' ? slot : item);
     const t=item.slot?.target;
@@ -364,6 +387,22 @@ module.exports = function createTenYearVoiceBindings({ window, otherStorage, lib
   }
 
   async function prepare(s,item) {
+    if (item.ol) {
+      const jobs=[];
+      const lines=item.revision(item.gid,item.origin,item.id,item.style,item.skills);
+      for (const [target,files] of lines) {
+        const slot={sounds:[],source:'OL',files};
+        item.ready.set(target,slot);
+        for (const file of files) {
+          if (!s.other && !s.files.has(file)) s.files.set(file,load(s,file));
+          jobs.push((s.other ? otherFile(s,item,file) : s.files.get(file)).then(sound=>{
+            if (sound && stillCurrent(s,item)) slot.sounds.push(sound);
+          }));
+        }
+      }
+      await Promise.all(jobs);
+      return;
+    }
     const {auto} = item.config;
     const label = item.label;
     const useAuto = auto.sameName || auto.randomUnmatched || auto.randomTargets.length;
@@ -650,6 +689,7 @@ module.exports = function createTenYearVoiceBindings({ window, otherStorage, lib
   }
   function otherChoice(slot) {
     const source=bridge.voiceSource(slot.target);
+    if (source?.ol) return olChoice(slot.target.id,source);
     if (!source) return;
     const config=slot.profiles.get(source.key) || defaults;
     if (config.enabled) return {...source,config};

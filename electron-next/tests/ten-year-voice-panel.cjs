@@ -13,7 +13,7 @@ const between = (a,b) => {
 const modules = between('  // BEGIN GENERATED MODULE: ten-year-voice-catalog','  // END GENERATED MODULE: native-skin-tabs');
 const inject = between('  const tenYearVoiceLibrary = createTenYearVoiceLibrary(', '  window.__xcNativeSkinTabs = nativeSkinTabs;');
 const boot = new Function('window','document','tenYearNative','nativeSkinLink','getNativeSkinGroups','getNativeSkinLabels',
-  'appendLocalSkinDebugLine','appendLocalSkinTabDebugLine','mobileSkins',modules + inject + '\n return nativeSkinTabs;');
+  'appendLocalSkinDebugLine','appendLocalSkinTabDebugLine','mobileSkins','const inheritedSkinPreferences=window.localStorage;\n' + modules + inject + '\n return nativeSkinTabs;');
 const wait = () => new Promise(r=>setTimeout(r,5));
 async function until(predicate) {
   for (let i=0;i<300;i++) { if (predicate()) return; await wait(); }
@@ -74,7 +74,7 @@ async function pairedPicker(){
   let install;
   const wired=new Function('window','document','tenYearNative','nativeSkinLink','getNativeSkinGroups','getNativeSkinLabels',
     'appendLocalSkinDebugLine','appendLocalSkinTabDebugLine','mobileSkins','connect',
-    modules+inject+'\nconnect(tenYearVoiceLibrary);return nativeSkinTabs;');
+    'const inheritedSkinPreferences=window.localStorage;\n'+modules+inject+'\nconnect(tenYearVoiceLibrary);return nativeSkinTabs;');
   const fg=n=>require(root?path.join(root,'modules/features',n):'../src/features/'+n);
   const h=harness({skins:{688:[{skinID:68801,generalID:688,skinname:'原生'}]},createTabs(args){
     Object.assign(args.window,e.window);

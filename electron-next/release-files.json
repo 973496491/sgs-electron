@@ -688,6 +688,11 @@
     },
     {
       "sourceRoot": "repo",
+      "source": "electron-next/src/adapters/ol-skin-voice.js",
+      "target": "modules/adapters/ol-skin-voice.js"
+    },
+    {
+      "sourceRoot": "repo",
       "source": "electron-next/src/adapters/ten-year-voice-targets.js",
       "target": "modules/adapters/ten-year-voice-targets.js"
     },

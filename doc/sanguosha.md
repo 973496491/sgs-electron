@@ -65,6 +65,10 @@
 
 <a id="ol-seat-voice"></a>
 
+### OL 皮肤语音索引（2027-01-02）
+
+本地 skinpack-audit-20261207/json 的 sys_h5_music.root.heromusic 按 root.abbreviation 展开，CardID、skillID 逗号分隔，skinID 分号分隔，SkinStyle 区分形态，key=1 阵亡。sgx-audit-20261223/main.js 的 GetSeatGeneralVoiceUrl 会再次混选。SoundP 经典取 -1，Sound 取 -2，缺桶回 -1。PC voice/spell/ 下吴苋 38901 的 389wuxian/3skill1_1.mp3 HEAD 返回 200。配置与 URL 核对不代表对局已播放。
+
 ## OL 座位技能和阵亡配音（2026-12-15，仅调查）
 
 本地快照 `tmp/ten-year-mingzhaoyun-20261212/ol/main.js` 可搜连续的 `PlaySkillSound(t,i,s)`、`PlaySkillHurtSound(t,i)`、`PlayDeadSound(t)`。普通技能先取 `GetSoundUrl`，再可能被 `GetSeatGeneralVoiceUrl` 覆盖或进入延时队列，部分 getter 检查 `SoundSets.GeneralClose`。伤害调用 `GetHurtSoundUrl(this,i)`，事件在座位方法第二参。阵亡先读 `DeadSoundUrl`，本人主副将有重选分支。与外部工具箱的对照及未验项见[十周年台词获取与迁移分析](十周年台词获取与迁移分析.md)。本次没有改动 OL 解包流程或进行游戏内播放验证。

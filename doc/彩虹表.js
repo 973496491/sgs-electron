@@ -32989,6 +32989,13 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
       "stageCatalog → updateCatalog → tenYearVoiceLibrary.install → tenVoiceRevision → bindings.sync。面板和预载共用新版索引，冥赵云三个键各 7 句。见专项第 18 节和目录任务第七节。"
     ]
   },
+  olSkinVoice: {
+    title: "OL 本地皮肤同步配音", verifiedAt: "2027-01-02",
+    sourceFile: "electron-next/src/adapters/ol-skin-voice.js",
+    searchKeywords: ["OL 台词", "sys_h5_music", "heromusic", "olVoice", "SkinStyle"],
+    decodedIndexes: {},
+    chain: ["明文可选配置 → buildOlSkinVoice → XC.initMap.olSkinVoice。本人 itemClick → olSelections / 他人 applyNative → voiceSource → olChoice → prepare → nextSound。经典主动选择与跨端载体 0 分开，未就绪保留原声。"]
+  },
   tenYearVoiceInvestigation: {
     title: "十周年台词 / 一将成名皮肤配音（查词试听及局内绑定已接入）",
     verifiedAt: "2026-12-15",

@@ -273,7 +273,7 @@ async function cross() {
   card(f.open(a),38902).click();await tick();
   assert.equal(actors.size,1);assert.equal(a.seatAvatar.skinTex.visible,true);
   assert.equal(b.seatAvatar.skinTex.visible,false);assert.deepEqual(first.view.sent,[]);
-  assert.deepEqual(active.map(v=>v.key),[phone[0]]);
+  assert.deepEqual(active.map(v=>v.ol ? v.id : v.key),[38902,phone[0]]);
   skin.configure(false);assert.deepEqual(active,[]);assert.equal(actors.size,0);assert.equal(b.seatAvatar.skinTex.visible,true);
   h.tabs.detach();
 }

@@ -906,11 +906,15 @@ module.exports = function createOtherSeatSkin({ window, otherStorage, getContext
     return true;
   }
 
-  // Publish active portraits only. The private choices map remains owned here.
+  // Publish only successfully applied choices. The private choices map remains owned here.
   let voices;
   function voiceSource(target) {
     const choice = choices.get(target.key);
-    if (!choice?.portrait || !matches(target, choice.target)) return null;
+    if (!choice || !matches(target, choice.target)) return null;
+    if (!choice.portrait) {
+      if (nativeSkin(target).id!==choice.base.id || Number(target.avatar.skinItemID)!==choice.skin.id) return null;
+      return {ol:true,id:choice.skin.id,form:choice.skin.form};
+    }
     return extension.seatVoiceSource(target.id, choice.row, choice.label);
   }
   function updateVoices() {

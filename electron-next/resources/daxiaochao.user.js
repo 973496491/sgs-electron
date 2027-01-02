@@ -1004,6 +1004,51 @@
         (t[o] = e);
     }
   })();
+  // BEGIN GENERATED MODULE: ol-skin-voice
+  // Source: src/adapters/ol-skin-voice.js; run npm run build:userscript. Do not edit this block.
+  const buildOlSkinVoice = function buildOlSkinVoice(root) {
+    if (!Array.isArray(root?.heromusic)) return null;
+    const fields = new Map((root.abbreviation?.field || root.abbreviation || []).map(f=>[f.Long,f.Short]));
+    const index = new Map();
+    const name = v=>String(v || '').normalize('NFKC').trim();
+    for (const row of root.heromusic) {
+      const field = key=>row[key] ?? row[fields.get(key)];
+      const files = Array.from({length:6},(_,i)=>field('resources'+(i+1)))
+        .filter(path=>typeof path==='string' && /^[\w-]+(?:\/[\w-]+)*$/.test(path))
+        .map(path=>'ol/'+path+'.mp3');
+      if (!files.length) continue;
+      const line = {files,dead:Number(field('key'))===1,name:name(field('name')),
+        ids:String(field('skillID')||'').split(',').map(Number).filter(id=>id>0)};
+      for (const gid of String(field('CardID')).split(',').map(Number)) {
+        for (const id of String(field('skinID')||-1).split(';').map(Number)) {
+          const key = [gid,id,Number(field('SkinStyle'))||0].join('/');
+          if (!index.has(key)) index.set(key,[]);
+          index.get(key).push(line);
+        }
+      }
+    }
+    return function lines(gid,source,id,style,skills) {
+      const result = new Map();
+      if (id===-2 && !index.has([source,-2,0].join('/'))) id=-1;
+      const rows = (index.get([source,id,style].join('/')) || index.get([source,id,0].join('/')) || [])
+        .concat(source===gid ? [] : index.get([gid,id,style].join('/')) || index.get([gid,id,0].join('/')) || []);
+      const death = rows.find(r=>r.dead);
+      if (death) result.set('dead',death.files);
+      const candidates = [...new Set(rows.filter(r=>r.ids.length && !r.dead))];
+      for (const skill of skills || []) {
+        let line = candidates.find(r=>r.ids.includes(skill.id));
+        if (!line && name(skill.name)) {
+          const same = candidates.filter(r=>r.name===name(skill.name));
+          if (same.length===1) line=same[0];
+        }
+        if (!line) continue;
+        result.set('skill:'+skill.id,line.files);
+        result.set('hurt:'+skill.id,[line.files[1] || line.files[0]]);
+      }
+      return result;
+    };
+  };
+  // END GENERATED MODULE: ol-skin-voice
   // BEGIN GENERATED MODULE: ten-year-voice-targets
   // Source: src/adapters/ten-year-voice-targets.js; run npm run build:userscript. Do not edit this block.
   const buildTenYearVoiceTargets = function buildTenYearVoiceTargets(characters, spells) {
@@ -1143,7 +1188,7 @@
               a[l(196)]((e, t, r) => ((e[t + l(179)] = n[r]), e), {}),
             );
             // Optional claim data must not prevent the main configuration from loading.
-            for (const name of ["ff_jubaopen.sgs", "gn_zonghe.sgs", "gn_pub_sanguoxiu_info_config.sgs"]) {
+            for (const name of ["ff_jubaopen.sgs", "gn_zonghe.sgs", "gn_pub_sanguoxiu_info_config.sgs", "sys_h5_music.sgs"]) {
               try {
                 const file = r.file(name);
                 if (file) c[name] = JSON.parse(new TextDecoder().decode(new Zlib[l(170)](
@@ -1574,6 +1619,7 @@
                 generalDict: I$1,
                 upcomingSkinData: { goods:c["sys_gs_dbs_fs_goodsbaseinfo.sgs"]?.root,
                   skins:c["cha_gs_dbs_fs_skininfo.sgs"], characters:c["character.sgs"]?.GameCharacters?.character },
+                olSkinVoice: (()=>{ try { return buildOlSkinVoice(c["sys_h5_music.sgs"]?.root); } catch (_) { return null; } })(),
                 voiceTargets: buildTenYearVoiceTargets(c["character.sgs"], c["cha_spell.sgs"]),
                 // Retain the live decoded official ratings for the selection-card prototype.
                 generalGrades: c["character.sgs"]?.WuJiangs?.CharGrade || [],
@@ -50828,6 +50874,16 @@
       if (pages.has(general.label)) return general.label;
       return pages.size === 1 ? pages.values().next().value : '';
     }
+    let olSelections = new WeakMap();
+    function olVoice(gid) {
+      const c=context(), seat=c.selfSeat;
+      const card=[seat?.General,seat?.General2].find(g=>Number(g?.CardId)===gid);
+      const selected=olSelections.get(card);
+      if (!active || !selected || selected.gid!==gid || selected.scene!==c.scene ||
+          selected.seat!==seat || selected.user!==account(c) || choice(gid,c) ||
+          Number(card.SkinId)!==selected.id) return;
+      return {ol:true,id:selected.id,form:card.JueXingState || 1};
+    }
     function voiceSource(gid) {
       const c=context(), row=choice(gid,c);
       if (!row || row[11]) return null;
@@ -50851,6 +50907,8 @@
       if (!row || saved[owner]?.[gid] !== next[owner][gid])
         for (const [slot, record] of entrances) if (record.gid === gid) entrances.delete(slot);
       saved = next;
+      if (row) for (const g of [context().selfSeat?.General,context().selfSeat?.General2])
+        if (Number(g?.CardId)===gid) olSelections.delete(g);
       worn.delete(gid);
       if (restoreForm) formChoices.set(gid,restoreForm);
       else formChoices.delete(gid);
@@ -51190,6 +51248,7 @@
           refresh(gid);
         };
         if (!source) {
+          const olId=Number(item.SkinID);
           const server = canSendNative(gid, item.SkinID, item.DynamicState, this.clientID);
           if (previous || String(saved[account(c)]?.[gid] || '').startsWith('cloud-')) {
             try { setChoice(gid, null); } catch (error) { log('切回OL失败：' + error.message); return; }
@@ -51203,6 +51262,12 @@
             const result = original.apply(this, args);
             // A server-routed OL choice is rendered by the real response, including rejection.
             if (!server) refresh(gid, Number(this.closeSelectSkinId) || 0, this.closeSelectDynamicState);
+            const seat=c.selfSeat, card=[seat?.General,seat?.General2].find(g=>Number(g?.CardId)===gid);
+            if (card && active && context().scene===c.scene && account(c)===account() &&
+                (!this.clientID || Number(this.clientID)===Number(c.selfClientID))) {
+              olSelections.set(card,{gid,seat,scene:c.scene,user:account(c),id:olId});
+              voiceObserver?.();
+            }
             return result;
           } catch (error) {
             if (active && server && previous && !choice(gid) && (state.token === token || state.disposed && state.token === token + 1) &&
@@ -51698,7 +51763,7 @@
           if (this === hover?.avatar) refreshGear();
           checkDisplayed(this);
           // Seat setup may run before the general exists. Wake voices even on a cached portrait.
-          if (target && !target.row[11]) voiceObserver?.();
+          if ((target && !target.row[11]) || olSelections.has(this.generalCard)) voiceObserver?.();
           const player = swapPlayer(target);
           if (player && sameTarget(swaps.get(this)?.target,target)) return;
           const previousSource = player && portraitSource(this);
@@ -51891,6 +51956,7 @@
       }
     }
     function detach(restoring) {
+      olSelections = new WeakMap();
       for (const avatar of olEditors.keys()) releaseOl(avatar);
       for (const avatar of swaps.keys()) cancelSwap(avatar);
       window.removeEventListener?.('xc-skin-effects-change',effectsChanged);
@@ -52429,7 +52495,7 @@
       },
       setDisplaySettings, getDisplaySettings: () => displayFor(selfEditor()), resetDisplaySettings: () => commitDisplay(selfEditor(), null),
       portraitSource, resetPortrait, endMatch, label: gid => generals.get(Number(gid))?.label, skinSource, familyOf,
-      voiceParent: key => formParents.get(String(key)), voiceSource, choice: gid => choice(gid), status: () => ({ active, staticRecords: staticCount,
+      voiceParent: key => formParents.get(String(key)), voiceSource, olVoice, choice: gid => choice(gid), status: () => ({ active, staticRecords: staticCount,
         dynamicRecords: dynamicCount, dynamic: dynamic?.status(), avatarOwners: avatarHooks.size }) };
   };
   // END GENERATED MODULE: ten-year-native
@@ -53776,8 +53842,10 @@
         bytes=await mobile.audioBytes(file,signal);
         url=mobile.audioUrl(file);
       } else {
+        const ol=file.startsWith('ol/');
+        if (ol) file=file.slice(3);
         if (!/^[\w-]+\/[\w-]+\.(mp3|wav|ogg)$/.test(file)) throw Error('声音路径不可用');
-        url = root + file;
+        url = (ol ? 'https://web.sanguosha.com/220/h5_2/res/runtime/pc/voice/spell/' : root) + file;
         const response = await window.fetch(url, { credentials:'omit', redirect:'error', signal });
         if (!response.ok || Number(response.headers.get('content-length')) > 4194304) throw Error('HTTP ' + response.status);
         bytes = await response.arrayBuffer();
@@ -53838,7 +53906,7 @@
       const specified = Number(event?.GeneralID || 0);
       // OL's skill lookup prefers the primary general when both own the skill.
       // Only an explicit, unique general ID can resolve that tie for another seat.
-      if (other && main && deputy) {
+      if (main && deputy) {
         const owns=g=>g.HasSkillOnlyId?.(id) || g.HasSkill?.(id);
         if (owns(main) && owns(deputy)) {
           if (!specified || Number(main.CardId)===Number(deputy.CardId)) return;
@@ -53938,7 +54006,8 @@
           }
           const other=seat.IsSelf === true ? null : state.other;
           const found=identify(seat,kind,args,other);
-          if (!found || !other) return found;
+          if (!found) return;
+          if (!other) return {...found,voiceListener:state.voices.values().next().value};
           const stamp=other.guard(found);
           if (stamp) return {...found,other,stamp};
         });
@@ -53976,7 +54045,7 @@
           if (group[i] !== url) continue;
           const action = entries.get(i);
           if (!action || (result && (result.owner !== action.owner || result.target !== action.target ||
-              result.grant !== action.grant || result.skill !== action.skill || result.other !== action.other || result.stamp !== action.stamp))) return;
+              result.voiceListener !== action.voiceListener || result.grant !== action.grant || result.skill !== action.skill || result.other !== action.other || result.stamp !== action.stamp))) return;
           result = action;
         }
         return result;
@@ -53993,15 +54062,18 @@
           if (seat.IsSelf || other!==action.other || other.guard(action)!==action.stamp) return;
           return other.resolve(action,action.stamp);
         }
-        if (seat.IsSelf!==true) return;
+        if (seat.IsSelf!==true || action.voiceListener && !state.voices.has(action.voiceListener)) return;
         for (const readSound of state.voices) {
           const sound=readSound(action);
           if (sound) return sound;
         }
       }
       function route(args, play, action) {
-        const sound = read(() => resolve(action));
-        if (!sound?.loaded || !sound.audioBuffer || read(() => loader.getRes(sound.url))) return play();
+        const sound = read(() => resolve({...action,originalUrl:args[0]}));
+        if (!sound?.loaded || !sound.audioBuffer) return play();
+        const cached=read(()=>loader.getRes(sound.url));
+        if (cached) return cached.loaded && cached.audioBuffer && sound.url.includes('/voice/spell/')
+          ? play([sound.url,...args.slice(1)]) : play();
         // The native mixer looks up its sound synchronously. Keep our cache entry private to this call.
         const installed = read(() => {
           loader.cacheRes(sound.url, sound);
@@ -54170,7 +54242,7 @@
   // END GENERATED MODULE: ten-year-voice-client
   // BEGIN GENERATED MODULE: ten-year-voice-bindings
   // Source: src/features/ten-year-voice-bindings.js; run npm run build:userscript. Do not edit this block.
-  const createTenYearVoiceBindings = function createTenYearVoiceBindings({ window, otherStorage, library, skins, client, getContext, manager, getSkills, log, random = Math.random }) {
+  const createTenYearVoiceBindings = function createTenYearVoiceBindings({ window, otherStorage, library, skins, client, getContext, manager, getSkills, getOlLines, log, random = Math.random }) {
     const storageKey = 'xcTenYearVoiceBindings.v2';
     const account = ctx => String(ctx?.account || ctx?.selfClientID || '');
     const keyOf = (user, gid, skin) => JSON.stringify([user, Number(gid), skin]);
@@ -54458,9 +54530,25 @@
       const row=skins.choice?.(gid);
       return row && {key:String(row[0]),label:skins.label(gid)};
     }
+    function olChoice(gid,source) {
+      const lines=getOlLines?.();
+      if (!lines || !source) return;
+      const sm=manager('GeneralSkinManager');
+      const vo=source.id && sm?.GetGeneralSkinBySkinID?.(source.id);
+      const origin=Number(vo?.generalID) || gid;
+      let id=source.id;
+      if (!id) {
+        const settings=manager('SettingManager')?.SoundSets ||
+          sm?.constructor?.managerList?.find?.(entry=>entry?.SoundSets)?.SoundSets;
+        id=(settings?.SoundFileName ?? safe(()=>window.localStorage.getItem('soundFileName')))==='Sound' ? -2 : -1;
+      }
+      const style=vo?.IsManyStateDyskin ? Number(source.form)||1 : 0;
+      return {ol:true,key:'ol:'+id+':'+style,revision:lines,config:defaults,origin,id,style};
+    }
     function selected(user,gid) {
       const source=sourceFor(gid);
-      if (!source || !saved) return;
+      if (!source) return olChoice(gid,skins.olVoice?.(gid));
+      if (!saved) return;
       const config=saved[keyOf(user,gid,source.key)] || defaults;
       return config.enabled ? {...source,config} : null;
     }
@@ -54493,6 +54581,13 @@
     function nextSound(item,action) {
       const slot = item.ready.get(action.target);
       if (!slot?.sounds.length) return;
+      if (item.ol && action.originalUrl) {
+        const path=String(action.originalUrl).split(/[?#]/)[0];
+        if (slot.files.some(file=>path.endsWith('/'+file.slice(3)))) return;
+        const variant=path.match(/(skill\d+_\d+(?:_\d+)?|dead\d+(?:_\d+)?)\.mp3$/i)?.[1];
+        const exact=variant && slot.sounds.find(sound=>sound.url.endsWith(variant+'.mp3'));
+        if (exact) return exact;
+      }
       const sound = slot.manual ? slot.sounds[slot.next++ % slot.sounds.length]
         : pick(slot.sounds, action.target === 'dead' ? slot : item);
       const t=item.slot?.target;
@@ -54535,6 +54630,22 @@
     }
 
     async function prepare(s,item) {
+      if (item.ol) {
+        const jobs=[];
+        const lines=item.revision(item.gid,item.origin,item.id,item.style,item.skills);
+        for (const [target,files] of lines) {
+          const slot={sounds:[],source:'OL',files};
+          item.ready.set(target,slot);
+          for (const file of files) {
+            if (!s.other && !s.files.has(file)) s.files.set(file,load(s,file));
+            jobs.push((s.other ? otherFile(s,item,file) : s.files.get(file)).then(sound=>{
+              if (sound && stillCurrent(s,item)) slot.sounds.push(sound);
+            }));
+          }
+        }
+        await Promise.all(jobs);
+        return;
+      }
       const {auto} = item.config;
       const label = item.label;
       const useAuto = auto.sameName || auto.randomUnmatched || auto.randomTargets.length;
@@ -54821,6 +54932,7 @@
     }
     function otherChoice(slot) {
       const source=bridge.voiceSource(slot.target);
+      if (source?.ol) return olChoice(slot.target.id,source);
       if (!source) return;
       const config=slot.profiles.get(source.key) || defaults;
       if (config.enabled) return {...source,config};
@@ -56367,11 +56479,15 @@
       return true;
     }
 
-    // Publish active portraits only. The private choices map remains owned here.
+    // Publish only successfully applied choices. The private choices map remains owned here.
     let voices;
     function voiceSource(target) {
       const choice = choices.get(target.key);
-      if (!choice?.portrait || !matches(target, choice.target)) return null;
+      if (!choice || !matches(target, choice.target)) return null;
+      if (!choice.portrait) {
+        if (nativeSkin(target).id!==choice.base.id || Number(target.avatar.skinItemID)!==choice.skin.id) return null;
+        return {ol:true,id:choice.skin.id,form:choice.skin.form};
+      }
       return extension.seatVoiceSource(target.id, choice.row, choice.label);
     }
     function updateVoices() {
@@ -57185,6 +57301,7 @@
     skins: tenYearNative, client: skinVoiceClient,
     getContext: () => window.__xcGetLocalSkinScene?.(),
     manager: name => window.__xcLayaFacade?.(name),
+    getOlLines: () => window.XC?.initMap?.olSkinVoice,
     getSkills: gid => window.XC?.initMap?.voiceTargets?.[gid], log: voiceLog });
   otherSeatSkin.connectVoices(tenYearBindings.others);
   const nativeSkinTabs = createNativeSkinTabs({ window, document,
