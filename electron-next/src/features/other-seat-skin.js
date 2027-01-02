@@ -1,4 +1,4 @@
-module.exports = function createOtherSeatSkin({ window, getContext, lookup, manager, extension, log = () => {}, notify = () => {} }) {
+module.exports = function createOtherSeatSkin({ window, otherStorage, getContext, lookup, manager, extension, log = () => {}, notify = () => {} }) {
   let enabled = false, timer = null, nameFollow = false;
   let targets = [], pending = null, picker = null;
   let blocked = "", lastState = "";
@@ -541,8 +541,8 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
   const preferenceKey = t => "xcOtherSeatSkin.v1:" + t.id;
   function remember(t, value) {
     try {
-      if (value) window.localStorage.setItem(preferenceKey(t), JSON.stringify(value));
-      else window.localStorage.removeItem(preferenceKey(t));
+      if (value) (otherStorage || window.localStorage).setItem(preferenceKey(t), JSON.stringify(value));
+      else (otherStorage || window.localStorage).removeItem(preferenceKey(t));
     } catch (error) {
       log("保存他人皮肤失败 gid=" + t.id + " " + error.message);
       notify(value ? "皮肤已应用，但未能保存到本机" : "已恢复当前头像，但未能清除本机记忆");
@@ -566,7 +566,7 @@ module.exports = function createOtherSeatSkin({ window, getContext, lookup, mana
           job = {target:t};
           recalls.set(t.key,job);
           if (choices.has(t.key)) continue;
-          const raw = window.localStorage?.getItem(preferenceKey(t));
+          const raw = (otherStorage || window.localStorage)?.getItem(preferenceKey(t));
           if (raw) job.pref = JSON.parse(raw);
         }
         const pref = job.pref;

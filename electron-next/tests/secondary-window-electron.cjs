@@ -376,6 +376,30 @@ function probe() {
     await openPicker()
     await gamePage().loadURL(game)
     await until('game injection', injected)
+    if (process.argv.includes('--skin')) {
+      assert.equal(await run('skinProbe.store'), null)
+      await left(`localStorage.setItem('xcLocalOptimization.v1',JSON.stringify({enabled:true,skin:true,otherPlayers:true,vertical:true,skinName:true}));
+        localStorage.setItem('xcOtherSeatSkin.v1:389','{"type":"ol","id":38902,"dynamic":false}');
+        localStorage.setItem('xcOtherSeatVoices.v1:389','{}')`)
+      async function reloadSkin() {
+        await gamePage().loadURL(game)
+        await until('skin snapshot', () => run('!!window.skinProbe?.store'))
+      }
+      await reloadSkin()
+      assert.equal(await run('Object.values(skinProbe.prefs.get()).every(Boolean)'), true)
+      assert.equal(await run('skinProbe.store.getItem("setting")'), null)
+      assert.equal(await run('skinProbe.store.getItem("xcOtherSeatVoices.v1:389")'), '{}')
+      assert.equal(await run('JSON.parse(skinProbe.store.getItem("xcOtherSeatSkin.v1:389")).id'),38902)
+      const before = await run('localStorage.getItem("xcLocalOptimization.v1")')
+      await run('skinProbe.prefs.set("otherPlayers",false)')
+      assert.equal(await run('localStorage.getItem("xcLocalOptimization.v1")'),before)
+      assert.equal(await left('JSON.parse(localStorage.getItem("xcLocalOptimization.v1")).otherPlayers'),true)
+      await left('localStorage.removeItem("xcOtherSeatSkin.v1:389")')
+      await reloadSkin()
+      assert.equal(await run('skinProbe.prefs.get().otherPlayers'),true)
+      assert.equal(await run('skinProbe.store.getItem("xcOtherSeatSkin.v1:389")'),null)
+      pass('secondary skin snapshot, isolated edits and fresh reload')
+    }
     assert(!getPanel())
     assert.equal(await run('!!'+launcher), false)
     pass('navigation removes picker and launcher')
@@ -481,6 +505,11 @@ function probe() {
   }).catch(done)
 }
 
+if (process.argv.includes('--skin')) {
+  const file = path.join(user, '三国杀打小抄.js')
+  fs.writeFileSync(file, fs.readFileSync(file,'utf8').replace('  function createLocalOptimizationPreferences() {',
+    '  window.skinProbe = {store: inheritedSkinPreferences, prefs:createLocalOptimizationPreferences()}; function createLocalOptimizationPreferences() {'))
+}
 write('main.js', '(' + probe.toString() + ')()')
 const env = { ...process.env }
 delete env.ELECTRON_RUN_AS_NODE

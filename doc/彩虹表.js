@@ -35007,6 +35007,7 @@ DAXIAOCHAO_RAINBOW_TABLE.manualLookupNotes = {
     ]
   },
   otherSeatSkinInvestigation: {
+    secondaryInheritance: "OS15 官服副窗继承 primarySkinSnapshot → inheritedSkinStore → xcLocalOptimization.v1 / otherStorage → xcOtherSeatSkin.v1 / xcOtherSeatVoices.v1。仅当前文档，重新进入取主窗，失败回退独立配置。无新增解码索引。",
     title: "切换他人皮肤 / 房间内其他角色换肤（2026-12-26 已接入 2.0.5）",
     verifiedAt: "2026-12-26",
     sourceFile: "electron-next/src/features/other-seat-skin.js",

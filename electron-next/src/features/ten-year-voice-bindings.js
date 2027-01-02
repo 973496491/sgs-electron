@@ -1,5 +1,5 @@
 // Manual choices and automatic rules are independent per account, OL general and worn source.
-module.exports = function createTenYearVoiceBindings({ window, library, skins, client, getContext, manager, getSkills, log, random = Math.random }) {
+module.exports = function createTenYearVoiceBindings({ window, otherStorage, library, skins, client, getContext, manager, getSkills, log, random = Math.random }) {
   const storageKey = 'xcTenYearVoiceBindings.v2';
   const account = ctx => String(ctx?.account || ctx?.selfClientID || '');
   const keyOf = (user, gid, skin) => JSON.stringify([user, Number(gid), skin]);
@@ -70,7 +70,7 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
   // slot publishes only that skin, never the other slots' in-match overrides.
   const otherKey=gid=>'xcOtherSeatVoices.v1:'+gid;
   function readOtherProfiles(gid) {
-    const raw=window.localStorage.getItem(otherKey(gid));
+    const raw=(otherStorage || window.localStorage).getItem(otherKey(gid));
     const profiles=parseProfiles(JSON.parse(raw ?? '{}'),false);
     for (const profile of Object.values(profiles)) delete profile.manual.victory;
     return profiles;
@@ -87,7 +87,7 @@ module.exports = function createTenYearVoiceBindings({ window, library, skins, c
     // Merge with current storage so an old slot cannot revert edits to another skin.
     const latest=readOtherProfiles(gid);
     const next={...profile,autoPolicy:1};
-    window.localStorage.setItem(otherKey(gid),JSON.stringify({...latest,[skin]:next}));
+    (otherStorage || window.localStorage).setItem(otherKey(gid),JSON.stringify({...latest,[skin]:next}));
     slot.profiles.set(skin,next);
     syncOtherSeat(slot.target.seat);
     syncGrants();

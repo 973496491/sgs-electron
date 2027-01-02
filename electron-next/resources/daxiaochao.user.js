@@ -46321,12 +46321,44 @@
   }
 
   // The only writer for client-wide preferences. Leave legacy and per-account records intact.
+  // The secondary guest receives one snapshot per document, shared across panel rebuilds.
+  function inheritedSkinStore(script) {
+    if (!script || !Object.prototype.hasOwnProperty.call(script, "xcSkinSnapshot")) return null;
+    const snapshot = script.xcSkinSnapshot;
+    delete script.xcSkinSnapshot;
+    const report = message => appendLocalSkinDebugLine("[本地优化] " + message, false, "debug");
+    try {
+      if (!snapshot) throw Error("主窗未就绪或没有设置");
+      const settings = JSON.parse(snapshot.settings);
+      if (!["enabled","skin","vertical","skinName"].every(k => typeof settings?.[k] === "boolean") ||
+          ("otherPlayers" in settings && typeof settings.otherPlayers !== "boolean")) throw Error("主窗设置格式无效");
+      const data = new Map([["xcLocalOptimization.v1", snapshot.settings]]);
+      let skipped = 0;
+      for (const [key, raw] of snapshot.records) {
+        if (!/^xcOtherSeat(?:Skin|Voices)\.v1:[1-9]\d*$/.test(key)) continue;
+        try {
+          const value = JSON.parse(raw);
+          if (!value || typeof value !== "object" || Array.isArray(value)) throw Error();
+          data.set(key, raw);
+        } catch (_) { skipped++; }
+      }
+      report("已继承主窗设置，皮肤及台词记录 " + (data.size-1) + " 条，跳过损坏记录 " + skipped + " 条");
+      return { getItem: key => data.get(key) ?? null, setItem: (key,value) => data.set(key,value),
+        removeItem: key => data.delete(key) };
+    } catch (error) {
+      report("使用副窗独立设置，" + error.message);
+      return null;
+    }
+  }
+  const inheritedSkinPreferences = inheritedSkinStore(document.currentScript);
+
   function createLocalOptimizationPreferences() {
+    const inherited = typeof inheritedSkinPreferences === "undefined" ? null : inheritedSkinPreferences;
     const key = "xcLocalOptimization.v1";
     const defaults = { enabled: false, skin: true, otherPlayers: false, vertical: false, skinName: false };
     function save(next) {
       try {
-        window.localStorage.setItem(key, JSON.stringify(next));
+        (inherited || window.localStorage).setItem(key, JSON.stringify(next));
         return true;
       } catch (error) {
         appendLocalSkinDebugLine("[本地优化] 设置保存失败 " + error.message, false, "debug");
@@ -46336,7 +46368,7 @@
     }
     function read() {
       try {
-        const storage = window.localStorage, raw = storage.getItem(key);
+        const storage = inherited || window.localStorage, raw = storage.getItem(key);
         if (raw != null) {
           const value = JSON.parse(raw);
           if (["enabled", "skin", "vertical", "skinName"].every(field => typeof value?.[field] === "boolean"))
@@ -54138,7 +54170,7 @@
   // END GENERATED MODULE: ten-year-voice-client
   // BEGIN GENERATED MODULE: ten-year-voice-bindings
   // Source: src/features/ten-year-voice-bindings.js; run npm run build:userscript. Do not edit this block.
-  const createTenYearVoiceBindings = function createTenYearVoiceBindings({ window, library, skins, client, getContext, manager, getSkills, log, random = Math.random }) {
+  const createTenYearVoiceBindings = function createTenYearVoiceBindings({ window, otherStorage, library, skins, client, getContext, manager, getSkills, log, random = Math.random }) {
     const storageKey = 'xcTenYearVoiceBindings.v2';
     const account = ctx => String(ctx?.account || ctx?.selfClientID || '');
     const keyOf = (user, gid, skin) => JSON.stringify([user, Number(gid), skin]);
@@ -54209,7 +54241,7 @@
     // slot publishes only that skin, never the other slots' in-match overrides.
     const otherKey=gid=>'xcOtherSeatVoices.v1:'+gid;
     function readOtherProfiles(gid) {
-      const raw=window.localStorage.getItem(otherKey(gid));
+      const raw=(otherStorage || window.localStorage).getItem(otherKey(gid));
       const profiles=parseProfiles(JSON.parse(raw ?? '{}'),false);
       for (const profile of Object.values(profiles)) delete profile.manual.victory;
       return profiles;
@@ -54226,7 +54258,7 @@
       // Merge with current storage so an old slot cannot revert edits to another skin.
       const latest=readOtherProfiles(gid);
       const next={...profile,autoPolicy:1};
-      window.localStorage.setItem(otherKey(gid),JSON.stringify({...latest,[skin]:next}));
+      (otherStorage || window.localStorage).setItem(otherKey(gid),JSON.stringify({...latest,[skin]:next}));
       slot.profiles.set(skin,next);
       syncOtherSeat(slot.target.seat);
       syncGrants();
@@ -55427,7 +55459,7 @@
   // END GENERATED MODULE: skin-catalog-client
   // BEGIN GENERATED MODULE: other-seat-skin
   // Source: src/features/other-seat-skin.js; run npm run build:userscript. Do not edit this block.
-  const createOtherSeatSkin = function createOtherSeatSkin({ window, getContext, lookup, manager, extension, log = () => {}, notify = () => {} }) {
+  const createOtherSeatSkin = function createOtherSeatSkin({ window, otherStorage, getContext, lookup, manager, extension, log = () => {}, notify = () => {} }) {
     let enabled = false, timer = null, nameFollow = false;
     let targets = [], pending = null, picker = null;
     let blocked = "", lastState = "";
@@ -55970,8 +56002,8 @@
     const preferenceKey = t => "xcOtherSeatSkin.v1:" + t.id;
     function remember(t, value) {
       try {
-        if (value) window.localStorage.setItem(preferenceKey(t), JSON.stringify(value));
-        else window.localStorage.removeItem(preferenceKey(t));
+        if (value) (otherStorage || window.localStorage).setItem(preferenceKey(t), JSON.stringify(value));
+        else (otherStorage || window.localStorage).removeItem(preferenceKey(t));
       } catch (error) {
         log("保存他人皮肤失败 gid=" + t.id + " " + error.message);
         notify(value ? "皮肤已应用，但未能保存到本机" : "已恢复当前头像，但未能清除本机记忆");
@@ -55995,7 +56027,7 @@
             job = {target:t};
             recalls.set(t.key,job);
             if (choices.has(t.key)) continue;
-            const raw = window.localStorage?.getItem(preferenceKey(t));
+            const raw = (otherStorage || window.localStorage)?.getItem(preferenceKey(t));
             if (raw) job.pref = JSON.parse(raw);
           }
           const pref = job.pref;
@@ -56355,7 +56387,7 @@
     return { connectVoices, configure, setNameFollow, reset, refresh, claim, bindPicker, choose, restore, chooseExternal, selectedRow };
   };
   // END GENERATED MODULE: other-seat-skin
-  otherSeatSkin = createOtherSeatSkin({ window, getContext: () => window.__xcGetLocalSkinScene?.(),
+  otherSeatSkin = createOtherSeatSkin({ window, otherStorage: inheritedSkinPreferences, getContext: () => window.__xcGetLocalSkinScene?.(),
     lookup: name => window.__xcLayaFacade?.(name), manager: () => nativeSkinLink.manager(), extension: tenYearNative,
     log: text => appendLocalSkinDebugLine("[切换他人皮肤] " + text, false, "debug"),
     notify: text => window.XC?.addTooltip?.(text, "acTooltip", 3000, "red") });
@@ -57149,7 +57181,7 @@
   const skinVoiceClient = createTenYearVoiceClient({ window, mobile: mobileSkins, log: voiceLog,
     getMvpClass: () => window.__xcLayaFacade?.("GameMvpWindow") });
   mobileSkins?.connect(skinVoiceClient);
-  const tenYearBindings = createTenYearVoiceBindings({ window, library: tenYearVoiceLibrary,
+  const tenYearBindings = createTenYearVoiceBindings({ window, otherStorage: inheritedSkinPreferences, library: tenYearVoiceLibrary,
     skins: tenYearNative, client: skinVoiceClient,
     getContext: () => window.__xcGetLocalSkinScene?.(),
     manager: name => window.__xcLayaFacade?.(name),

@@ -147,6 +147,38 @@ function watchOwner(owner) {
   return group
 }
 
+// Runs in the owning official guest. Only these preferences may leave the page.
+function readSkinSnapshot() {
+  if (location.origin !== 'https://web.sanguosha.com' ||
+      !(location.pathname.startsWith('/220/h5_2/') || location.pathname === '/login/air/client/h5/index')) return null
+  const settings = localStorage.getItem('xcLocalOptimization.v1')
+  if (!settings) return null
+  const records = []
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i)
+    if (/^xcOtherSeat(?:Skin|Voices)\.v1:[1-9]\d*$/.test(key)) records.push([key, localStorage.getItem(key)])
+  }
+  return { settings, records }
+}
+
+async function primarySkinSnapshot(owner) {
+  let timer
+  try {
+    const host = owner.webContents
+    const guests = require('electron').webContents.getAllWebContents().filter(w =>
+      !w.isDestroyed() && w.getType() === 'webview' && w.hostWebContents === host &&
+      w.session === host.session && (isLoginURL(w.getURL()) || isGameURL(w.getURL())))
+    if (guests.length !== 1) return null
+    const guest = guests[0], url = guest.getURL()
+    const data = await Promise.race([
+      guest.executeJavaScript('(' + readSkinSnapshot.toString() + ')()'),
+      new Promise(resolve => { timer = setTimeout(() => resolve(null), 1000) })
+    ])
+    return !guest.isDestroyed() && guest.getURL() === url && guest.hostWebContents === host ? data : null
+  } catch (_) { return null }
+  finally { clearTimeout(timer) }
+}
+
 function openWindow(owner) {
   const preload = path.join(__dirname, 'secondary-preload.js')
   fs.accessSync(preload, fs.constants.R_OK)
@@ -228,13 +260,16 @@ function openWindow(owner) {
       const source = await fs.promises.readFile(path.join(directory, '三国杀打小抄.js'), 'utf8')
       if (!active() || round !== generation) return
       if (!source.trim()) throw Error('Missing script')
+      const snapshot = isGameURL(url) ? await primarySkinSnapshot(owner) : null
+      if (!active() || generation !== round || page.getURL() !== url) return
       if (isGameURL(url)) page.send('xc:secondary:player-init', round)
       // The renderer rechecks the target in case a redirect raced the IPC request.
       const loaded = await page.executeJavaScript('(() => { if (location.origin+location.pathname !== ' +
         JSON.stringify(new URL(url).origin + new URL(url).pathname) +
         ' || window.__xcSecondaryLoaded) return; window.WDVerSion="1.0.0";' +
         'const s=document.createElement("script");s.textContent=' + JSON.stringify(source) +
-        ';document.body.appendChild(s); return window.__xcSecondaryLoaded=!!window.XC; })()')
+        (isGameURL(url) ? ';s.xcSkinSnapshot=' + JSON.stringify(snapshot || null) : '') +
+        ';try {document.body.appendChild(s)} finally {delete s.xcSkinSnapshot} return window.__xcSecondaryLoaded=!!window.XC; })()')
       if (loaded === false) throw Error('Script did not start')
     } catch (_) {
       if (active() && generation === round) notice(win, '副窗加载小抄失败，请检查更新后重新打开副窗。')
